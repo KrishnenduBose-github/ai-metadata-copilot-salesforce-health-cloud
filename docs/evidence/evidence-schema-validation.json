@@ -1,0 +1,21 @@
+{
+  "date": "2026-10-29",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "validationId": "0Afaj00000percFCAQ",
+  "checkOnly": true,
+  "status": "Succeeded",
+  "testLevel": "NoTestRun",
+  "testsRun": 0,
+  "objects": 5,
+  "fields": 71,
+  "customPermissions": 2,
+  "permissionSets": 2,
+  "numberComponentErrors": 0,
+  "componentFailures": [],
+  "exactSchemaApproval": "OPEN",
+  "securityAndStorageValidation": "OPEN",
+  "viewerEligibility": "User selected existing Setup visibility required; no automatic Setup grant",
+  "permissionsAssigned": false,
+  "applicationMetadataRetained": false
+}

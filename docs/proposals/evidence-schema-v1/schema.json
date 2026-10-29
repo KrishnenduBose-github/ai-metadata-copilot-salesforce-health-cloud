@@ -1,0 +1,595 @@
+{
+  "status": "PROPOSED FOR G1 REVIEW ONLY; NOT APPROVED, NOT DEPLOYED",
+  "selectedDirection": "Compact source-scoped storage selected by user in chat",
+  "namingAndPhysicalSchemaRequireExplicitApproval": true,
+  "viewerEligibility": "Existing effective Setup visibility plus viewer intent right and authorized Org sharing; no Setup grant included",
+  "customPermissions": [
+    {
+      "name": "View_Metadata_Evidence",
+      "label": "View Metadata Evidence"
+    },
+    {
+      "name": "Metadata_Copilot_Administrator",
+      "label": "Metadata Copilot Administrator"
+    }
+  ],
+  "permissionSets": [
+    {
+      "name": "AI_Metadata_Evidence_Viewer",
+      "label": "AI Metadata Evidence Viewer",
+      "admin": false
+    },
+    {
+      "name": "AI_Metadata_Copilot_Admin",
+      "label": "AI Metadata Copilot Admin",
+      "admin": true
+    }
+  ],
+  "viewerReadableOptionalFields": {
+    "Metadata_Evidence_Control__c": [
+      "Scope_Version__c",
+      "Current_Generation__c",
+      "Previous_Generation__c",
+      "Active_Run__c",
+      "Enabled__c",
+      "Paused__c",
+      "Policy_Version__c"
+    ],
+    "Metadata_Evidence_Run__c": [
+      "Generation__c",
+      "Stage__c",
+      "Failure_Code__c",
+      "Correlation_Id__c",
+      "Started_At__c",
+      "Heartbeat_At__c",
+      "Finished_At__c"
+    ],
+    "Metadata_Evidence_Generation__c": [
+      "Schema_Version__c",
+      "Rule_Version__c",
+      "Manifest_Digest__c",
+      "Capture_Started_At__c",
+      "Capture_Finished_At__c",
+      "Verified_At__c",
+      "Published_At__c"
+    ],
+    "Metadata_Evidence_Part__c": [],
+    "Metadata_Evidence_Reference__c": []
+  },
+  "objects": [
+    {
+      "name": "Metadata_Evidence_Control__c",
+      "label": "Metadata Evidence Control",
+      "prefix": "MEC",
+      "fields": [
+        {
+          "name": "Org_Id__c",
+          "type": "Text",
+          "length": 18,
+          "flags": "unique",
+          "required": true
+        },
+        {
+          "name": "Scope_Version__c",
+          "type": "Text",
+          "length": 80,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Current_Generation__c",
+          "type": "Lookup",
+          "reference": "Metadata_Evidence_Generation__c",
+          "relationship": "Current_Evidence_Controls",
+          "required": false
+        },
+        {
+          "name": "Previous_Generation__c",
+          "type": "Lookup",
+          "reference": "Metadata_Evidence_Generation__c",
+          "relationship": "Previous_Evidence_Controls",
+          "required": false
+        },
+        {
+          "name": "Active_Run__c",
+          "type": "Lookup",
+          "reference": "Metadata_Evidence_Run__c",
+          "relationship": "Active_Evidence_Controls",
+          "required": false
+        },
+        {
+          "name": "Fence__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Enabled__c",
+          "type": "Checkbox",
+          "defaultValue": false,
+          "required": false
+        },
+        {
+          "name": "Paused__c",
+          "type": "Checkbox",
+          "defaultValue": true,
+          "required": false
+        },
+        {
+          "name": "Reserved_KB__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Storage_Reserve_KB__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Heartbeat_Timeout_Seconds__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Queue_Timeout_Seconds__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Policy_Version__c",
+          "type": "Text",
+          "length": 80,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Policy__c",
+          "type": "LongTextArea",
+          "length": 8192,
+          "required": false
+        }
+      ],
+      "parent": false
+    },
+    {
+      "name": "Metadata_Evidence_Run__c",
+      "label": "Metadata Evidence Run",
+      "prefix": "MER",
+      "fields": [
+        {
+          "name": "Run_Key__c",
+          "type": "Text",
+          "length": 64,
+          "flags": "unique",
+          "required": true
+        },
+        {
+          "name": "Org_Id__c",
+          "type": "Text",
+          "length": 18,
+          "flags": "index",
+          "required": true
+        },
+        {
+          "name": "Control__c",
+          "type": "Lookup",
+          "reference": "Metadata_Evidence_Control__c",
+          "relationship": "Evidence_Runs",
+          "required": true
+        },
+        {
+          "name": "Generation__c",
+          "type": "Lookup",
+          "reference": "Metadata_Evidence_Generation__c",
+          "relationship": "Originating_Evidence_Runs",
+          "required": false
+        },
+        {
+          "name": "Status__c",
+          "type": "Picklist",
+          "values": [
+            "Queued",
+            "Collecting",
+            "Normalizing",
+            "Persisting",
+            "Verifying",
+            "Published",
+            "Incomplete"
+          ],
+          "required": true
+        },
+        {
+          "name": "Stage__c",
+          "type": "Text",
+          "length": 80,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Fence__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Worker_Token__c",
+          "type": "Text",
+          "length": 64,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Requested_By__c",
+          "type": "Text",
+          "length": 18,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Retrieval_Principal__c",
+          "type": "Text",
+          "length": 255,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Job_Id__c",
+          "type": "Text",
+          "length": 18,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Failure_Code__c",
+          "type": "Text",
+          "length": 80,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Correlation_Id__c",
+          "type": "Text",
+          "length": 64,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Started_At__c",
+          "type": "DateTime",
+          "required": false
+        },
+        {
+          "name": "Heartbeat_At__c",
+          "type": "DateTime",
+          "required": false
+        },
+        {
+          "name": "Finished_At__c",
+          "type": "DateTime",
+          "required": false
+        },
+        {
+          "name": "Counters__c",
+          "type": "LongTextArea",
+          "length": 32768,
+          "required": false
+        },
+        {
+          "name": "Continuation__c",
+          "type": "LongTextArea",
+          "length": 32768,
+          "required": false
+        },
+        {
+          "name": "Diagnostics__c",
+          "type": "LongTextArea",
+          "length": 32768,
+          "required": false
+        }
+      ],
+      "parent": false
+    },
+    {
+      "name": "Metadata_Evidence_Generation__c",
+      "label": "Metadata Evidence Generation",
+      "prefix": "MEG",
+      "fields": [
+        {
+          "name": "Generation_Key__c",
+          "type": "Text",
+          "length": 64,
+          "flags": "unique",
+          "required": true
+        },
+        {
+          "name": "Org_Id__c",
+          "type": "Text",
+          "length": 18,
+          "flags": "index",
+          "required": true
+        },
+        {
+          "name": "Run__c",
+          "type": "Lookup",
+          "reference": "Metadata_Evidence_Run__c",
+          "relationship": "Evidence_Generations",
+          "required": true
+        },
+        {
+          "name": "Status__c",
+          "type": "Picklist",
+          "values": [
+            "Staging",
+            "Verified",
+            "Published",
+            "Incomplete"
+          ],
+          "required": true
+        },
+        {
+          "name": "Schema_Version__c",
+          "type": "Text",
+          "length": 80,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Rule_Version__c",
+          "type": "Text",
+          "length": 80,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Manifest_Digest__c",
+          "type": "Text",
+          "length": 64,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Declared_Scope__c",
+          "type": "LongTextArea",
+          "length": 8192,
+          "required": false
+        },
+        {
+          "name": "Item_Count__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Relationship_Count__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Observation_Count__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Ambiguity_Count__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Part_Count__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Capture_Started_At__c",
+          "type": "DateTime",
+          "required": false
+        },
+        {
+          "name": "Capture_Finished_At__c",
+          "type": "DateTime",
+          "required": false
+        },
+        {
+          "name": "Verified_At__c",
+          "type": "DateTime",
+          "required": false
+        },
+        {
+          "name": "Published_At__c",
+          "type": "DateTime",
+          "required": false
+        }
+      ],
+      "parent": false
+    },
+    {
+      "name": "Metadata_Evidence_Part__c",
+      "label": "Metadata Evidence Part",
+      "prefix": "MEP",
+      "fields": [
+        {
+          "name": "Part_Key__c",
+          "type": "Text",
+          "length": 64,
+          "flags": "unique",
+          "required": true
+        },
+        {
+          "name": "Org_Id__c",
+          "type": "Text",
+          "length": 18,
+          "flags": "index",
+          "required": true
+        },
+        {
+          "name": "Generation__c",
+          "type": "MasterDetail",
+          "reference": "Metadata_Evidence_Generation__c",
+          "relationship": "Evidence_Parts",
+          "required": true
+        },
+        {
+          "name": "Part_Kind__c",
+          "type": "Picklist",
+          "values": [
+            "Item",
+            "ObjectCatalog",
+            "EvidenceOverflow",
+            "IncomingIndex",
+            "NameIndex",
+            "Coverage",
+            "Manifest",
+            "Work"
+          ],
+          "required": true
+        },
+        {
+          "name": "Source_Key__c",
+          "type": "Text",
+          "length": 64,
+          "flags": "index",
+          "required": false
+        },
+        {
+          "name": "Bucket__c",
+          "type": "Text",
+          "length": 2,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Sequence__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Metadata_Kind__c",
+          "type": "Text",
+          "length": 80,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Namespace__c",
+          "type": "Text",
+          "length": 80,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Qualified_Name__c",
+          "type": "Text",
+          "length": 255,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Captured_Label__c",
+          "type": "Text",
+          "length": 255,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Canonical_Identity__c",
+          "type": "LongTextArea",
+          "length": 8192,
+          "required": false
+        },
+        {
+          "name": "Entry_Count__c",
+          "type": "Number",
+          "precision": 18,
+          "scale": 0,
+          "required": false
+        },
+        {
+          "name": "Payload_Digest__c",
+          "type": "Text",
+          "length": 64,
+          "flags": "",
+          "required": false
+        },
+        {
+          "name": "Payload__c",
+          "type": "LongTextArea",
+          "length": 65536,
+          "required": false
+        }
+      ],
+      "parent": true
+    },
+    {
+      "name": "Metadata_Evidence_Reference__c",
+      "label": "Metadata Evidence Reference",
+      "prefix": "MEF",
+      "fields": [
+        {
+          "name": "Reference_Key__c",
+          "type": "Text",
+          "length": 64,
+          "flags": "unique",
+          "required": true
+        },
+        {
+          "name": "Org_Id__c",
+          "type": "Text",
+          "length": 18,
+          "flags": "index",
+          "required": true
+        },
+        {
+          "name": "Generation__c",
+          "type": "Lookup",
+          "reference": "Metadata_Evidence_Generation__c",
+          "relationship": "Saved_Evidence_References",
+          "required": true
+        },
+        {
+          "name": "Parent_Record_Id__c",
+          "type": "Text",
+          "length": 18,
+          "flags": "index",
+          "required": true
+        },
+        {
+          "name": "Parent_Kind__c",
+          "type": "Picklist",
+          "values": [
+            "ImpactAssessment",
+            "OptimizationFinding",
+            "Documentation"
+          ],
+          "required": true
+        },
+        {
+          "name": "Recorded_At__c",
+          "type": "DateTime",
+          "required": false
+        }
+      ],
+      "parent": false
+    }
+  ]
+}

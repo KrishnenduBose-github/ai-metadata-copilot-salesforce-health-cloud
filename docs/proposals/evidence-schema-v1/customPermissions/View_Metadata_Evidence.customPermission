@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata"><description>Proposed G1 intent right. Does not grant Setup visibility or activate capture.</description><isLicensed>false</isLicensed><label>View Metadata Evidence</label></CustomPermission>

@@ -1,0 +1,896 @@
+{
+  "purpose": "G1 proposal experiment; not deployed, not a Salesforce storage measurement or gate PASS",
+  "assumptions": {
+    "baselineCardinalitiesMeasured": {
+      "metadataItems": 189,
+      "fieldOwnerReferences": 23,
+      "legacyRelationships": 521,
+      "legacyRows": 900
+    },
+    "proposedSmallScenarioItems": "189 existing Items plus up to 23 first-class field-owner Object identities; canonical owner resolution remains unverified",
+    "catalogGroupingIsAnUnapprovedPhysicalRefinement": true,
+    "syntheticFixture": true,
+    "runtimeCapacityMb": 5,
+    "estimatedKbPerRow": 2,
+    "reserveMb": 1,
+    "payloadCharacterCeiling": 60000,
+    "incomingBuckets": 16,
+    "omittedCosts": [
+      "Object identities beyond the 23 owner references",
+      "Non-project org data",
+      "Sharing/index overhead",
+      "Retained failed staging",
+      "Policy-retained old generations",
+      "Snapshot Lifecycle new schema/history",
+      "Saved-reference rows"
+    ],
+    "physicalRowChargeMustBeMeasuredAfterSchemaApproval": true,
+    "queryCpuHeapSecurityAndActualSourceExtractionNotValidated": true
+  },
+  "scenarios": [
+    {
+      "itemCount": 212,
+      "relationshipCount": 521,
+      "observationCount": 521,
+      "observationsPerRelationship": 1,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 212,
+      "incomingRows": 4,
+      "overflowRows": 0,
+      "objectCatalogRows": 77,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 501576,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 1259,
+          "peakRows": 4681,
+          "estimatedPeakMb": 9.143,
+          "withReserveMb": 10.143,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 738,
+          "peakRows": 3118,
+          "estimatedPeakMb": 6.09,
+          "withReserveMb": 7.09,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 237,
+          "peakRows": 1615,
+          "estimatedPeakMb": 3.154,
+          "withReserveMb": 4.154,
+          "fitsUnderEstimate": true
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 102,
+          "peakRows": 1210,
+          "estimatedPeakMb": 2.363,
+          "withReserveMb": 3.363,
+          "fitsUnderEstimate": true
+        }
+      }
+    },
+    {
+      "itemCount": 212,
+      "relationshipCount": 521,
+      "observationCount": 1042,
+      "observationsPerRelationship": 2,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 212,
+      "incomingRows": 4,
+      "overflowRows": 0,
+      "objectCatalogRows": 77,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 685187,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 1780,
+          "peakRows": 6244,
+          "estimatedPeakMb": 12.195,
+          "withReserveMb": 13.195,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 738,
+          "peakRows": 3118,
+          "estimatedPeakMb": 6.09,
+          "withReserveMb": 7.09,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 237,
+          "peakRows": 1615,
+          "estimatedPeakMb": 3.154,
+          "withReserveMb": 4.154,
+          "fitsUnderEstimate": true
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 102,
+          "peakRows": 1210,
+          "estimatedPeakMb": 2.363,
+          "withReserveMb": 3.363,
+          "fitsUnderEstimate": true
+        }
+      }
+    },
+    {
+      "itemCount": 212,
+      "relationshipCount": 521,
+      "observationCount": 2605,
+      "observationsPerRelationship": 5,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 212,
+      "incomingRows": 4,
+      "overflowRows": 0,
+      "objectCatalogRows": 77,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 1236020,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 3343,
+          "peakRows": 10933,
+          "estimatedPeakMb": 21.354,
+          "withReserveMb": 22.354,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 738,
+          "peakRows": 3118,
+          "estimatedPeakMb": 6.09,
+          "withReserveMb": 7.09,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 237,
+          "peakRows": 1615,
+          "estimatedPeakMb": 3.154,
+          "withReserveMb": 4.154,
+          "fitsUnderEstimate": true
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 102,
+          "peakRows": 1210,
+          "estimatedPeakMb": 2.363,
+          "withReserveMb": 3.363,
+          "fitsUnderEstimate": true
+        }
+      }
+    },
+    {
+      "itemCount": 212,
+      "relationshipCount": 521,
+      "observationCount": 5210,
+      "observationsPerRelationship": 10,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 212,
+      "incomingRows": 4,
+      "overflowRows": 0,
+      "objectCatalogRows": 82,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 2154596,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 5948,
+          "peakRows": 18748,
+          "estimatedPeakMb": 36.617,
+          "withReserveMb": 37.617,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 738,
+          "peakRows": 3118,
+          "estimatedPeakMb": 6.09,
+          "withReserveMb": 7.09,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 237,
+          "peakRows": 1615,
+          "estimatedPeakMb": 3.154,
+          "withReserveMb": 4.154,
+          "fitsUnderEstimate": true
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 107,
+          "peakRows": 1225,
+          "estimatedPeakMb": 2.393,
+          "withReserveMb": 3.393,
+          "fitsUnderEstimate": true
+        }
+      }
+    },
+    {
+      "itemCount": 1000,
+      "relationshipCount": 5000,
+      "observationCount": 5000,
+      "observationsPerRelationship": 1,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 1000,
+      "incomingRows": 28,
+      "overflowRows": 0,
+      "objectCatalogRows": 361,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 4820748,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 11005,
+          "peakRows": 33919,
+          "estimatedPeakMb": 66.248,
+          "withReserveMb": 67.248,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 6005,
+          "peakRows": 18919,
+          "estimatedPeakMb": 36.951,
+          "withReserveMb": 37.951,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 1049,
+          "peakRows": 4051,
+          "estimatedPeakMb": 7.912,
+          "withReserveMb": 8.912,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 410,
+          "peakRows": 2134,
+          "estimatedPeakMb": 4.168,
+          "withReserveMb": 5.168,
+          "fitsUnderEstimate": false
+        }
+      }
+    },
+    {
+      "itemCount": 1000,
+      "relationshipCount": 5000,
+      "observationCount": 10000,
+      "observationsPerRelationship": 2,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 1000,
+      "incomingRows": 28,
+      "overflowRows": 0,
+      "objectCatalogRows": 361,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 6590748,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 16005,
+          "peakRows": 48919,
+          "estimatedPeakMb": 95.545,
+          "withReserveMb": 96.545,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 6005,
+          "peakRows": 18919,
+          "estimatedPeakMb": 36.951,
+          "withReserveMb": 37.951,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 1049,
+          "peakRows": 4051,
+          "estimatedPeakMb": 7.912,
+          "withReserveMb": 8.912,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 410,
+          "peakRows": 2134,
+          "estimatedPeakMb": 4.168,
+          "withReserveMb": 5.168,
+          "fitsUnderEstimate": false
+        }
+      }
+    },
+    {
+      "itemCount": 1000,
+      "relationshipCount": 5000,
+      "observationCount": 25000,
+      "observationsPerRelationship": 5,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 1000,
+      "incomingRows": 28,
+      "overflowRows": 0,
+      "objectCatalogRows": 420,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 11900748,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 31005,
+          "peakRows": 93919,
+          "estimatedPeakMb": 183.436,
+          "withReserveMb": 184.436,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 6005,
+          "peakRows": 18919,
+          "estimatedPeakMb": 36.951,
+          "withReserveMb": 37.951,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 1049,
+          "peakRows": 4051,
+          "estimatedPeakMb": 7.912,
+          "withReserveMb": 8.912,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 469,
+          "peakRows": 2311,
+          "estimatedPeakMb": 4.514,
+          "withReserveMb": 5.514,
+          "fitsUnderEstimate": false
+        }
+      }
+    },
+    {
+      "itemCount": 1000,
+      "relationshipCount": 5000,
+      "observationCount": 50000,
+      "observationsPerRelationship": 10,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 1000,
+      "incomingRows": 28,
+      "overflowRows": 0,
+      "objectCatalogRows": 520,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 20755748,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 56005,
+          "peakRows": 168919,
+          "estimatedPeakMb": 329.92,
+          "withReserveMb": 330.92,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 6005,
+          "peakRows": 18919,
+          "estimatedPeakMb": 36.951,
+          "withReserveMb": 37.951,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 1049,
+          "peakRows": 4051,
+          "estimatedPeakMb": 7.912,
+          "withReserveMb": 8.912,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 569,
+          "peakRows": 2611,
+          "estimatedPeakMb": 5.1,
+          "withReserveMb": 6.1,
+          "fitsUnderEstimate": false
+        }
+      }
+    },
+    {
+      "itemCount": 5000,
+      "relationshipCount": 25000,
+      "observationCount": 25000,
+      "observationsPerRelationship": 1,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 5000,
+      "incomingRows": 137,
+      "overflowRows": 0,
+      "objectCatalogRows": 1805,
+      "nameIndexRows": 48,
+      "serializedCharactersPerGeneration": 24153737,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 55005,
+          "peakRows": 165919,
+          "estimatedPeakMb": 324.061,
+          "withReserveMb": 325.061,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 30005,
+          "peakRows": 90919,
+          "estimatedPeakMb": 177.576,
+          "withReserveMb": 178.576,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 5190,
+          "peakRows": 16474,
+          "estimatedPeakMb": 32.176,
+          "withReserveMb": 33.176,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 1995,
+          "peakRows": 6889,
+          "estimatedPeakMb": 13.455,
+          "withReserveMb": 14.455,
+          "fitsUnderEstimate": false
+        }
+      }
+    },
+    {
+      "itemCount": 5000,
+      "relationshipCount": 25000,
+      "observationCount": 50000,
+      "observationsPerRelationship": 2,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 5000,
+      "incomingRows": 137,
+      "overflowRows": 0,
+      "objectCatalogRows": 1805,
+      "nameIndexRows": 48,
+      "serializedCharactersPerGeneration": 33053737,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 80005,
+          "peakRows": 240919,
+          "estimatedPeakMb": 470.545,
+          "withReserveMb": 471.545,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 30005,
+          "peakRows": 90919,
+          "estimatedPeakMb": 177.576,
+          "withReserveMb": 178.576,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 5190,
+          "peakRows": 16474,
+          "estimatedPeakMb": 32.176,
+          "withReserveMb": 33.176,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 1995,
+          "peakRows": 6889,
+          "estimatedPeakMb": 13.455,
+          "withReserveMb": 14.455,
+          "fitsUnderEstimate": false
+        }
+      }
+    },
+    {
+      "itemCount": 5000,
+      "relationshipCount": 25000,
+      "observationCount": 125000,
+      "observationsPerRelationship": 5,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 5000,
+      "incomingRows": 137,
+      "overflowRows": 0,
+      "objectCatalogRows": 2100,
+      "nameIndexRows": 48,
+      "serializedCharactersPerGeneration": 59753737,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 155005,
+          "peakRows": 465919,
+          "estimatedPeakMb": 909.998,
+          "withReserveMb": 910.998,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 30005,
+          "peakRows": 90919,
+          "estimatedPeakMb": 177.576,
+          "withReserveMb": 178.576,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 5190,
+          "peakRows": 16474,
+          "estimatedPeakMb": 32.176,
+          "withReserveMb": 33.176,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 2290,
+          "peakRows": 7774,
+          "estimatedPeakMb": 15.184,
+          "withReserveMb": 16.184,
+          "fitsUnderEstimate": false
+        }
+      }
+    },
+    {
+      "itemCount": 5000,
+      "relationshipCount": 25000,
+      "observationCount": 250000,
+      "observationsPerRelationship": 10,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 5000,
+      "incomingRows": 137,
+      "overflowRows": 0,
+      "objectCatalogRows": 2600,
+      "nameIndexRows": 48,
+      "serializedCharactersPerGeneration": 104278737,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 280005,
+          "peakRows": 840919,
+          "estimatedPeakMb": 1642.42,
+          "withReserveMb": 1643.42,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 30005,
+          "peakRows": 90919,
+          "estimatedPeakMb": 177.576,
+          "withReserveMb": 178.576,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 5190,
+          "peakRows": 16474,
+          "estimatedPeakMb": 32.176,
+          "withReserveMb": 33.176,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 2790,
+          "peakRows": 9274,
+          "estimatedPeakMb": 18.113,
+          "withReserveMb": 19.113,
+          "fitsUnderEstimate": false
+        }
+      }
+    },
+    {
+      "itemCount": 212,
+      "relationshipCount": 521,
+      "observationCount": 2605,
+      "observationsPerRelationship": 5,
+      "extraReferencedGenerations": 5,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 8,
+      "itemRows": 212,
+      "incomingRows": 4,
+      "overflowRows": 0,
+      "objectCatalogRows": 77,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 1236020,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 3343,
+          "peakRows": 27653,
+          "estimatedPeakMb": 54.01,
+          "withReserveMb": 55.01,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 738,
+          "peakRows": 6813,
+          "estimatedPeakMb": 13.307,
+          "withReserveMb": 14.307,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 237,
+          "peakRows": 2805,
+          "estimatedPeakMb": 5.479,
+          "withReserveMb": 6.479,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 102,
+          "peakRows": 1725,
+          "estimatedPeakMb": 3.369,
+          "withReserveMb": 4.369,
+          "fitsUnderEstimate": true
+        }
+      }
+    },
+    {
+      "itemCount": 212,
+      "relationshipCount": 521,
+      "observationCount": 2605,
+      "observationsPerRelationship": 5,
+      "extraReferencedGenerations": 10,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 13,
+      "itemRows": 212,
+      "incomingRows": 4,
+      "overflowRows": 0,
+      "objectCatalogRows": 77,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 1236020,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 3343,
+          "peakRows": 44373,
+          "estimatedPeakMb": 86.666,
+          "withReserveMb": 87.666,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 738,
+          "peakRows": 10508,
+          "estimatedPeakMb": 20.523,
+          "withReserveMb": 21.523,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 237,
+          "peakRows": 3995,
+          "estimatedPeakMb": 7.803,
+          "withReserveMb": 8.803,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 102,
+          "peakRows": 2240,
+          "estimatedPeakMb": 4.375,
+          "withReserveMb": 5.375,
+          "fitsUnderEstimate": false
+        }
+      }
+    },
+    {
+      "itemCount": 212,
+      "relationshipCount": 521,
+      "observationCount": 26050,
+      "observationsPerRelationship": 50,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 280,
+      "incomingRows": 4,
+      "overflowRows": 68,
+      "objectCatalogRows": 205,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 9519944,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 26788,
+          "peakRows": 81268,
+          "estimatedPeakMb": 158.727,
+          "withReserveMb": 159.727,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 738,
+          "peakRows": 3118,
+          "estimatedPeakMb": 6.09,
+          "withReserveMb": 7.09,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 305,
+          "peakRows": 1819,
+          "estimatedPeakMb": 3.553,
+          "withReserveMb": 4.553,
+          "fitsUnderEstimate": true
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 230,
+          "peakRows": 1594,
+          "estimatedPeakMb": 3.113,
+          "withReserveMb": 4.113,
+          "fitsUnderEstimate": true
+        }
+      }
+    },
+    {
+      "itemCount": 308,
+      "relationshipCount": 1000,
+      "observationCount": 5000,
+      "observationsPerRelationship": 5,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 0,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 308,
+      "incomingRows": 9,
+      "overflowRows": 0,
+      "objectCatalogRows": 109,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 2373593,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 6313,
+          "peakRows": 19843,
+          "estimatedPeakMb": 38.756,
+          "withReserveMb": 39.756,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 1313,
+          "peakRows": 4843,
+          "estimatedPeakMb": 9.459,
+          "withReserveMb": 10.459,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 338,
+          "peakRows": 1918,
+          "estimatedPeakMb": 3.746,
+          "withReserveMb": 4.746,
+          "fitsUnderEstimate": true
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 139,
+          "peakRows": 1321,
+          "estimatedPeakMb": 2.58,
+          "withReserveMb": 3.58,
+          "fitsUnderEstimate": true
+        }
+      }
+    },
+    {
+      "itemCount": 308,
+      "relationshipCount": 1000,
+      "observationCount": 5000,
+      "observationsPerRelationship": 5,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 300,
+      "extraScratchRows": 0,
+      "generationsAtPeak": 3,
+      "itemRows": 308,
+      "incomingRows": 9,
+      "overflowRows": 0,
+      "objectCatalogRows": 109,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 2373593,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 6313,
+          "peakRows": 20143,
+          "estimatedPeakMb": 39.342,
+          "withReserveMb": 40.342,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 1313,
+          "peakRows": 5143,
+          "estimatedPeakMb": 10.045,
+          "withReserveMb": 11.045,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 338,
+          "peakRows": 2218,
+          "estimatedPeakMb": 4.332,
+          "withReserveMb": 5.332,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 139,
+          "peakRows": 1621,
+          "estimatedPeakMb": 3.166,
+          "withReserveMb": 4.166,
+          "fitsUnderEstimate": true
+        }
+      }
+    },
+    {
+      "itemCount": 308,
+      "relationshipCount": 1000,
+      "observationCount": 5000,
+      "observationsPerRelationship": 5,
+      "extraReferencedGenerations": 0,
+      "extraSnapshotRows": 300,
+      "extraScratchRows": 206,
+      "generationsAtPeak": 3,
+      "itemRows": 308,
+      "incomingRows": 9,
+      "overflowRows": 0,
+      "objectCatalogRows": 109,
+      "nameIndexRows": 16,
+      "serializedCharactersPerGeneration": 2373593,
+      "losslessSyntheticRoundTrip": true,
+      "inboundIndexMatchesSyntheticRelationships": true,
+      "estimates": {
+        "fullyNormalized": {
+          "rowsPerGeneration": 6313,
+          "peakRows": 20349,
+          "estimatedPeakMb": 39.744,
+          "withReserveMb": 40.744,
+          "fitsUnderEstimate": false
+        },
+        "observationsInsideRelationship": {
+          "rowsPerGeneration": 1313,
+          "peakRows": 5349,
+          "estimatedPeakMb": 10.447,
+          "withReserveMb": 11.447,
+          "fitsUnderEstimate": false
+        },
+        "sourcePacked": {
+          "rowsPerGeneration": 338,
+          "peakRows": 2424,
+          "estimatedPeakMb": 4.734,
+          "withReserveMb": 5.734,
+          "fitsUnderEstimate": false
+        },
+        "objectCatalogPacked": {
+          "rowsPerGeneration": 139,
+          "peakRows": 1827,
+          "estimatedPeakMb": 3.568,
+          "withReserveMb": 4.568,
+          "fitsUnderEstimate": true
+        }
+      }
+    }
+  ]
+}

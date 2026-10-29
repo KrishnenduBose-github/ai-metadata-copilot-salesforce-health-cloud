@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+<deploymentStatus>InDevelopment</deploymentStatus>
+<externalSharingModel>Private</externalSharingModel>
+<fields><fullName>Org_Id__c</fullName><caseSensitive>false</caseSensitive><externalId>true</externalId><label>Org Id</label><length>18</length><required>true</required><type>Text</type><unique>true</unique></fields>
+<fields><fullName>Scope_Version__c</fullName><label>Scope Version</label><length>80</length><type>Text</type></fields>
+<fields><fullName>Current_Generation__c</fullName><deleteConstraint>Restrict</deleteConstraint><label>Current Generation</label><referenceTo>Metadata_Evidence_Generation__c</referenceTo><relationshipLabel>Current Evidence Controls</relationshipLabel><relationshipName>Current_Evidence_Controls</relationshipName><type>Lookup</type></fields>
+<fields><fullName>Previous_Generation__c</fullName><deleteConstraint>Restrict</deleteConstraint><label>Previous Generation</label><referenceTo>Metadata_Evidence_Generation__c</referenceTo><relationshipLabel>Previous Evidence Controls</relationshipLabel><relationshipName>Previous_Evidence_Controls</relationshipName><type>Lookup</type></fields>
+<fields><fullName>Active_Run__c</fullName><deleteConstraint>Restrict</deleteConstraint><label>Active Run</label><referenceTo>Metadata_Evidence_Run__c</referenceTo><relationshipLabel>Active Evidence Controls</relationshipLabel><relationshipName>Active_Evidence_Controls</relationshipName><type>Lookup</type></fields>
+<fields><fullName>Fence__c</fullName><label>Fence</label><precision>18</precision><scale>0</scale><type>Number</type></fields>
+<fields><fullName>Enabled__c</fullName><defaultValue>false</defaultValue><label>Enabled</label><type>Checkbox</type></fields>
+<fields><fullName>Paused__c</fullName><defaultValue>true</defaultValue><label>Paused</label><type>Checkbox</type></fields>
+<fields><fullName>Reserved_KB__c</fullName><label>Reserved KB</label><precision>18</precision><scale>0</scale><type>Number</type></fields>
+<fields><fullName>Storage_Reserve_KB__c</fullName><label>Storage Reserve KB</label><precision>18</precision><scale>0</scale><type>Number</type></fields>
+<fields><fullName>Heartbeat_Timeout_Seconds__c</fullName><label>Heartbeat Timeout Seconds</label><precision>18</precision><scale>0</scale><type>Number</type></fields>
+<fields><fullName>Queue_Timeout_Seconds__c</fullName><label>Queue Timeout Seconds</label><precision>18</precision><scale>0</scale><type>Number</type></fields>
+<fields><fullName>Policy_Version__c</fullName><label>Policy Version</label><length>80</length><type>Text</type></fields>
+<fields><fullName>Policy__c</fullName><label>Policy</label><length>8192</length><type>LongTextArea</type><visibleLines>3</visibleLines></fields>
+<label>Metadata Evidence Control</label>
+<nameField><displayFormat>MEC-{00000000}</displayFormat><label>Metadata Evidence Control Number</label><type>AutoNumber</type></nameField>
+<pluralLabel>Metadata Evidence Controls</pluralLabel>
+<sharingModel>Private</sharingModel>
+</CustomObject>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+<deploymentStatus>InDevelopment</deploymentStatus>
+<externalSharingModel>Private</externalSharingModel>
+<fields><fullName>Run_Key__c</fullName><caseSensitive>false</caseSensitive><externalId>true</externalId><label>Run Key</label><length>64</length><required>true</required><type>Text</type><unique>true</unique></fields>
+<fields><fullName>Org_Id__c</fullName><caseSensitive>false</caseSensitive><externalId>true</externalId><label>Org Id</label><length>18</length><required>true</required><type>Text</type><unique>false</unique></fields>
+<fields><fullName>Control__c</fullName><deleteConstraint>Restrict</deleteConstraint><label>Control</label><referenceTo>Metadata_Evidence_Control__c</referenceTo><relationshipLabel>Evidence Runs</relationshipLabel><relationshipName>Evidence_Runs</relationshipName><required>true</required><type>Lookup</type></fields>
+<fields><fullName>Generation__c</fullName><deleteConstraint>Restrict</deleteConstraint><label>Generation</label><referenceTo>Metadata_Evidence_Generation__c</referenceTo><relationshipLabel>Originating Evidence Runs</relationshipLabel><relationshipName>Originating_Evidence_Runs</relationshipName><type>Lookup</type></fields>
+<fields><fullName>Status__c</fullName><label>Status</label><required>true</required><type>Picklist</type><valueSet><restricted>true</restricted><valueSetDefinition><sorted>false</sorted><value><fullName>Queued</fullName><default>false</default><label>Queued</label></value><value><fullName>Collecting</fullName><default>false</default><label>Collecting</label></value><value><fullName>Normalizing</fullName><default>false</default><label>Normalizing</label></value><value><fullName>Persisting</fullName><default>false</default><label>Persisting</label></value><value><fullName>Verifying</fullName><default>false</default><label>Verifying</label></value><value><fullName>Published</fullName><default>false</default><label>Published</label></value><value><fullName>Incomplete</fullName><default>false</default><label>Incomplete</label></value></valueSetDefinition></valueSet></fields>
+<fields><fullName>Stage__c</fullName><label>Stage</label><length>80</length><type>Text</type></fields>
+<fields><fullName>Fence__c</fullName><label>Fence</label><precision>18</precision><scale>0</scale><type>Number</type></fields>
+<fields><fullName>Worker_Token__c</fullName><label>Worker Token</label><length>64</length><type>Text</type></fields>
+<fields><fullName>Requested_By__c</fullName><label>Requested By</label><length>18</length><type>Text</type></fields>
+<fields><fullName>Retrieval_Principal__c</fullName><label>Retrieval Principal</label><length>255</length><type>Text</type></fields>
+<fields><fullName>Job_Id__c</fullName><label>Job Id</label><length>18</length><type>Text</type></fields>
+<fields><fullName>Failure_Code__c</fullName><label>Failure Code</label><length>80</length><type>Text</type></fields>
+<fields><fullName>Correlation_Id__c</fullName><label>Correlation Id</label><length>64</length><type>Text</type></fields>
+<fields><fullName>Started_At__c</fullName><label>Started At</label><type>DateTime</type></fields>
+<fields><fullName>Heartbeat_At__c</fullName><label>Heartbeat At</label><type>DateTime</type></fields>
+<fields><fullName>Finished_At__c</fullName><label>Finished At</label><type>DateTime</type></fields>
+<fields><fullName>Counters__c</fullName><label>Counters</label><length>32768</length><type>LongTextArea</type><visibleLines>3</visibleLines></fields>
+<fields><fullName>Continuation__c</fullName><label>Continuation</label><length>32768</length><type>LongTextArea</type><visibleLines>3</visibleLines></fields>
+<fields><fullName>Diagnostics__c</fullName><label>Diagnostics</label><length>32768</length><type>LongTextArea</type><visibleLines>3</visibleLines></fields>
+<label>Metadata Evidence Run</label>
+<nameField><displayFormat>MER-{00000000}</displayFormat><label>Metadata Evidence Run Number</label><type>AutoNumber</type></nameField>
+<pluralLabel>Metadata Evidence Runs</pluralLabel>
+<sharingModel>Private</sharingModel>
+</CustomObject>

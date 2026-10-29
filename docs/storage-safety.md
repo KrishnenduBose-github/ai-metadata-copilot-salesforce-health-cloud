@@ -91,8 +91,10 @@ granting broad permissions.
 | G0/G1 approval | OPEN |
 | G8 activation / G9 production authorization | NOT AUTHORIZED |
 
-The supplied separate Snapshot Lifecycle specification, canonical glossary and
-ADR are still needed to finish G0/G1. A 5 MB org cannot be assumed to accommodate
+The Snapshot Lifecycle specification and canonical glossary were subsequently
+supplied and imported, and the approved publication policy is now recorded in
+an ADR. See [current implementation progress](implementation-progress.md).
+A 5 MB org cannot be assumed to accommodate
 the approved evidence architecture. G1 must forecast legacy plus current,
 previous, all referenced generations, a complete staging generation, diagnostics
 and a safety buffer. Candidate layouts must preserve distinct observations and

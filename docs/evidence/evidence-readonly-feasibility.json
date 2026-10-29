@@ -1,0 +1,56 @@
+{
+  "date": "2026-10-29",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "mode": "Read-only feasibility probes; no app refresh, cleanup, deployment, permission assignment or application-data DML",
+  "limits": {
+    "dataMaximumMb": 5,
+    "dataRemainingMb": 4,
+    "fileMaximumMb": 20,
+    "fileRemainingMb": 20
+  },
+  "sourceInventory": {
+    "ApexClass": 53,
+    "CustomField": 135,
+    "nativeNamedOwnerReferences": 7,
+    "distinctFieldOwnerReferences": 23,
+    "objectIdOwnerReferences": 16,
+    "Flow": 1
+  },
+  "apexBodies": {
+    "totalCharacters": 240106,
+    "reportedTotal": 53,
+    "relationshipSemanticsVerified": false,
+    "beyondLegacy3000Characters": 23,
+    "retrieved": 53,
+    "namespacedClasses": 4,
+    "done": true,
+    "missing": 0,
+    "largestCharacters": 35930
+  },
+  "flowDefinition": {
+    "done": true,
+    "singleRecordMetadataRetrievalSucceeded": true,
+    "records": 1,
+    "structuralRelationshipCoverageVerified": false,
+    "serializedCharacters": 6034
+  },
+  "sourceMarkers": {
+    "FlowLastModifiedDate": true,
+    "wholeRunConsistencyProven": false,
+    "ApexClassLastModifiedDate": true,
+    "CustomFieldLastModifiedDate": true
+  },
+  "namedCredential": {
+    "readOnlyApexGetStatus": 200,
+    "hostMatchesTarget": true,
+    "scheme": "https",
+    "retrievalPrincipalLeastPrivilegeVerified": false,
+    "name": "SalesforceTooling",
+    "returnedOrganizationMatchesExecutionOrganization": true
+  },
+  "relevantCustomPermissionsFound": [],
+  "gateG0": "OPEN",
+  "gateG1": "OPEN",
+  "sourceBodiesOrCredentialsExported": false
+}
