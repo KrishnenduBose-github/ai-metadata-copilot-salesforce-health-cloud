@@ -35,14 +35,12 @@ public with sharing class MetadataHealthService {
 
         if (status.indexedItemCount == 0) {
             status.isHealthy = false;
-            status.warnings.add('No indexed metadata items found. Run Refresh Metadata to populate the index.');
-            status.recommendations.add('Navigate to the Admin tab and click Refresh Metadata Core.');
+            status.warnings.add('No legacy metadata items exist. Verified evidence capture is not yet available.');
         }
 
         if (status.usageRecordCount == 0) {
             status.isHealthy = false;
-            status.warnings.add('No usage relationship records found. Run Refresh Metadata to analyze dependencies.');
-            status.recommendations.add('Usage analysis runs automatically during the refresh cycle.');
+            status.warnings.add('No historical usage records exist. This does not establish absence of usage.');
         }
 
         List<Metadata_Snapshot__c> snapshots = [
@@ -57,22 +55,24 @@ public with sharing class MetadataHealthService {
         if (!snapshots.isEmpty()) {
             status.lastRefreshLabel = snapshots[0].Snapshot_Type__c + ': ' + snapshots[0].Source_Org_Label__c;
             status.lastRefreshOn = snapshots[0].Completed_On__c;
-            status.lastSuccessfulRefreshStatus = 'Completed';
+            status.lastSuccessfulRefreshStatus = 'Unverified';
         } else {
-            status.warnings.add('No snapshots exist. Run Refresh Metadata to create the first snapshot.');
+            status.warnings.add('No snapshots exist. Legacy refresh remains paused.');
             status.lastPartialRefreshReason = 'Snapshot history is unavailable or was skipped to preserve storage.';
         }
 
         if (status.optionalWritesDisabled) {
             status.isHealthy = false;
-            status.warnings.add('Optional history writes are disabled because generated record storage is high.');
-            status.recommendations.add('Run Refresh Metadata; automatic retention cleanup will preserve the live index first.');
+            status.warnings.add('Optional history writes are disabled because safe storage headroom is unavailable.');
+            status.recommendations.add('Review org Storage Usage and capacity. Protected history will not be deleted.');
         }
 
         if (Schema.sObjectType.Metadata_Usage__c.isAccessible()) {
             status.recommendations.add('Use FieldUsage queries for custom field analysis. Use ObjectUsage for object-level impact.');
         }
 
+        status.isHealthy = false;
+        status.warnings.add('Legacy index is unverified. Refresh is paused pending an approved verified Evidence Generation implementation.');
         return status;
     }
 }

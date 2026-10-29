@@ -337,7 +337,7 @@ private class AiMetadataCopilotControllerTest {
     }
 
     @IsTest
-    static void analyzeImpactReusesExistingAssessmentForSameQuery() {
+    static void analyzeImpactPreservesExistingAssessmentForSameQuery() {
         insert new Impact_Assessment__c(
             Query_Text__c = 'Account.CustomerPriority__c',
             Query_Type__c = 'FieldUsage',
@@ -364,8 +364,9 @@ private class AiMetadataCopilotControllerTest {
             WHERE Id = :response.assessmentId
         ];
 
-        System.assertEquals(beforeCount, afterCount, 'Expected the service to reuse an existing assessment record.');
-        System.assert(updatedAssessment.Match_Count__c > 0, 'Expected the reused assessment to be updated.');
+        System.assertEquals(beforeCount + 1, afterCount, 'Changed evidence must create a new assessment without rewriting history.');
+        System.assertEquals(1, [SELECT COUNT() FROM Impact_Assessment__c WHERE Match_Count__c = 0]);
+        System.assert(updatedAssessment.Match_Count__c > 0, 'Expected the new assessment to describe observed matches.');
         System.assert(updatedAssessment.Summary__c.contains('Account.CustomerPriority__c'));
     }
 
@@ -397,7 +398,7 @@ private class AiMetadataCopilotControllerTest {
     }
 
     @IsTest
-    static void indexerNormalizesToolingLifecycleStatuses() {
+    static void indexerRejectsLegacyWritesForEveryLifecycleStatus() {
         MetadataExtractionService.ExtractedMetadataItem flowItem =
             new MetadataExtractionService.ExtractedMetadataItem();
         flowItem.metadataType = 'Flow';
@@ -414,20 +415,14 @@ private class AiMetadataCopilotControllerTest {
             );
         Test.stopTest();
 
-        System.assertEquals(1, result.successCount, 'Draft Flow should still be indexed.');
-        System.assertEquals(0, result.errorCount, 'Unsupported Tooling status should not cause DML failure.');
-
-        Metadata_Item__c indexedFlow = [
-            SELECT Status__c
-            FROM Metadata_Item__c
-            WHERE Metadata_Key__c = :flowItem.metadataKey
-            LIMIT 1
-        ];
-        System.assertEquals('Active', indexedFlow.Status__c);
+        System.assertEquals(0, result.successCount);
+        System.assertEquals(1, result.skippedCount);
+        System.assert(result.warningSummary.contains('read-only'));
+        System.assertEquals(0, [SELECT COUNT() FROM Metadata_Item__c WHERE Metadata_Key__c = :flowItem.metadataKey]);
     }
 
     @IsTest
-    static void indexerHandlesBlankAndInvalidItemsWithoutAbortingBatch() {
+    static void indexerRejectsAllLegacyItemsIncludingMalformedInputs() {
         MetadataExtractionService.ExtractedMetadataItem blankKeyItem =
             new MetadataExtractionService.ExtractedMetadataItem();
         blankKeyItem.status = null;
@@ -462,14 +457,14 @@ private class AiMetadataCopilotControllerTest {
         Test.stopTest();
 
         System.assertEquals(4, result.totalItems);
-        System.assertEquals(2, result.successCount);
-        System.assertEquals(2, result.errorCount);
-        System.assertEquals(2, result.skippedCount);
+        System.assertEquals(0, result.successCount);
+        System.assertEquals(4, result.errorCount);
+        System.assertEquals(4, result.skippedCount);
         System.assertEquals(0, emptyResult.totalItems);
     }
 
     @IsTest
-    static void indexerCanIndexAllSupportedMetadata() {
+    static void indexerCannotStartCompetingLegacyCapture() {
         Test.setMock(HttpCalloutMock.class, new ToolingApiMock());
 
         Test.startTest();
@@ -477,7 +472,9 @@ private class AiMetadataCopilotControllerTest {
             new MetadataIndexerService().indexAllSupportedMetadata();
         Test.stopTest();
 
-        System.assert(result.totalItems > 0, 'Expected supported metadata to be indexed.');
+        System.assertEquals(0, result.totalItems);
+        System.assert(result.warningSummary.contains('read-only'));
+        System.assertEquals(0, Limits.getCallouts());
         System.assertEquals(0, result.errorCount, 'Mock metadata should index without errors.');
     }
 
@@ -749,8 +746,9 @@ private class AiMetadataCopilotControllerTest {
             AiMetadataCopilotController.refreshMetadataIndex();
         Test.stopTest();
 
-        System.assertNotEquals(null, response.snapshotKey);
-        System.assert(response.indexedItems > 0, 'Expected indexed metadata items.');
+        System.assertEquals('Incomplete', response.status);
+        System.assertEquals(null, response.snapshotKey);
+        System.assertEquals(0, response.indexedItems, 'Legacy history must not be refreshed in place.');
         System.assert(response.usageRelationships >= 0, 'Expected usage relationship count.');
     }
 

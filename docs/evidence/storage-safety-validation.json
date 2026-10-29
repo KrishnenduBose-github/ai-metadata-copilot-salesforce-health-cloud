@@ -1,0 +1,309 @@
+{
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "baseCommit": "aa531963333e6a239f1e9a6371b3fbc8d9f85afe",
+  "validationId": "0Afaj00000peZphCAE",
+  "checkOnly": true,
+  "status": "Succeeded",
+  "completedUtc": "2026-10-29T15:28:40Z",
+  "testLevel": "RunLocalTests",
+  "testsRun": 56,
+  "testFailures": 0,
+  "coverageWarnings": [],
+  "testClasses": [
+    {
+      "name": "AiMetadataCopilotControllerTest",
+      "passed": 38
+    },
+    {
+      "name": "MetadataStorageSafetyTest",
+      "passed": 18
+    }
+  ],
+  "coverage": [
+    {
+      "class": "DeploymentCompareQueueable",
+      "executableLines": 6,
+      "uncoveredLines": 6,
+      "percent": 0.0
+    },
+    {
+      "class": "MetadataImpactAnalysisService",
+      "executableLines": 84,
+      "uncoveredLines": 0,
+      "percent": 100.0
+    },
+    {
+      "class": "ContactTestingField2UsageDemo",
+      "executableLines": 10,
+      "uncoveredLines": 10,
+      "percent": 0.0
+    },
+    {
+      "class": "MetadataExtractionService",
+      "executableLines": 163,
+      "uncoveredLines": 38,
+      "percent": 76.7
+    },
+    {
+      "class": "DeploymentWorkspaceService",
+      "executableLines": 68,
+      "uncoveredLines": 10,
+      "percent": 85.3
+    },
+    {
+      "class": "MetadataLogger",
+      "executableLines": 19,
+      "uncoveredLines": 7,
+      "percent": 63.2
+    },
+    {
+      "class": "EnvironmentSnapshotService",
+      "executableLines": 9,
+      "uncoveredLines": 0,
+      "percent": 100.0
+    },
+    {
+      "class": "PermissionSetExposureService",
+      "executableLines": 19,
+      "uncoveredLines": 1,
+      "percent": 94.7
+    },
+    {
+      "class": "AiPromptGroundingService",
+      "executableLines": 18,
+      "uncoveredLines": 4,
+      "percent": 77.8
+    },
+    {
+      "class": "NaturalLanguageResolutionService",
+      "executableLines": 84,
+      "uncoveredLines": 6,
+      "percent": 92.9
+    },
+    {
+      "class": "AiGuardrailService",
+      "executableLines": 18,
+      "uncoveredLines": 8,
+      "percent": 55.6
+    },
+    {
+      "class": "RegressionTestRecommendationService",
+      "executableLines": 14,
+      "uncoveredLines": 0,
+      "percent": 100.0
+    },
+    {
+      "class": "SharingRiskService",
+      "executableLines": 16,
+      "uncoveredLines": 1,
+      "percent": 93.8
+    },
+    {
+      "class": "RollbackChecklistService",
+      "executableLines": 8,
+      "uncoveredLines": 0,
+      "percent": 100.0
+    },
+    {
+      "class": "SecurityAuditQueueable",
+      "executableLines": 6,
+      "uncoveredLines": 6,
+      "percent": 0.0
+    },
+    {
+      "class": "MetadataExtractionOrchestrator",
+      "executableLines": 26,
+      "uncoveredLines": 0,
+      "percent": 100.0
+    },
+    {
+      "class": "MetadataStorageUtility",
+      "executableLines": 11,
+      "uncoveredLines": 7,
+      "percent": 36.4
+    },
+    {
+      "class": "MetadataUsageAnalyzerService",
+      "executableLines": 18,
+      "uncoveredLines": 0,
+      "percent": 100.0
+    },
+    {
+      "class": "MetadataDocumentationService",
+      "executableLines": 50,
+      "uncoveredLines": 2,
+      "percent": 96.0
+    },
+    {
+      "class": "MetadataCompareService",
+      "executableLines": 40,
+      "uncoveredLines": 0,
+      "percent": 100.0
+    },
+    {
+      "class": "MetadataSearchService",
+      "executableLines": 74,
+      "uncoveredLines": 5,
+      "percent": 93.2
+    },
+    {
+      "class": "MetadataRefreshQueueable",
+      "executableLines": 4,
+      "uncoveredLines": 4,
+      "percent": 0.0
+    },
+    {
+      "class": "MetadataNavigatorController",
+      "executableLines": 47,
+      "uncoveredLines": 47,
+      "percent": 0.0
+    },
+    {
+      "class": "DeploymentRiskAssessmentService",
+      "executableLines": 95,
+      "uncoveredLines": 6,
+      "percent": 93.7
+    },
+    {
+      "class": "DependencyGraphService",
+      "executableLines": 150,
+      "uncoveredLines": 15,
+      "percent": 90.0
+    },
+    {
+      "class": "MetadataHealthService",
+      "executableLines": 36,
+      "uncoveredLines": 0,
+      "percent": 100.0
+    },
+    {
+      "class": "DuplicateFlowScanner",
+      "executableLines": 23,
+      "uncoveredLines": 9,
+      "percent": 60.9
+    },
+    {
+      "class": "MetadataIndexerService",
+      "executableLines": 20,
+      "uncoveredLines": 0,
+      "percent": 100.0
+    },
+    {
+      "class": "TriggerRiskScanner",
+      "executableLines": 21,
+      "uncoveredLines": 9,
+      "percent": 57.1
+    },
+    {
+      "class": "MetadataNaturalLanguageAction",
+      "executableLines": 13,
+      "uncoveredLines": 0,
+      "percent": 100.0
+    },
+    {
+      "class": "FieldAccessAuditService",
+      "executableLines": 9,
+      "uncoveredLines": 2,
+      "percent": 77.8
+    },
+    {
+      "class": "AiMetadataCopilotModels",
+      "executableLines": 0,
+      "uncoveredLines": 0,
+      "percent": 100
+    },
+    {
+      "class": "ProfileExposureService",
+      "executableLines": 22,
+      "uncoveredLines": 2,
+      "percent": 90.9
+    },
+    {
+      "class": "OptimizationScanQueueable",
+      "executableLines": 6,
+      "uncoveredLines": 6,
+      "percent": 0.0
+    },
+    {
+      "class": "AiResponseFormatter",
+      "executableLines": 11,
+      "uncoveredLines": 1,
+      "percent": 90.9
+    },
+    {
+      "class": "ReleaseNoteGenerationService",
+      "executableLines": 3,
+      "uncoveredLines": 3,
+      "percent": 0.0
+    },
+    {
+      "class": "AiMetadataCopilotController",
+      "executableLines": 73,
+      "uncoveredLines": 2,
+      "percent": 97.3
+    },
+    {
+      "class": "SensitiveDataClassificationService",
+      "executableLines": 64,
+      "uncoveredLines": 4,
+      "percent": 93.8
+    },
+    {
+      "class": "AiAgentActionService",
+      "executableLines": 239,
+      "uncoveredLines": 24,
+      "percent": 90.0
+    },
+    {
+      "class": "SecurityAuditOrchestrator",
+      "executableLines": 104,
+      "uncoveredLines": 9,
+      "percent": 91.3
+    },
+    {
+      "class": "MetadataSnapshotService",
+      "executableLines": 97,
+      "uncoveredLines": 8,
+      "percent": 91.8
+    },
+    {
+      "class": "MetadataExplainabilityService",
+      "executableLines": 27,
+      "uncoveredLines": 1,
+      "percent": 96.3
+    },
+    {
+      "class": "MetadataToolingApiClient",
+      "executableLines": 41,
+      "uncoveredLines": 10,
+      "percent": 75.6
+    },
+    {
+      "class": "MetadataRetentionService",
+      "executableLines": 47,
+      "uncoveredLines": 1,
+      "percent": 97.9
+    },
+    {
+      "class": "HardcodedIdScanner",
+      "executableLines": 19,
+      "uncoveredLines": 1,
+      "percent": 94.7
+    },
+    {
+      "class": "MetadataNormalizationService",
+      "executableLines": 165,
+      "uncoveredLines": 48,
+      "percent": 70.9
+    },
+    {
+      "class": "UnusedMetadataScanner",
+      "executableLines": 3,
+      "uncoveredLines": 0,
+      "percent": 100.0
+    }
+  ],
+  "applicationDeploymentPerformed": false,
+  "productionActivationPerformed": false
+}

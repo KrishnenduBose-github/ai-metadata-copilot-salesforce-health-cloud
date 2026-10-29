@@ -21,11 +21,32 @@ public with sharing class MetadataSnapshotService {
         result.snapshotKey = buildSnapshotKey(snapshotType, sourceOrgLabel, targetOrgLabel);
         result.componentCount = items == null ? 0 : items.size();
 
+        if (snapshotType == 'MetadataRefresh' || items == null) {
+            result.messages.add('Snapshot was not saved: legacy refresh is paused and a complete item list is required.');
+            return result;
+        }
+        Set<String> metadataKeys = new Set<String>();
+        for (MetadataExtractionService.ExtractedMetadataItem item : items) {
+            if (item == null || String.isBlank(item.metadataKey) || metadataKeys.contains(item.metadataKey)) {
+                result.messages.add('Snapshot was not saved: an item identity is missing or duplicated.');
+                return result;
+            }
+            metadataKeys.add(item.metadataKey);
+        }
+        if (!MetadataRetentionService.reserveRecords(result.componentCount + 1)) {
+            result.messages.add('Snapshot capture blocked: insufficient safe storage headroom. Existing history is unchanged.');
+            return result;
+        }
         if (!Schema.sObjectType.Metadata_Snapshot__c.isCreateable()) {
             result.messages.add('Snapshot persistence is not available because Metadata Snapshot create access is missing.');
             return result;
         }
+        if (!items.isEmpty() && !Schema.sObjectType.Metadata_Component_Version__c.isCreateable()) {
+            result.messages.add('Snapshot was not saved because component version create access is missing.');
+            return result;
+        }
 
+        Savepoint beforeSnapshot = Database.setSavepoint();
         try {
             Metadata_Snapshot__c snapshotRecord = new Metadata_Snapshot__c();
             snapshotRecord.Snapshot_Key__c = result.snapshotKey;
@@ -37,25 +58,18 @@ public with sharing class MetadataSnapshotService {
             snapshotRecord.Completed_On__c = System.now();
             snapshotRecord.Item_Count__c = result.componentCount;
             snapshotRecord.Summary__c = buildSnapshotSummary(snapshotType, result.componentCount);
-            Database.UpsertResult snapshotSaveResult = Database.upsert(
-                snapshotRecord,
-                Metadata_Snapshot__c.Fields.Snapshot_Key__c,
-                false
-            );
-            if (!snapshotSaveResult.isSuccess()) {
-                result.messages.add('Snapshot persistence was skipped: ' + joinErrors(snapshotSaveResult.getErrors()));
-                return result;
-            }
+            insert snapshotRecord;
 
             saveComponentVersions(result.snapshotKey, items);
             result.saved = true;
         } catch (DmlException dmlError) {
+            Database.rollback(beforeSnapshot);
             if (!MetadataStorageUtility.isStorageLimitException(dmlError)) {
                 throw dmlError;
             }
 
             result.messages.add(
-                'Snapshot persistence was skipped because the org is low on storage. Metadata indexing still continued.'
+                'Snapshot capture was rolled back because storage was exhausted. Existing history is unchanged.'
             );
         }
 
@@ -88,16 +102,12 @@ public with sharing class MetadataSnapshotService {
         String snapshotKey,
         List<MetadataExtractionService.ExtractedMetadataItem> items
     ) {
-        if (items == null || items.isEmpty() || !Schema.sObjectType.Metadata_Component_Version__c.isCreateable()) {
+        if (items.isEmpty()) {
             return;
         }
 
-        List<Metadata_Component_Version__c> recordsToUpsert = new List<Metadata_Component_Version__c>();
+        List<Metadata_Component_Version__c> recordsToInsert = new List<Metadata_Component_Version__c>();
         for (MetadataExtractionService.ExtractedMetadataItem item : items) {
-            if (item == null || String.isBlank(item.metadataKey)) {
-                continue;
-            }
-
             Metadata_Component_Version__c versionRecord = new Metadata_Component_Version__c();
             versionRecord.Version_Key__c = snapshotKey + ':' + item.metadataKey;
             versionRecord.Snapshot_Key__c = snapshotKey;
@@ -107,17 +117,10 @@ public with sharing class MetadataSnapshotService {
             versionRecord.Checksum__c = buildChecksum(item);
             versionRecord.Source_Record_Id__c = item.sourceRecordId;
             versionRecord.Definition_Snippet__c = item.definitionSnippet;
-            recordsToUpsert.add(versionRecord);
+            recordsToInsert.add(versionRecord);
         }
 
-        if (
-            recordsToUpsert.isEmpty()
-            || !Schema.sObjectType.Metadata_Component_Version__c.isCreateable()
-        ) {
-            return;
-        }
-
-        Database.upsert(recordsToUpsert, Metadata_Component_Version__c.Fields.Version_Key__c, false);
+        insert recordsToInsert;
     }
 
     private static String buildChecksum(MetadataExtractionService.ExtractedMetadataItem item) {
@@ -149,20 +152,13 @@ public with sharing class MetadataSnapshotService {
             safeText(snapshotType),
             safeText(sourceOrgLabel),
             safeText(targetOrgLabel),
-            String.valueOf(System.now().getTime())
+            String.valueOf(System.now().getTime()),
+            EncodingUtil.convertToHex(Crypto.generateAesKey(128))
         }, ':');
     }
 
     private static String buildSnapshotSummary(String snapshotType, Integer itemCount) {
         return safeText(snapshotType) + ' snapshot stored ' + String.valueOf(itemCount) + ' metadata item(s).';
-    }
-
-    private static String joinErrors(Database.Error[] errors) {
-        List<String> messages = new List<String>();
-        for (Database.Error errorItem : errors) {
-            messages.add(errorItem.getMessage());
-        }
-        return String.join(messages, '; ');
     }
 
     private static String safeText(String inputValue) {

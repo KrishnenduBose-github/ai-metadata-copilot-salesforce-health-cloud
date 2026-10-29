@@ -1,5 +1,11 @@
 # AI Metadata Copilot for Salesforce Health Cloud
 
+> Storage safety patch: legacy refresh is paused and existing index/usage rows
+> are read-only, unverified history. Automatic deletion and the manual cleanup
+> script are disabled. Repeated identical new result saves are deduplicated.
+> See [storage safety and remaining approval gates](docs/storage-safety.md)
+> before using the historical refresh/setup instructions below.
+
 ![Salesforce](https://img.shields.io/badge/Salesforce-Health%20Cloud-00A1E0?style=flat-square&logo=salesforce&logoColor=white)
 ![Apex](https://img.shields.io/badge/Apex-API%2066.0-032D60?style=flat-square)
 ![Lightning Web Components](https://img.shields.io/badge/LWC-Metadata%20Workspace-0176D3?style=flat-square)

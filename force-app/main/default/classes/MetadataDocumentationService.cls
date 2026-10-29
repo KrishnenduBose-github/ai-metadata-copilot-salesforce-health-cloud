@@ -26,7 +26,10 @@ public with sharing class MetadataDocumentationService {
         response.summary = 'Generated grounded documentation for ' + request.metadataKey + '.';
         response.technicalSummary = technicalSummary;
         response.businessSummary = businessSummary;
-        response.explanation = 'Documentation is grounded in the indexed metadata item record.';
+        response.explanation = 'Documentation uses legacy, unverified metadata history.';
+        if (requestId == null) {
+            response.explanation += ' The result was not saved because storage or create access is unavailable.';
+        }
         return response;
     }
 
@@ -51,20 +54,30 @@ public with sharing class MetadataDocumentationService {
         String technicalSummary,
         String businessSummary
     ) {
-        if (
-            !MetadataRetentionService.optionalWritesAllowed()
-            || !Schema.sObjectType.Documentation_Request__c.isCreateable()
-        ) {
+        String fingerprint = EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(
+            JSON.serialize(new List<String>{request.requestType, request.metadataKey, technicalSummary, businessSummary})
+        )));
+        String requestKey = 'Documentation:v1:' + fingerprint;
+        if (Schema.sObjectType.Documentation_Request__c.isAccessible()) {
+            List<Documentation_Request__c> existing = [
+                SELECT Id FROM Documentation_Request__c WHERE Request_Key__c = :requestKey LIMIT 1
+            ];
+            if (!existing.isEmpty()) {
+                return existing[0].Id;
+            }
+        }
+        if (!Schema.sObjectType.Documentation_Request__c.isCreateable()
+            || !MetadataRetentionService.reserveRecords(1)) {
             return null;
         }
-
-        Documentation_Request__c record = new Documentation_Request__c();
-        record.Request_Key__c = 'Documentation:' + String.valueOf(System.now().getTime());
-        record.Request_Type__c = request.requestType;
-        record.Metadata_Key__c = request.metadataKey;
-        record.Technical_Summary__c = technicalSummary;
-        record.Business_Summary__c = businessSummary;
-        record.Status__c = 'Completed';
+        Documentation_Request__c record = new Documentation_Request__c(
+            Request_Key__c = requestKey,
+            Request_Type__c = request.requestType,
+            Metadata_Key__c = request.metadataKey,
+            Technical_Summary__c = technicalSummary,
+            Business_Summary__c = businessSummary,
+            Status__c = 'Completed'
+        );
         insert record;
         return record.Id;
     }

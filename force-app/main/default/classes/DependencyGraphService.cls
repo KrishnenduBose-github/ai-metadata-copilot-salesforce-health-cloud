@@ -38,7 +38,8 @@ public with sharing class DependencyGraphService {
         response.edges = new List<AiMetadataCopilotModels.DependencyGraphEdge>();
         response.warnings = new List<String>();
         response.maxDepth = normalizeDepth(requestedDepth);
-        response.complete = true;
+        response.complete = false;
+        response.warnings.add('Legacy, unverified relationships. Evidence coverage is unknown; this graph is not impact-complete.');
 
         if (String.isBlank(rootKey) || !Schema.sObjectType.Metadata_Usage__c.isAccessible()) {
             response.complete = false;

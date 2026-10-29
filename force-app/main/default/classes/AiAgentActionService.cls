@@ -98,7 +98,8 @@ public with sharing class AiAgentActionService {
         response.score = responseFormatter.toScore(rows.size(), 10, 100);
         response.severity = responseFormatter.severityFromScore(response.score);
         response.summary = buildSearchSummaryMessage(request, rows.size());
-        response.explanation = explainabilityService.buildSearchExplanation(components);
+        response.explanation = explainabilityService.buildSearchExplanation(components)
+            + ' Legacy, unverified history; relevant coverage is unknown and refresh is paused.';
         response.recommendations = explainabilityService.buildSearchRecommendations(
             request.queryType,
             rows.size()
@@ -118,9 +119,9 @@ public with sharing class AiAgentActionService {
     ) {
         String target = String.isBlank(request.queryText) ? request.userPrompt : request.queryText;
         if (matchCount == 0) {
-            return 'No metadata relationships found for "' + target + '". Try refreshing metadata first (Admin tab) if the org changed recently.';
+            return 'No relationships observed in legacy, unverified history for "' + target + '". Coverage is unknown; this does not establish absence of usage.';
         }
-        return 'Found ' + String.valueOf(matchCount) + ' grounded metadata relationship(s) for "' + target + '".';
+        return 'Found ' + String.valueOf(matchCount) + ' historical metadata relationship(s) for "' + target + '".';
     }
 
     public AiMetadataCopilotModels.ImpactAnalysisResponse analyzeImpact(
@@ -167,8 +168,12 @@ public with sharing class AiAgentActionService {
         response.severity = summaryResult.impactLevel;
         response.score = responseFormatter.toScore(rows.size(), 12, 100);
         response.explanation = rows.isEmpty()
-            ? 'No dependent components found for "' + request.queryText + '". Refresh metadata for current results.'
+            ? 'No matches observed for "' + request.queryText + '" in legacy history; coverage is unknown.'
             : explainabilityService.buildSearchExplanation(impactedComponents);
+        response.explanation += ' Legacy, unverified history; impact coverage is unknown and refresh is paused.';
+        if (summaryResult.assessmentId == null) {
+            response.explanation += ' This assessment was not saved because storage or create access is unavailable.';
+        }
         response.impactedComponents = impactedComponents;
         response.assessmentId = summaryResult.assessmentId;
         response.deploymentCautions = explainabilityService.buildImpactRecommendations(summaryResult.impactLevel);
@@ -209,7 +214,7 @@ public with sharing class AiAgentActionService {
         empty.recommendations = new List<String>{
             'Use an exact API name ending with __c for custom fields.',
             'Search by Object.Field format (e.g. Account.Industry).',
-            'Refresh metadata before searching if the org recently changed.'
+            'Legacy refresh is paused; stored results are unverified history.'
         };
         empty.sourceTypeCounts = new List<AiMetadataCopilotModels.FilterCount>();
         empty.usageTypeCounts = new List<AiMetadataCopilotModels.FilterCount>();
@@ -290,55 +295,76 @@ public with sharing class AiAgentActionService {
         findings.addAll(new TriggerRiskScanner().scan(extractedItems));
         findings.addAll(new HardcodedIdScanner().scan(extractedItems));
 
-        persistOptimizationFindings(findings);
+        List<String> persistenceWarnings = persistOptimizationFindings(findings);
 
         AiMetadataCopilotModels.OptimizationScanResponse response =
             new AiMetadataCopilotModels.OptimizationScanResponse();
         response.findings = findings;
+        response.persistenceWarnings = persistenceWarnings;
         response.score = responseFormatter.toScore(findings.size(), 10, 100);
         response.severity = responseFormatter.severityFromScore(response.score);
         response.summary = 'Optimization scanner found ' + String.valueOf(findings.size()) + ' issue(s).';
         response.explanation = findings.isEmpty()
             ? 'No grounded optimization findings were detected in this scan.'
-            : 'Findings are grounded in indexed metadata usage and freshly extracted Apex/Flow definitions.';
+            : 'Findings use legacy unverified history and freshly extracted Apex/Flow excerpts.';
+        response.explanation += ' Unused candidates are unavailable until relevant verified coverage exists.';
+        if (!persistenceWarnings.isEmpty()) {
+            response.explanation += ' ' + String.join(persistenceWarnings, ' ');
+        }
         return response;
     }
 
-    private void persistOptimizationFindings(
+    private List<String> persistOptimizationFindings(
         List<AiMetadataCopilotModels.OptimizationFindingRow> findings
     ) {
-        if (
-            findings.isEmpty()
-            || !MetadataRetentionService.optionalWritesAllowed()
-            || !Schema.sObjectType.Optimization_Finding__c.isCreateable()
-        ) {
-            return;
+        List<String> warnings = new List<String>();
+        if (findings.isEmpty()) {
+            return warnings;
         }
-
-        List<Optimization_Finding__c> recordsToUpsert = new List<Optimization_Finding__c>();
-        Integer findingIndex = 0;
+        if (!Schema.sObjectType.Optimization_Finding__c.isCreateable()
+            || !Schema.sObjectType.Optimization_Finding__c.isAccessible()) {
+            warnings.add('Optimization results were not saved because read/create access is unavailable.');
+            return warnings;
+        }
+        Map<String, Optimization_Finding__c> recordsByKey = new Map<String, Optimization_Finding__c>();
         for (AiMetadataCopilotModels.OptimizationFindingRow finding : findings) {
-            Optimization_Finding__c record = new Optimization_Finding__c();
-            record.Finding_Key__c = 'Optimization:' + String.valueOf(System.now().getTime()) + ':' + String.valueOf(findingIndex);
-            record.Finding_Type__c = finding.findingType;
-            record.Severity__c = finding.severity;
-            record.Metadata_Key__c = finding.metadataKey;
-            record.Summary__c = finding.summary;
-            record.Recommendation__c = finding.recommendation;
-            record.Status__c = 'Open';
-            recordsToUpsert.add(record);
-            findingIndex++;
+            String fingerprint = EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(
+                JSON.serialize(new List<String>{finding.findingType, finding.severity, finding.metadataKey,
+                    finding.summary, finding.recommendation})
+            )));
+            String findingKey = 'Optimization:v1:' + fingerprint;
+            recordsByKey.put(findingKey, new Optimization_Finding__c(
+                Finding_Key__c = findingKey,
+                Finding_Type__c = finding.findingType,
+                Severity__c = finding.severity,
+                Metadata_Key__c = finding.metadataKey,
+                Summary__c = finding.summary,
+                Recommendation__c = finding.recommendation,
+                Status__c = 'Open'
+            ));
         }
-
-        if (recordsToUpsert.isEmpty()) {
-            return;
+        Set<String> keys = recordsByKey.keySet();
+        for (Optimization_Finding__c existing : [
+            SELECT Finding_Key__c FROM Optimization_Finding__c WHERE Finding_Key__c IN :keys
+        ]) {
+            // Existing findings, including reviewed/closed findings, stay unchanged.
+            recordsByKey.remove(existing.Finding_Key__c);
         }
-
-        try {
-            Database.insert(recordsToUpsert, false);
-        } catch (Exception ex) {
-            MetadataLogger.warn('AiAgentActionService', 'Failed to persist optimization findings: ' + ex.getMessage());
+        if (recordsByKey.isEmpty()) {
+            return warnings;
         }
+        if (!MetadataRetentionService.reserveRecords(recordsByKey.size())) {
+            warnings.add('Optimization results were not saved because safe storage headroom is unavailable.');
+            return warnings;
+        }
+        for (Database.SaveResult result : Database.insert(recordsByKey.values(), false)) {
+            if (!result.isSuccess()) {
+                for (Database.Error error : result.getErrors()) {
+                    warnings.add('An optimization finding was not saved (' + String.valueOf(error.getStatusCode()) + ').');
+                }
+            }
+        }
+        return warnings;
     }
 
 }

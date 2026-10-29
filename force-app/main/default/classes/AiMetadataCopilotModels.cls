@@ -215,6 +215,7 @@ public with sharing class AiMetadataCopilotModels {
     }
 
     public class OptimizationScanResponse {
+        @AuraEnabled public List<String> persistenceWarnings;
         @AuraEnabled public String summary;
         @AuraEnabled public String severity;
         @AuraEnabled public Decimal score;
