@@ -2,6 +2,36 @@
 public class MetadataCopilotTestDataFactory {
     private static Integer counter = 0;
 
+    public static User createEvidenceViewer() {
+        User viewer=new User(LastName='MetadataActionTestActor',Alias='acttest',Email='action@example.invalid',
+            Username=EncodingUtil.convertToHex(Crypto.generateAesKey(128))+'@action.example.invalid',
+            ProfileId=[SELECT ProfileId FROM User WHERE Id=:UserInfo.getUserId()].ProfileId,
+            TimeZoneSidKey='Asia/Kolkata',LocaleSidKey='en_US',EmailEncodingKey='UTF-8',LanguageLocaleKey='en_US');
+        insert viewer;
+        PermissionSet dataAccess=new PermissionSet(Name='MetadataTestActionData',Label='Metadata Test Action Data');
+        insert dataAccess;
+        Map<String,List<String>> grants=new Map<String,List<String>>{
+            'Metadata_Item__c'=>new List<String>{'Metadata_Key__c','Metadata_Type__c','Api_Name__c','Developer_Name__c','Object_API_Name__c','Field_API_Name__c','Status__c'},
+            'Documentation_Request__c'=>new List<String>{'Request_Key__c','Request_Type__c','Metadata_Key__c','Technical_Summary__c','Business_Summary__c','Status__c'},
+            'Optimization_Finding__c'=>new List<String>{'Finding_Key__c','Finding_Type__c','Severity__c','Metadata_Key__c','Summary__c','Recommendation__c','Status__c'}};
+        List<ObjectPermissions> objects=new List<ObjectPermissions>();
+        List<FieldPermissions> fields=new List<FieldPermissions>();
+        for(String objectName:grants.keySet()) {
+            Boolean writable=objectName!='Metadata_Item__c';
+            objects.add(new ObjectPermissions(ParentId=dataAccess.Id,SObjectType=objectName,PermissionsRead=true,PermissionsCreate=writable));
+            for(String fieldName:grants.get(objectName)) fields.add(new FieldPermissions(ParentId=dataAccess.Id,
+                SObjectType=objectName,Field=objectName+'.'+fieldName,PermissionsRead=true,PermissionsEdit=writable));
+        }
+        insert objects; insert fields;
+        insert new List<PermissionSetAssignment>{new PermissionSetAssignment(AssigneeId=viewer.Id,PermissionSetId=dataAccess.Id),
+            new PermissionSetAssignment(AssigneeId=viewer.Id,PermissionSetId=[SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Evidence_Viewer'].Id)};
+        return viewer;
+    }
+
+    public static User evidenceViewer() {
+        return [SELECT Id FROM User WHERE LastName='MetadataActionTestActor' LIMIT 1];
+    }
+
     public class Scenario {
         public String suffix;
         public String apexKey;

@@ -15,6 +15,25 @@ public with sharing class MetadataEvidenceAuthorization {
         }
     }
 
+    public static void requireMetadataAction() {
+        requireViewer();
+        if(MetadataEvidenceCapture.configured()) visibleControl();
+    }
+
+    public static Boolean canReadFields(Schema.DescribeSObjectResult objectType,List<String> names) {
+        if(!objectType.isAccessible()) return false;
+        Map<String,Schema.SObjectField> fields=objectType.fields.getMap();
+        for(String name:names) if(!fields.containsKey(name)||!fields.get(name).getDescribe().isAccessible()) return false;
+        return true;
+    }
+
+    public static Boolean canCreateFields(Schema.DescribeSObjectResult objectType,List<String> names) {
+        if(!objectType.isCreateable()) return false;
+        Map<String,Schema.SObjectField> fields=objectType.fields.getMap();
+        for(String name:names) if(!fields.containsKey(name)||!fields.get(name).getDescribe().isCreateable()) return false;
+        return true;
+    }
+
     public static Boolean hasSetupVisibility() {
         List<UserPermissionAccess> effective = [SELECT PermissionsViewSetup FROM UserPermissionAccess LIMIT 2];
         return effective.size() == 1 && effective[0].PermissionsViewSetup;

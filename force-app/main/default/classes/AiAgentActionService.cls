@@ -314,8 +314,13 @@ public with sharing class AiAgentActionService {
     public AiMetadataCopilotModels.OptimizationScanResponse runOptimizationScan(
         AiMetadataCopilotModels.OptimizationScanRequest request
     ) {
+        MetadataEvidenceAuthorization.requireMetadataAction();
+        MetadataToolingApiClient client=new MetadataToolingApiClient();
+        if(String.valueOf((Id)client.readOrganizationId())!=String.valueOf(UserInfo.getOrganizationId())) {
+            throw new MetadataEvidenceAuthorization.AccessException('EVIDENCE_SOURCE_ORG_MISMATCH');
+        }
         List<MetadataExtractionService.ExtractedMetadataItem> extractedItems =
-            new MetadataExtractionService().extractAllSupportedMetadata();
+            new MetadataExtractionService(client).extractAllSupportedMetadata();
         List<AiMetadataCopilotModels.OptimizationFindingRow> findings =
             new List<AiMetadataCopilotModels.OptimizationFindingRow>();
 
@@ -351,9 +356,10 @@ public with sharing class AiAgentActionService {
         if (findings.isEmpty()) {
             return warnings;
         }
-        if (!Schema.sObjectType.Optimization_Finding__c.isCreateable()
-            || !Schema.sObjectType.Optimization_Finding__c.isAccessible()) {
-            warnings.add('Optimization results were not saved because read/create access is unavailable.');
+        if (!MetadataEvidenceAuthorization.canReadFields(Schema.sObjectType.Optimization_Finding__c,new List<String>{'Finding_Key__c'})
+            || !MetadataEvidenceAuthorization.canCreateFields(Schema.sObjectType.Optimization_Finding__c,
+                new List<String>{'Finding_Key__c','Finding_Type__c','Severity__c','Metadata_Key__c','Summary__c','Recommendation__c','Status__c'})) {
+            warnings.add('Optimization results were not saved because read/create or field access is unavailable.');
             return warnings;
         }
         Map<String, Optimization_Finding__c> recordsByKey = new Map<String, Optimization_Finding__c>();
@@ -375,7 +381,7 @@ public with sharing class AiAgentActionService {
         }
         Set<String> keys = recordsByKey.keySet();
         for (Optimization_Finding__c existing : [
-            SELECT Finding_Key__c FROM Optimization_Finding__c WHERE Finding_Key__c IN :keys
+            SELECT Finding_Key__c FROM Optimization_Finding__c WHERE Finding_Key__c IN :keys WITH USER_MODE
         ]) {
             // Existing findings, including reviewed/closed findings, stay unchanged.
             recordsByKey.remove(existing.Finding_Key__c);
@@ -387,7 +393,7 @@ public with sharing class AiAgentActionService {
             warnings.add('Optimization results were not saved because safe storage headroom is unavailable.');
             return warnings;
         }
-        for (Database.SaveResult result : Database.insert(recordsByKey.values(), false)) {
+        for (Database.SaveResult result : Database.insert(recordsByKey.values(), false, AccessLevel.USER_MODE)) {
             if (!result.isSuccess()) {
                 for (Database.Error error : result.getErrors()) {
                     warnings.add('An optimization finding was not saved (' + String.valueOf(error.getStatusCode()) + ').');

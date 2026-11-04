@@ -2,7 +2,8 @@
 private class AiMetadataCopilotControllerTest {
     @TestSetup
     static void setupData() {
-        MetadataCopilotTestDataFactory.createFullScenario();
+        User current=MetadataCopilotTestDataFactory.createEvidenceViewer();
+        System.runAs(current) { MetadataCopilotTestDataFactory.createFullScenario(); }
     }
 
     @IsTest
@@ -703,38 +704,42 @@ private class AiMetadataCopilotControllerTest {
 
     @IsTest
     static void generateDocumentationUsesIndexedMetadata() {
-        Metadata_Item__c item = [
-            SELECT Metadata_Key__c
-            FROM Metadata_Item__c
-            WHERE Metadata_Type__c = 'ApexClass'
-            LIMIT 1
-        ];
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            Metadata_Item__c item = [
+                SELECT Metadata_Key__c
+                FROM Metadata_Item__c
+                WHERE Metadata_Type__c = 'ApexClass'
+                LIMIT 1
+            ];
 
-        Test.startTest();
-        AiMetadataCopilotModels.DocumentationResponse response =
-            AiMetadataCopilotController.generateDocumentation(
-                MetadataCopilotTestDataFactory.documentationRequest(item.Metadata_Key__c)
-            );
-        Test.stopTest();
+            Test.startTest();
+            AiMetadataCopilotModels.DocumentationResponse response =
+                AiMetadataCopilotController.generateDocumentation(
+                    MetadataCopilotTestDataFactory.documentationRequest(item.Metadata_Key__c)
+                );
+            Test.stopTest();
 
-        System.assertNotEquals(null, response.requestId);
-        System.assert(response.technicalSummary.contains('ApexClass'));
-        System.assertNotEquals(null, response.businessSummary);
+            System.assertNotEquals(null, response.requestId);
+            System.assert(response.technicalSummary.contains('ApexClass'));
+            System.assertNotEquals(null, response.businessSummary);
+        }
     }
 
     @IsTest
     static void runOptimizationScanReturnsGroundedFindings() {
-        Test.setMock(HttpCalloutMock.class, new ToolingApiMock());
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            Test.setMock(HttpCalloutMock.class, new ToolingApiMock());
 
-        Test.startTest();
-        AiMetadataCopilotModels.OptimizationScanResponse response =
-            AiMetadataCopilotController.runOptimizationScan(
-                MetadataCopilotTestDataFactory.optimizationRequest()
-            );
-        Test.stopTest();
+            Test.startTest();
+            AiMetadataCopilotModels.OptimizationScanResponse response =
+                AiMetadataCopilotController.runOptimizationScan(
+                    MetadataCopilotTestDataFactory.optimizationRequest()
+                );
+            Test.stopTest();
 
-        System.assert(response.findings.size() > 0, 'Expected optimization findings.');
-        System.assertNotEquals(null, response.summary);
+            System.assert(response.findings.size() > 0, 'Expected optimization findings.');
+            System.assertNotEquals(null, response.summary);
+        }
     }
 
     @IsTest
@@ -799,6 +804,8 @@ private class AiMetadataCopilotControllerTest {
 
         private String buildBody(String endpoint) {
             String decodedEndpoint = EncodingUtil.urlDecode(endpoint, 'UTF-8');
+            if(decodedEndpoint.contains('FROM Organization')) return JSON.serialize(new Map<String,Object>{
+                'totalSize'=>1,'done'=>true,'records'=>new List<Object>{new Map<String,Object>{'Id'=>UserInfo.getOrganizationId()}}});
             if (decodedEndpoint.contains('FROM ApexClass')) {
                 return JSON.serialize(new Map<String, Object>{
                     'totalSize' => 1,

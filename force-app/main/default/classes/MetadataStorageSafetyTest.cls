@@ -1,5 +1,7 @@
 @IsTest
 private class MetadataStorageSafetyTest {
+    @TestSetup
+    static void viewerPermission() { MetadataCopilotTestDataFactory.createEvidenceViewer(); }
     private static void allowStorage() {
         MetadataRetentionService.storageMaximumMb = 5;
         MetadataRetentionService.storageUsedMb = 1;
@@ -101,9 +103,11 @@ private class MetadataStorageSafetyTest {
             MetadataImpactAnalysisService.ImpactSummaryResult impact = new MetadataImpactAnalysisService().analyzeFieldUsage(
                 new List<MetadataSearchService.SearchResultRow>(), 'Account.Industry');
             System.assertEquals(null, impact.assessmentId);
-            AiMetadataCopilotModels.DocumentationResponse documentation = new MetadataDocumentationService().generate(
-                MetadataCopilotTestDataFactory.documentationRequest('ApexClass:NotVisible'));
-            System.assertEquals(null, documentation.requestId);
+            Boolean denied=false;
+            try { new MetadataDocumentationService().generate(
+                MetadataCopilotTestDataFactory.documentationRequest('ApexClass:NotVisible')); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { denied=true; }
+            System.assert(denied,'An unauthorized documentation request must be rejected before reading history.');
         }
     }
 
@@ -166,34 +170,38 @@ private class MetadataStorageSafetyTest {
 
     @IsTest
     static void identicalDocumentationReusesSavedResult() {
-        allowStorage();
-        MetadataCopilotTestDataFactory.createFullScenario();
-        Metadata_Item__c item = [SELECT Metadata_Key__c FROM Metadata_Item__c LIMIT 1];
-        Test.startTest();
-        AiMetadataCopilotModels.DocumentationResponse first = AiMetadataCopilotController.generateDocumentation(
-            MetadataCopilotTestDataFactory.documentationRequest(item.Metadata_Key__c));
-        Integer savedCount = [SELECT COUNT() FROM Documentation_Request__c];
-        AiMetadataCopilotModels.DocumentationResponse second = AiMetadataCopilotController.generateDocumentation(
-            MetadataCopilotTestDataFactory.documentationRequest(item.Metadata_Key__c));
-        Test.stopTest();
-        System.assertNotEquals(null, first.requestId);
-        System.assertEquals(first.requestId, second.requestId);
-        System.assertEquals(savedCount, [SELECT COUNT() FROM Documentation_Request__c]);
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            allowStorage();
+            MetadataCopilotTestDataFactory.createFullScenario();
+            Metadata_Item__c item = [SELECT Metadata_Key__c FROM Metadata_Item__c LIMIT 1];
+            Test.startTest();
+            AiMetadataCopilotModels.DocumentationResponse first = AiMetadataCopilotController.generateDocumentation(
+                MetadataCopilotTestDataFactory.documentationRequest(item.Metadata_Key__c));
+            Integer savedCount = [SELECT COUNT() FROM Documentation_Request__c];
+            AiMetadataCopilotModels.DocumentationResponse second = AiMetadataCopilotController.generateDocumentation(
+                MetadataCopilotTestDataFactory.documentationRequest(item.Metadata_Key__c));
+            Test.stopTest();
+            System.assertNotEquals(null, first.requestId);
+            System.assertEquals(first.requestId, second.requestId);
+            System.assertEquals(savedCount, [SELECT COUNT() FROM Documentation_Request__c]);
+        }
     }
 
     @IsTest
     static void lowStorageStillReturnsUnsavedDocumentation() {
-        MetadataRetentionService.storageMaximumMb = 5;
-        MetadataRetentionService.storageUsedMb = 4;
-        MetadataCopilotTestDataFactory.createFullScenario();
-        Metadata_Item__c item = [SELECT Metadata_Key__c FROM Metadata_Item__c LIMIT 1];
-        Integer savedCount = [SELECT COUNT() FROM Documentation_Request__c];
-        AiMetadataCopilotModels.DocumentationResponse response = AiMetadataCopilotController.generateDocumentation(
-            MetadataCopilotTestDataFactory.documentationRequest(item.Metadata_Key__c));
-        System.assertEquals(null, response.requestId);
-        System.assertNotEquals(null, response.technicalSummary);
-        System.assert(response.explanation.contains('not saved'));
-        System.assertEquals(savedCount, [SELECT COUNT() FROM Documentation_Request__c]);
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            MetadataRetentionService.storageMaximumMb = 5;
+            MetadataRetentionService.storageUsedMb = 4;
+            MetadataCopilotTestDataFactory.createFullScenario();
+            Metadata_Item__c item = [SELECT Metadata_Key__c FROM Metadata_Item__c LIMIT 1];
+            Integer savedCount = [SELECT COUNT() FROM Documentation_Request__c];
+            AiMetadataCopilotModels.DocumentationResponse response = AiMetadataCopilotController.generateDocumentation(
+                MetadataCopilotTestDataFactory.documentationRequest(item.Metadata_Key__c));
+            System.assertEquals(null, response.requestId);
+            System.assertNotEquals(null, response.technicalSummary);
+            System.assert(response.explanation.contains('not saved'));
+            System.assertEquals(savedCount, [SELECT COUNT() FROM Documentation_Request__c]);
+        }
     }
 
     @IsTest
@@ -234,37 +242,46 @@ private class MetadataStorageSafetyTest {
 
     @IsTest
     static void repeatedOptimizationDoesNotDuplicateSavedFindings() {
-        allowStorage();
-        Test.setMock(HttpCalloutMock.class, new ExtractionMock());
-        AiMetadataCopilotModels.OptimizationScanResponse first =
-            AiMetadataCopilotController.runOptimizationScan(MetadataCopilotTestDataFactory.optimizationRequest());
-        Integer savedCount = [SELECT COUNT() FROM Optimization_Finding__c];
-        Test.startTest();
-        System.enqueueJob(new RepeatOptimization(savedCount));
-        Test.stopTest();
-        System.assert(first.findings.size() > 0);
-        System.assert(savedCount > 0);
-        System.assertEquals(savedCount, [SELECT COUNT() FROM Optimization_Finding__c]);
-        System.assert(first.explanation.contains('Unused candidates are unavailable'));
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            allowStorage();
+            Test.setMock(HttpCalloutMock.class, new ExtractionMock());
+            Test.startTest();
+            AiMetadataCopilotModels.OptimizationScanResponse first =
+                AiMetadataCopilotController.runOptimizationScan(MetadataCopilotTestDataFactory.optimizationRequest());
+            Integer savedCount = [SELECT COUNT() FROM Optimization_Finding__c];
+            System.enqueueJob(new RepeatOptimization(savedCount));
+            Test.stopTest();
+            System.assert(first.findings.size() > 0);
+            System.assert(savedCount > 0);
+            System.assertEquals(savedCount, [SELECT COUNT() FROM Optimization_Finding__c]);
+            System.assert(first.explanation.contains('Unused candidates are unavailable'));
+        }
     }
 
     @IsTest
     static void lowStorageReturnsOptimizationWithExplicitPersistenceWarning() {
-        MetadataRetentionService.storageMaximumMb = 5;
-        MetadataRetentionService.storageUsedMb = 4;
-        Test.setMock(HttpCalloutMock.class, new ExtractionMock());
-        AiMetadataCopilotModels.OptimizationScanResponse response =
-            AiMetadataCopilotController.runOptimizationScan(MetadataCopilotTestDataFactory.optimizationRequest());
-        System.assert(response.findings.size() > 0);
-        System.assert(response.persistenceWarnings.size() > 0);
-        System.assertEquals(0, [SELECT COUNT() FROM Optimization_Finding__c]);
-        System.assertEquals(0, new UnusedMetadataScanner().scan().size());
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            MetadataRetentionService.storageMaximumMb = 5;
+            MetadataRetentionService.storageUsedMb = 4;
+            Test.setMock(HttpCalloutMock.class, new ExtractionMock());
+            Test.startTest();
+            AiMetadataCopilotModels.OptimizationScanResponse response =
+                AiMetadataCopilotController.runOptimizationScan(MetadataCopilotTestDataFactory.optimizationRequest());
+            Test.stopTest();
+            System.assert(response.findings.size() > 0);
+            System.assert(response.persistenceWarnings.size() > 0);
+            System.assertEquals(0, [SELECT COUNT() FROM Optimization_Finding__c]);
+            System.assertEquals(0, new UnusedMetadataScanner().scan().size());
+        }
+
     }
 
     private class ExtractionMock implements HttpCalloutMock {
         public HttpResponse respond(HttpRequest request) {
             List<Object> records = new List<Object>();
-            if (EncodingUtil.urlDecode(request.getEndpoint(), 'UTF-8').contains('FROM ApexClass')) {
+            String endpoint=EncodingUtil.urlDecode(request.getEndpoint(),'UTF-8');
+            if(endpoint.contains('FROM Organization')) records.add(new Map<String,Object>{'Id'=>UserInfo.getOrganizationId()});
+            else if (endpoint.contains('FROM ApexClass')) {
                 records.add(new Map<String, Object>{
                     'Id' => '01p000000000001AAA', 'Name' => 'StorageExample',
                     'NamespacePrefix' => null, 'Status' => 'Active',

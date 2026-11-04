@@ -14,8 +14,157 @@ private class MetadataEvidenceLifecycleTest {
         insert new PermissionSetAssignment(AssigneeId=viewer.Id,PermissionSetId=[SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Evidence_Viewer'].Id);
         User outsider=actor.clone(false,false,false,false); outsider.Username=EncodingUtil.convertToHex(Crypto.generateAesKey(128))+'@outsider.example.invalid';
         outsider.LastName='EvidenceTestOutsider'; insert outsider;
+        User noSetup=actor.clone(false,false,false,false);
+        noSetup.ProfileId=[SELECT Id FROM Profile WHERE Name='Minimum Access - Salesforce' LIMIT 1].Id;
+        noSetup.Username=EncodingUtil.convertToHex(Crypto.generateAesKey(128))+'@nosetup.example.invalid';
+        noSetup.LastName='EvidenceTestNoSetup'; insert noSetup;
+        insert new PermissionSetAssignment(AssigneeId=noSetup.Id,PermissionSetId=[SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Evidence_Viewer'].Id);
+        User scoped=noSetup.clone(false,false,false,false);
+        scoped.Username=EncodingUtil.convertToHex(Crypto.generateAesKey(128))+'@scoped.example.invalid';
+        scoped.LastName='EvidenceTestScoped'; insert scoped;
+        PermissionSet setupReader=new PermissionSet(Name='EvidenceTestSetupReader',Label='Evidence Test Setup Reader',
+            PermissionsViewSetup=true,PermissionsViewRoles=true);
+        insert setupReader;
+        insert new List<PermissionSetAssignment>{
+            new PermissionSetAssignment(AssigneeId=scoped.Id,PermissionSetId=setupReader.Id),
+            new PermissionSetAssignment(AssigneeId=scoped.Id,PermissionSetId=[SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Evidence_Viewer'].Id)};
+        insert new List<ObjectPermissions>{
+            new ObjectPermissions(ParentId=setupReader.Id,SObjectType='Metadata_Item__c',PermissionsRead=true),
+            new ObjectPermissions(ParentId=setupReader.Id,SObjectType='Optimization_Finding__c',PermissionsRead=true,PermissionsCreate=true)};
+        List<FieldPermissions> fields=new List<FieldPermissions>();
+        for(String name:new List<String>{'Metadata_Key__c','Metadata_Type__c','Api_Name__c','Developer_Name__c','Object_API_Name__c','Field_API_Name__c'}) {
+            fields.add(new FieldPermissions(ParentId=setupReader.Id,SObjectType='Metadata_Item__c',Field='Metadata_Item__c.'+name,PermissionsRead=true));
+        }
+        for(String name:new List<String>{'Finding_Key__c','Finding_Type__c','Severity__c','Metadata_Key__c','Recommendation__c','Status__c'}) {
+            fields.add(new FieldPermissions(ParentId=setupReader.Id,SObjectType='Optimization_Finding__c',Field='Optimization_Finding__c.'+name,
+                PermissionsRead=true,PermissionsEdit=true));
+        }
+        insert fields;
     }
     private static User actor() { return [SELECT Id FROM User WHERE LastName='EvidenceTestActor' LIMIT 1]; }
+
+    @IsTest
+    static void viewerIntentDoesNotGrantSetupVisibility() {
+        User noSetup=[SELECT Id FROM User WHERE LastName='EvidenceTestNoSetup' LIMIT 1];
+        System.runAs(noSetup) {
+            System.assert(!MetadataEvidenceAuthorization.hasSetupVisibility());
+            Boolean denied=false;
+            try { AiMetadataCopilotController.runOptimizationScan(MetadataCopilotTestDataFactory.optimizationRequest()); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { denied=true; }
+            System.assert(denied); System.assertEquals(0,Limits.getCallouts());
+        }
+    }
+
+    @IsTest
+    static void documentationRejectsMissingFieldReadAccess() {
+        User scoped=[SELECT Id FROM User WHERE LastName='EvidenceTestScoped' LIMIT 1];
+        System.runAs(scoped) {
+            System.assert(MetadataEvidenceAuthorization.hasSetupVisibility());
+            System.assert(Schema.sObjectType.Metadata_Item__c.isAccessible());
+            System.assert(!Metadata_Item__c.Status__c.getDescribe().isAccessible());
+            Boolean denied=false;
+            try { AiMetadataCopilotController.generateDocumentation(MetadataCopilotTestDataFactory.documentationRequest('ApexClass:Denied')); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { denied=true; }
+            System.assert(denied); System.assertEquals(0,Limits.getCallouts());
+        }
+    }
+
+    @IsTest
+    static void viewerWithoutTheOrgShareCannotStartMetadataExtraction() {
+        System.runAs(actor()) { control(); }
+        User scoped=[SELECT Id FROM User WHERE LastName='EvidenceTestScoped' LIMIT 1];
+        System.runAs(scoped) {
+            System.assert(FeatureManagement.checkPermission('View_Metadata_Evidence'));
+            System.assert(MetadataEvidenceAuthorization.hasSetupVisibility());
+            Boolean denied=false;
+            try { AiMetadataCopilotController.runOptimizationScan(MetadataCopilotTestDataFactory.optimizationRequest()); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { denied=true; }
+            System.assert(denied); System.assertEquals(0,Limits.getCallouts());
+        }
+    }
+
+    @IsTest
+    static void optimizationDoesNotWriteFieldsTheViewerCannotCreate() {
+        User scoped=[SELECT Id FROM User WHERE LastName='EvidenceTestScoped' LIMIT 1];
+        System.runAs(scoped) {
+            System.assert(Schema.sObjectType.Optimization_Finding__c.isCreateable());
+            System.assert(!Optimization_Finding__c.Summary__c.getDescribe().isCreateable());
+            Test.setMock(HttpCalloutMock.class,new SourceMock());
+            Test.startTest();
+            AiMetadataCopilotModels.OptimizationScanResponse response=AiMetadataCopilotController.runOptimizationScan(
+                MetadataCopilotTestDataFactory.optimizationRequest());
+            Test.stopTest();
+            System.assert(!response.findings.isEmpty());
+            System.assert(!response.persistenceWarnings.isEmpty());
+            System.assertEquals(0,[SELECT COUNT() FROM Optimization_Finding__c]);
+        }
+    }
+
+    @IsTest
+    static void optimizationRejectsAForeignCredentialOrgBeforeExtraction() {
+        System.runAs(actor()) {
+            Test.setMock(HttpCalloutMock.class,new SourceMock('00D000000000001'));
+            Test.startTest();
+            Boolean denied=false;
+            try { AiMetadataCopilotController.runOptimizationScan(MetadataCopilotTestDataFactory.optimizationRequest()); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) {
+                System.assertEquals('EVIDENCE_SOURCE_ORG_MISMATCH',expected.getMessage()); denied=true;
+            }
+            System.assert(denied); System.assertEquals(1,Limits.getCallouts());
+            Test.stopTest();
+            System.assertEquals(0,[SELECT COUNT() FROM Optimization_Finding__c]);
+        }
+    }
+
+    @IsTest
+    static void unauthorizedMetadataActionsStopBeforeCalloutsOrWrites() {
+        User outsider=[SELECT Id FROM User WHERE LastName='EvidenceTestOutsider' LIMIT 1];
+        System.runAs(outsider) {
+            Test.setMock(HttpCalloutMock.class,new SourceMock());
+            Boolean denied=false;
+            try { AiMetadataCopilotController.runOptimizationScan(MetadataCopilotTestDataFactory.optimizationRequest()); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { denied=true; }
+            System.assert(denied,'Optimization requires the metadata viewer intent before extraction.');
+            denied=false;
+            try { AiMetadataCopilotController.generateDocumentation(
+                MetadataCopilotTestDataFactory.documentationRequest('ApexClass:Denied')); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { denied=true; }
+            System.assert(denied,'Documentation requires the metadata viewer intent before reading history.');
+            System.assertEquals(0,Limits.getCallouts());
+            System.assertEquals(0,[SELECT COUNT() FROM Documentation_Request__c]);
+            System.assertEquals(0,[SELECT COUNT() FROM Optimization_Finding__c]);
+        }
+    }
+
+    @IsTest
+    static void configuredReserveAppliesToEveryGeneratedWriter() {
+        System.runAs(actor()) {
+            Metadata_Evidence_Control__c control=control(); control.Storage_Reserve_KB__c=3072; update control;
+            fixture('ENUMERATE',control);
+            MetadataRetentionService.storageMaximumMb=5; MetadataRetentionService.storageUsedMb=1;
+            System.assertEquals(true,MetadataRetentionService.canStoreRecords(384));
+            System.assertEquals(false,MetadataRetentionService.canStoreRecords(385));
+            System.assertEquals(true,MetadataRetentionService.reserveRecords(384));
+            System.assertEquals(false,MetadataRetentionService.reserveRecords(1));
+        }
+    }
+
+    @IsTest
+    static void captureAdmissionReservesRunAndGenerationHeaders() {
+        System.runAs(actor()) {
+            Metadata_Evidence_Control__c control=control();
+            MetadataRetentionService.storageMaximumMb=5; MetadataRetentionService.storageUsedMb=3.75;
+            Boolean denied=false;
+            try { MetadataUsageEvidence.requestRefresh(); }
+            catch(MetadataEvidenceCapture.CaptureException expected) { denied=true; System.assertEquals('EVIDENCE_STORAGE_BLOCKED',expected.getMessage()); }
+            System.assert(denied); System.assertEquals(0,[SELECT COUNT() FROM Metadata_Evidence_Run__c]);
+            MetadataRetentionService.storageUsedMb=1;
+            MetadataUsageEvidence.requestRefresh();
+            Decimal reserved=[SELECT Reserved_KB__c FROM Metadata_Evidence_Control__c WHERE Id=:control.Id].Reserved_KB__c;
+            MetadataUsageEvidence.pause();
+            System.assertEquals(260,reserved,'128 staging Parts plus the Run and Generation must be admitted.');
+        }
+    }
     private class Fixture {
         Metadata_Evidence_Control__c control;
         Metadata_Evidence_Run__c evidenceRun;
@@ -87,8 +236,10 @@ private class MetadataEvidenceLifecycleTest {
     }
     private class SourceMock implements HttpCalloutMock {
         private Boolean fullPage=false;
+        private String credentialOrg;
         SourceMock() {}
         SourceMock(Boolean fullPage) { this.fullPage=fullPage; }
+        SourceMock(String credentialOrg) { this.credentialOrg=credentialOrg; }
         public HttpResponse respond(HttpRequest request) {
             HttpResponse response=new HttpResponse(); response.setStatusCode(200);
             String endpoint=EncodingUtil.urlDecode(request.getEndpoint(),'UTF-8');
@@ -97,11 +248,15 @@ private class MetadataEvidenceLifecycleTest {
                 return response;
             }
             List<Object> records=new List<Object>();
-            if(endpoint.contains('FROM Organization')) records.add(new Map<String,Object>{'Id'=>UserInfo.getOrganizationId()});
+            if(endpoint.contains('FROM Organization')) records.add(new Map<String,Object>{'Id'=>credentialOrg==null?UserInfo.getOrganizationId():credentialOrg});
             else if(endpoint.contains('FROM ApexClass')) {
                 if(fullPage&&!endpoint.contains(' WHERE Id = ')) {
                     for(Integer index=1;index<=200;index++) records.add(pageSummary(index));
-                } else records.add(endpoint.contains(' WHERE Id = ')?definition():summary());
+                } else {
+                    Map<String,Object> captured=endpoint.contains(' WHERE Id = ')||endpoint.contains('Body')?definition():summary();
+                    if(endpoint.contains('Body')&&!endpoint.contains(' WHERE Id = ')) captured.put('Body','String value = \'001000000000001AAA\';');
+                    records.add(captured);
+                }
             }
             response.setBody(JSON.serialize(new Map<String,Object>{'totalSize'=>records.size(),'done'=>true,'records'=>records}));
             return response;
@@ -453,6 +608,8 @@ private class MetadataEvidenceLifecycleTest {
         System.runAs(actor()) { control(); }
         User viewer=[SELECT Id FROM User WHERE LastName='EvidenceTestViewer' LIMIT 1];
         System.runAs(viewer) {
+            System.assert(FeatureManagement.checkPermission('View_Metadata_Evidence'),'Viewer intent must be effective.');
+            System.assert(MetadataEvidenceAuthorization.hasSetupVisibility(),'Viewer Setup visibility must already exist.');
             System.assertEquals('Unavailable',MetadataUsageEvidence.status().status);
             Boolean rejected=false;
             try { MetadataUsageEvidence.requestRefresh(); }

@@ -47,21 +47,24 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
 
     searchResponse;
     searchResultScope;
+    searchRequestId = 0;
     loadingSearchPage = false;
     get hasMoreSearchResults() { return Boolean(this.searchResponse?.nextCursor); }
     async handleLoadMoreSearch(event) {
         if (this.loadingSearchPage || !this.hasMoreSearchResults || !this.searchResultScope) return;
         const table = event.target;
+        const requestId = this.searchRequestId;
         this.loadingSearchPage = true; table.isLoading = true;
         try {
             const page = await getEvidenceSearchPage({ ...this.searchResultScope, cursor: this.searchResponse.nextCursor });
+            if (requestId !== this.searchRequestId) return;
             if (page.evidenceStatus !== 'VerifiedEvidence') { this.searchResponse = page; return; }
             if (page.evidenceGenerationId !== this.searchResponse.evidenceGenerationId) throw new Error('Evidence generation changed; run a fresh search.');
             const rows = new Map(this.searchResponse.matchedComponents.map(row => [row.rowKey, row]));
             for (const row of page.matchedComponents) rows.set(row.rowKey, row);
-            this.searchResponse = { ...this.searchResponse, nextCursor: page.nextCursor, matchedComponents: [...rows.values()] };
-        } catch (error) { this.errorMessage = this.reduceError(error); }
-        finally { this.loadingSearchPage = false; table.isLoading = false; }
+            this.searchResponse = { ...this.searchResponse, ...page, nextCursor: page.nextCursor, matchedComponents: [...rows.values()] };
+        } catch (error) { if (requestId === this.searchRequestId) this.errorMessage = this.reduceError(error); }
+        finally { if (requestId === this.searchRequestId) { this.loadingSearchPage = false; table.isLoading = false; } }
     }
     impactResponse;
     securityResponse;
@@ -386,16 +389,22 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     }
 
     async handleSearch() {
+        const requestId = ++this.searchRequestId;
+        this.searchResultScope = null;
+        this.loadingSearchPage = false;
+        const table = this.template.querySelector('lightning-datatable');
+        if (table) table.isLoading = false;
         await this.runOp(async () => {
             this.syncCurrentInputs();
             const sourceTypes = [...this.searchSourceMetadataTypes];
             const usageTypes = [...this.searchUsageTypes];
+            let response;
             if (this.isSearchSimple) {
                 const queryText = this.searchQueryText ? this.searchQueryText.trim() : '';
                 if (!queryText) {
                     throw new Error('Enter a field or object API name.');
                 }
-                this.searchResponse = await searchMetadataDirectFiltered({
+                response = await searchMetadataDirectFiltered({
                     queryText,
                     queryType: this.searchQueryType,
                     sourceMetadataTypes: sourceTypes,
@@ -406,7 +415,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
                 if (!userPrompt) {
                     throw new Error('Enter a metadata question.');
                 }
-                this.searchResponse = await searchMetadata({
+                response = await searchMetadata({
                     request: {
                         userPrompt,
                         sourceMetadataTypes: sourceTypes,
@@ -414,13 +423,15 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
                     }
                 });
             }
+            if (requestId !== this.searchRequestId) return;
+            this.searchResponse = response;
             this.searchResultScope = {
                 kind: this.searchResponse.normalizedQueryType === 'ObjectUsage' ? 'Object' : 'CustomField',
                 alias: this.searchResponse.normalizedQueryText,
                 sourceTypes,
                 usageTypes
             };
-        }, () => { this.searchResponse = null; });
+        }, () => { this.searchResponse = null; }, () => requestId === this.searchRequestId);
     }
 
     async handleImpact() {
@@ -574,16 +585,17 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
         }, () => { this.optimizationResponse = null; });
     }
 
-    async runOp(operation, onError) {
+    async runOp(operation, onError, isCurrent = () => true) {
         this.isLoading = true;
         this.errorMessage = '';
         try {
             await operation();
         } catch (error) {
+            if (!isCurrent()) return;
             if (onError) onError();
             this.errorMessage = this.reduceError(error);
         } finally {
-            this.isLoading = false;
+            if (isCurrent()) this.isLoading = false;
         }
     }
 

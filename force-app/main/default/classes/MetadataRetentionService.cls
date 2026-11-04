@@ -7,10 +7,16 @@ public with sharing class MetadataRetentionService {
 
     // Platform measurements can lag; keep at least one MB and 10% unused.
     private static final Decimal MINIMUM_RESERVE_MB = 1;
-    private static final Decimal ESTIMATED_RECORD_KB = 2;
+    public static final Decimal ESTIMATED_RECORD_KB = 2;
     @TestVisible private static Decimal storageMaximumMb;
     @TestVisible private static Decimal storageUsedMb;
     private static Decimal admittedMb = 0;
+
+    public class CapacityPolicy {
+        public Boolean configured=false;
+        public Decimal reserveKb=0;
+        public Decimal reservedKb=0;
+    }
 
     public RetentionResult cleanupBeforeRefresh() {
         RetentionResult result = new RetentionResult();
@@ -27,6 +33,16 @@ public with sharing class MetadataRetentionService {
     }
 
     public static Boolean canStoreRecords(Integer recordCount) {
+        return fits(recordCount,MetadataEvidenceCapture.storagePolicy(false));
+    }
+
+    // Capture consumes its own reservation; other writers must leave it intact.
+    public static Boolean canStoreEvidenceRecords(Integer recordCount,Decimal configuredReserveKb) {
+        CapacityPolicy policy=new CapacityPolicy(); policy.configured=true; policy.reserveKb=configuredReserveKb;
+        return fits(recordCount,policy);
+    }
+
+    private static Boolean fits(Integer recordCount,CapacityPolicy policy) {
         if (recordCount == null || recordCount < 0) {
             throw new IllegalArgumentException('A nonnegative record count is required.');
         }
@@ -43,15 +59,16 @@ public with sharing class MetadataRetentionService {
         if (maximumMb <= 0 || usedMb < 0 || usedMb > maximumMb) {
             return false;
         }
-        Decimal reserveMb = Math.max(MINIMUM_RESERVE_MB, maximumMb * 0.1);
+        if((policy.configured&&(policy.reserveKb==null||policy.reserveKb<0))
+            ||policy.reservedKb==null||policy.reservedKb<0) return false;
+        Decimal reserveMb = Math.max(Math.max(MINIMUM_RESERVE_MB, maximumMb * 0.1),policy.reserveKb/1024);
         Decimal requestedMb = recordCount * ESTIMATED_RECORD_KB / 1024;
-        Decimal reservedEvidenceMb=MetadataEvidenceCapture.reservedCapacityKb(false)/1024;
+        Decimal reservedEvidenceMb=policy.reservedKb/1024;
         return usedMb + admittedMb + requestedMb + reserveMb + reservedEvidenceMb <= maximumMb;
     }
 
     public static Boolean reserveRecords(Integer recordCount) {
-        MetadataEvidenceCapture.reservedCapacityKb(true);
-        if (!canStoreRecords(recordCount)) {
+        if (!fits(recordCount,MetadataEvidenceCapture.storagePolicy(true))) {
             return false;
         }
         // This is a transaction budget, not an org-wide concurrency lock.

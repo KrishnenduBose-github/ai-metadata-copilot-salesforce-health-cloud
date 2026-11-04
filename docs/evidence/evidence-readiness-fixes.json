@@ -1,0 +1,190 @@
+{
+  "date": "2026-11-04",
+  "baseCommit": "ad615ae",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "mode": "Local fixes with native check-only validation and Jest. No deployment, activation, live assignments, Control creation, refresh, scheduling, backup export or cleanup.",
+  "subagentsUsed": 0,
+  "fixes": {
+    "authorization": "Optimization/documentation require viewer intent and effective Setup; configured Control requires user-mode Org visibility. Fresh optimization verifies credential Org. Documentation reads enforce CRUD/FLS and user-mode SOQL. Optional documentation/finding writes check every field and use user-mode DML; finding persistence returns sanitized failure codes.",
+    "pagination": "Both LWCs pin responses to the active search request. Obsolete pages, restricted responses, errors and root-search replies cannot replace newer results. Accepted continuation updates visible paused/last-verified summary.",
+    "reserve": "One capacity formula applies native/default/configured reserve, transaction admissions and remaining evidence reservation to generated writers. Capture consumes its own reservation; initial admission also budgets Run and Generation headers."
+  },
+  "red": {
+    "apex": {
+      "validationId": "0Afaj00000qMpadCAC",
+      "checkOnly": true,
+      "testFailures": 3,
+      "observed": [
+        "Header reservation was 256 KB instead of 260 KB",
+        "Writer allowed a request violating the configured reserve",
+        "Unauthorized optimization reached the Tooling callout path"
+      ]
+    },
+    "lwc": {
+      "workspaceRaceFailures": 3,
+      "subsequentNavigatorAndPauseFailures": 5,
+      "observed": [
+        "Same-generation search rows mixed",
+        "Obsolete restriction replaced current results",
+        "Obsolete error appeared on new search",
+        "Paused continuation summary was ignored"
+      ]
+    }
+  },
+  "finalRegression": {
+    "validationId": "0Afaj00000qNDEjCAO",
+    "checkOnly": true,
+    "status": "Succeeded",
+    "completedUtc": "2026-11-04T13:27:30Z",
+    "testLevel": "RunLocalTests",
+    "tests": 119,
+    "testFailures": 0,
+    "componentErrors": 0,
+    "coverageWarnings": [],
+    "changedClassCoverage": [
+      {
+        "name": "MetadataEvidenceAuthorization",
+        "executableLines": 68,
+        "uncoveredLines": 13,
+        "percent": 80.88
+      },
+      {
+        "name": "MetadataDocumentationService",
+        "executableLines": 56,
+        "uncoveredLines": 4,
+        "percent": 92.86
+      },
+      {
+        "name": "MetadataEvidenceCapture",
+        "executableLines": 603,
+        "uncoveredLines": 88,
+        "percent": 85.41
+      },
+      {
+        "name": "AiAgentActionService",
+        "executableLines": 270,
+        "uncoveredLines": 43,
+        "percent": 84.07
+      },
+      {
+        "name": "MetadataRetentionService",
+        "executableLines": 58,
+        "uncoveredLines": 1,
+        "percent": 98.28
+      }
+    ],
+    "requiredPassingRegressions": [
+      "unauthorizedMetadataActionsStopBeforeCalloutsOrWrites",
+      "viewerIntentDoesNotGrantSetupVisibility",
+      "documentationRejectsMissingFieldReadAccess",
+      "viewerWithoutTheOrgShareCannotStartMetadataExtraction",
+      "optimizationDoesNotWriteFieldsTheViewerCannotCreate",
+      "optimizationRejectsAForeignCredentialOrgBeforeExtraction",
+      "configuredReserveAppliesToEveryGeneratedWriter",
+      "captureAdmissionReservesRunAndGenerationHeaders"
+    ]
+  },
+  "lwc": {
+    "command": "npm run test:lwc -- --silent",
+    "suites": 2,
+    "tests": 16,
+    "failures": 0,
+    "status": "PASS"
+  },
+  "localChecks": {
+    "whitespace": "PASS",
+    "objectFieldAndProductionPermissionMetadataUnchanged": true,
+    "legacyHistoryNotRewritten": true,
+    "testGrants": "Explicit test-created users/permission sets in rollback-only tests; no live assignments",
+    "profileDiscovery": "Read-only query confirmed Standard User has Setup visibility in this org; no-Setup fixture uses Minimum Access - Salesforce."
+  },
+  "review": {
+    "mode": "Manual standards and specification review against ad615ae",
+    "independentReview": false,
+    "scope": "The four identified audit findings and their acceptance checks",
+    "status": "PASS for the local correction scope",
+    "notes": "Preserved public controller signatures, compatible response shapes, layout/styles and capture fences. Native describe signature and test fixture permission/callout setup errors were corrected; failed intermediate checks are not counted as passes."
+  },
+  "remainingOpen": [
+    "G0 backup and isolated restore are deferred",
+    "G1 physical schema/security approval and measured storage/capacity",
+    "Actual concurrent jobs, abrupt termination and recovery rehearsal",
+    "Broader G6 profile/group/muting/restriction and managed-package review",
+    "Native field-authorization query budgets and receipt-size scale limits",
+    "Browser visual/keyboard/accessibility and realistic performance",
+    "G8 activation and applicable G9 sign-offs"
+  ],
+  "changedFiles": [
+    "docs/evidence-operations-runbook.md",
+    "docs/evidence/evidence-readiness-fixes.json",
+    "docs/implementation-progress.md",
+    "force-app/main/default/classes/AiAgentActionService.cls",
+    "force-app/main/default/classes/AiMetadataCopilotControllerTest.cls",
+    "force-app/main/default/classes/MetadataCopilotTestDataFactory.cls",
+    "force-app/main/default/classes/MetadataDocumentationService.cls",
+    "force-app/main/default/classes/MetadataEvidenceAuthorization.cls",
+    "force-app/main/default/classes/MetadataEvidenceCapture.cls",
+    "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls",
+    "force-app/main/default/classes/MetadataRetentionService.cls",
+    "force-app/main/default/classes/MetadataStorageSafetyTest.cls",
+    "force-app/main/default/lwc/aiMetadataCopilotWorkspace/__tests__/aiMetadataCopilotWorkspace.test.js",
+    "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.js",
+    "force-app/main/default/lwc/metadataNavigator/__tests__/metadataNavigator.test.js",
+    "force-app/main/default/lwc/metadataNavigator/metadataNavigator.js"
+  ],
+  "sourceHashes": [
+    {
+      "path": "force-app/main/default/classes/AiAgentActionService.cls",
+      "sha256": "d7dfb1d0ae91ad8a255c030a214da01c2c69121717e4e89f99ed9288b347ed17"
+    },
+    {
+      "path": "force-app/main/default/classes/AiMetadataCopilotControllerTest.cls",
+      "sha256": "cecfc67a40816c155cd2eeb96062fe738063df32df85d1506df7336521591e02"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataCopilotTestDataFactory.cls",
+      "sha256": "701a295373287a99974a8146d0eb7732368635945634ba0f16a81c7cbcc69003"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataDocumentationService.cls",
+      "sha256": "dfc248aa531b2f1f98a18b9d9503c13cebfb15344123fb9ff77dfbcbc3745be7"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceAuthorization.cls",
+      "sha256": "8cee660b8479474575036d9762edb339e660eb48ac88543c19b90ed4082943f3"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceCapture.cls",
+      "sha256": "1788d9122b7b00548e9237fb536cd2f7b85e9b7c0fc542f53b9965987d60e5f9"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls",
+      "sha256": "0f9a652c4b84411ec1fe681c877ba6ad492d8667bb2b23edf908db8a297ad23a"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataRetentionService.cls",
+      "sha256": "a49bff68191212f7e629e489a3327d67b0737d32cfca997b08379e0085a2390d"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataStorageSafetyTest.cls",
+      "sha256": "6bb6cd4a54c6bd24d915d77a272dc71595d82f34456a4c62110ffdfb7a18f8a9"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/__tests__/aiMetadataCopilotWorkspace.test.js",
+      "sha256": "41ca375093fdd98fb129eb5961325c45c940e7248b2219cf572d50e5215243e7"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.js",
+      "sha256": "201b9f0d8e61631e9114ae54589209dc0b867dea300539924e277f2ad2260c8b"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataNavigator/__tests__/metadataNavigator.test.js",
+      "sha256": "d731d72bc0d9e57733ee15ce65bfaad357aabc352917ebefb825886d159afefd"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataNavigator/metadataNavigator.js",
+      "sha256": "52bf7a6e057454af94c24a0d28d8d60c5cabce1e7d0f01b1b3f940b5b26f9433"
+    }
+  ]
+}

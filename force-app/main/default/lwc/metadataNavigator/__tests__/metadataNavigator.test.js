@@ -51,3 +51,36 @@ it('reports queued refresh as asynchronous rather than completed', async () => {
     expect(element.shadowRoot.textContent).toContain('Refresh is asynchronous.');
     expect(element.shadowRoot.textContent).not.toContain('Success:');
 });
+
+it.each(['page', 'restricted', 'error'])('ignores an obsolete %s after a new search in the same generation', async outcome => {
+    const response = { evidenceStatus: 'VerifiedEvidence', evidenceGenerationId: 'generation-1', nextCursor: 'cursor-a',
+        queryType: 'FieldUsage', summary: 'Search A', rows: [{ rowKey: 'a' }], matchCount: 1 };
+    search.mockResolvedValueOnce(response);
+    const element = await query(response.rows);
+    let resolvePage; let rejectPage;
+    nextPage.mockImplementation(() => new Promise((resolve, reject) => { resolvePage = resolve; rejectPage = reject; }));
+    element.shadowRoot.querySelector('lightning-datatable').dispatchEvent(new CustomEvent('loadmore'));
+    search.mockResolvedValue({ ...response, summary: 'Search B', nextCursor: null, rows: [{ rowKey: 'b' }] });
+    element.shadowRoot.querySelector('[data-field="queryText"]').value = 'Contact.Other__c';
+    button(element, 'Run Search').dispatchEvent(new CustomEvent('click'));
+    await settle();
+    if (outcome === 'error') rejectPage(new Error('obsolete failure'));
+    else resolvePage(outcome === 'restricted' ? { evidenceStatus: 'Restricted', summary: 'obsolete restriction' }
+        : { ...response, nextCursor: null, rows: [{ rowKey: 'a2' }] });
+    await settle();
+    expect(element.shadowRoot.querySelector('lightning-datatable').data.map(row => row.rowKey)).toEqual(['b']);
+    expect(element.shadowRoot.textContent).toContain('Search B');
+    expect(element.shadowRoot.textContent).not.toContain('obsolete');
+});
+
+it('updates the visible paused status when loading a verified continuation', async () => {
+    const response = { evidenceStatus: 'VerifiedEvidence', evidenceGenerationId: 'generation-1', nextCursor: 'cursor-a',
+        queryType: 'FieldUsage', summary: 'Published evidence', rows: [{ rowKey: 'a' }], matchCount: 1 };
+    search.mockResolvedValueOnce(response);
+    const element = await query(response.rows);
+    nextPage.mockResolvedValue({ ...response, nextCursor: null, paused: true, summary: 'Paused: last verified yesterday.', rows: [{ rowKey: 'a2' }] });
+    element.shadowRoot.querySelector('lightning-datatable').dispatchEvent(new CustomEvent('loadmore'));
+    await settle();
+    expect(element.shadowRoot.textContent).toContain('Paused: last verified yesterday.');
+    expect(element.shadowRoot.querySelector('lightning-datatable').data.map(row => row.rowKey)).toEqual(['a', 'a2']);
+});

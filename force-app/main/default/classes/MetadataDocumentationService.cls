@@ -2,11 +2,18 @@ public with sharing class MetadataDocumentationService {
     public AiMetadataCopilotModels.DocumentationResponse generate(
         AiMetadataCopilotModels.DocumentationRequest request
     ) {
+        MetadataEvidenceAuthorization.requireMetadataAction();
+        if(!MetadataEvidenceAuthorization.canReadFields(Schema.sObjectType.Metadata_Item__c,
+            new List<String>{'Name','Metadata_Key__c','Metadata_Type__c','Api_Name__c','Developer_Name__c',
+                'Object_API_Name__c','Field_API_Name__c','Status__c'})) {
+            throw new MetadataEvidenceAuthorization.AccessException('EVIDENCE_RESTRICTED');
+        }
         List<Metadata_Item__c> items = [
             SELECT Id, Name, Metadata_Key__c, Metadata_Type__c, Api_Name__c, Developer_Name__c,
                    Object_API_Name__c, Field_API_Name__c, Status__c
             FROM Metadata_Item__c
             WHERE Metadata_Key__c = :request.metadataKey
+            WITH USER_MODE
             LIMIT 1
         ];
 
@@ -58,15 +65,16 @@ public with sharing class MetadataDocumentationService {
             JSON.serialize(new List<String>{request.requestType, request.metadataKey, technicalSummary, businessSummary})
         )));
         String requestKey = 'Documentation:v1:' + fingerprint;
-        if (Schema.sObjectType.Documentation_Request__c.isAccessible()) {
+        if (MetadataEvidenceAuthorization.canReadFields(Schema.sObjectType.Documentation_Request__c,new List<String>{'Request_Key__c'})) {
             List<Documentation_Request__c> existing = [
-                SELECT Id FROM Documentation_Request__c WHERE Request_Key__c = :requestKey LIMIT 1
+                SELECT Id FROM Documentation_Request__c WHERE Request_Key__c = :requestKey WITH USER_MODE LIMIT 1
             ];
             if (!existing.isEmpty()) {
                 return existing[0].Id;
             }
         }
-        if (!Schema.sObjectType.Documentation_Request__c.isCreateable()
+        if (!MetadataEvidenceAuthorization.canCreateFields(Schema.sObjectType.Documentation_Request__c,
+                new List<String>{'Request_Key__c','Request_Type__c','Metadata_Key__c','Technical_Summary__c','Business_Summary__c','Status__c'})
             || !MetadataRetentionService.reserveRecords(1)) {
             return null;
         }
@@ -78,7 +86,7 @@ public with sharing class MetadataDocumentationService {
             Business_Summary__c = businessSummary,
             Status__c = 'Completed'
         );
-        insert record;
+        insert as user record;
         return record.Id;
     }
 }

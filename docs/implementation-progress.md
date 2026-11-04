@@ -5,6 +5,45 @@ Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
 
+Readiness corrections after the ad615ae audit: the user authorized local fixes
+for authorization, pagination isolation, paused indicators and reserve policy.
+Optimization and documentation now require the viewer intent, effective Setup
+visibility and, when configured, a visible current-Org Control. Optimization
+also verifies the credential Org before fresh extraction. Documentation reads
+and optional persistence enforce CRUD/FLS and user mode; finding persistence
+checks all required fields and uses user-mode DML with sanitized failures.
+
+Both LWCs bind responses to the active search request, discard stale pages,
+restrictions and errors, and refresh the visible pause/verification summary.
+Capture and generated writers share one reserve calculation, including the
+configured reserve, remaining staging reservation and transaction admissions.
+Initial capture admission additionally reserves the durable Run and Generation
+headers. No object/field or production permission-set metadata changed.
+
+Regression evidence and the exact changed-file inventory for this correction
+are recorded in [readiness-fix validation](evidence/evidence-readiness-fixes.json).
+Local acceptance checks PASS for the identified authorization, pagination,
+paused-indicator and reserve defects. Final native check-only validation
+0Afaj00000qNDEjCAO passed all 119 Apex tests with zero test/component errors and
+zero coverage warnings. Both Jest suites passed all 16 LWC tests. Schema,
+production permission metadata, package dependencies and layout/styles are
+unchanged. Manual standards/spec review against ad615ae found no remaining
+blocking issue in this correction scope; no independent review is claimed.
+Authorization line coverage is 80.88 percent; it does not establish the broader
+G6 persona/group/muting/restriction matrix or close the deployment gates.
+Tests include an existing-Setup viewer, a Minimum Access user without Setup,
+a viewer without the Org share, a viewer denied a legacy read field and a
+viewer denied a finding write field. Fixture grants are rollback-only test
+data; no live permission assignments or Setup grants were made. These checks
+do not close the broader G6 review or the deferred environment/recovery gates.
+
+The deployment hold remains in force. No deployment, activation, Control
+creation, backup export, refresh, scheduling or cleanup is authorized by these
+local fixes. All gate acceptance gaps below remain OPEN until their separate
+evidence and sign-offs exist.
+
+## Deployment recheck (previous checkpoint)
+
 Deployment recheck: the user requested validation followed by deployment, then
 explicitly chose to keep deployment blocked until the required gates close.
 That latest decision governs this checkout: no pilot exception is authorized.

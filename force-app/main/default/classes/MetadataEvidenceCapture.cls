@@ -64,7 +64,7 @@ public without sharing class MetadataEvidenceCapture {
         if(state.maxItems<1||state.maxItems>512||state.maxRows<state.maxItems||state.maxRows>2000) {
             throw new CaptureException('EVIDENCE_POLICY_INVALID');
         }
-        if(!capacity(control,state.maxRows*2)) throw new CaptureException('EVIDENCE_STORAGE_BLOCKED');
+        if(!capacity(control,state.maxRows+2)) throw new CaptureException('EVIDENCE_STORAGE_BLOCKED');
         Savepoint before=Database.setSavepoint();
         try {
             control.Fence__c=(control.Fence__c==null?0:control.Fence__c)+1;
@@ -85,7 +85,7 @@ public without sharing class MetadataEvidenceCapture {
             evidenceRun.Generation__c=generation.Id;
             save(evidenceRun);
             control.Active_Run__c=evidenceRun.Id;
-            control.Reserved_KB__c=state.maxRows*2;
+            control.Reserved_KB__c=(state.maxRows+2)*MetadataRetentionService.ESTIMATED_RECORD_KB;
             save(control);
             enqueue(evidenceRun);
             return evidenceRun.Id;
@@ -158,7 +158,7 @@ public without sharing class MetadataEvidenceCapture {
         }
         Integer inserted=0;
         for(Metadata_Evidence_Part__c row:prepared.rows) if(row.Id==null) inserted++;
-        if(current.rowsUsed+inserted>current.maxRows||!capacity(control,inserted*2)) throw new CaptureException('EVIDENCE_STORAGE_BLOCKED');
+        if(current.rowsUsed+inserted>current.maxRows||!capacity(control,inserted)) throw new CaptureException('EVIDENCE_STORAGE_BLOCKED');
         Savepoint before=Database.setSavepoint();
         try {
             if(!prepared.rows.isEmpty()) saveParts(prepared.rows);
@@ -185,7 +185,7 @@ public without sharing class MetadataEvidenceCapture {
             evidenceRun.Heartbeat_At__c=System.now();
             evidenceRun.Status__c=statusFor(stage);
             save(evidenceRun);
-            control.Reserved_KB__c=Math.max(0,(current.maxRows-current.rowsUsed)*2);
+            control.Reserved_KB__c=Math.max(0,(current.maxRows-current.rowsUsed)*MetadataRetentionService.ESTIMATED_RECORD_KB);
             save(control);
         } catch(Exception failure) { Database.rollback(before); throw failure; }
     }
@@ -657,11 +657,8 @@ public without sharing class MetadataEvidenceCapture {
         Decimal seconds=waiting?control.Queue_Timeout_Seconds__c:control.Heartbeat_Timeout_Seconds__c;
         return seconds==null||evidenceRun.Heartbeat_At__c==null||evidenceRun.Heartbeat_At__c.addSeconds(seconds.intValue())<System.now();
     }
-    private static Boolean capacity(Metadata_Evidence_Control__c control,Integer requestedKb) {
-        OrgLimit storage=OrgLimits.getMap().get('DataStorageMB');
-        if(storage==null||storage.getLimit()<=0||control.Storage_Reserve_KB__c==null) return false;
-        Decimal reserve=Math.max(1024,Math.max(storage.getLimit()*102.4,control.Storage_Reserve_KB__c));
-        return storage.getValue()*1024+requestedKb+reserve<=storage.getLimit()*1024;
+    private static Boolean capacity(Metadata_Evidence_Control__c control,Integer requestedRecords) {
+        return MetadataRetentionService.canStoreEvidenceRecords(requestedRecords,control.Storage_Reserve_KB__c);
     }
     private static String statusFor(String stage) {
         if(stage=='ENUMERATE') return 'Collecting';
@@ -691,11 +688,19 @@ public without sharing class MetadataEvidenceCapture {
         try { upsert rows; } finally { writing=prior; }
     }
     public static Decimal reservedCapacityKb(Boolean lockRecord) {
+        return storagePolicy(lockRecord).reservedKb;
+    }
+    public static MetadataRetentionService.CapacityPolicy storagePolicy(Boolean lockRecord) {
         String orgId=UserInfo.getOrganizationId();
         List<Metadata_Evidence_Control__c> rows=lockRecord
-            ?[SELECT Reserved_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId FOR UPDATE]
-            :[SELECT Reserved_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId];
-        return rows.isEmpty()||rows[0].Reserved_KB__c==null?0:rows[0].Reserved_KB__c;
+            ?[SELECT Reserved_KB__c,Storage_Reserve_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId FOR UPDATE]
+            :[SELECT Reserved_KB__c,Storage_Reserve_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId];
+        MetadataRetentionService.CapacityPolicy policy=new MetadataRetentionService.CapacityPolicy();
+        if(!rows.isEmpty()) {
+            policy.configured=true; policy.reserveKb=rows[0].Storage_Reserve_KB__c;
+            policy.reservedKb=rows[0].Reserved_KB__c==null?0:rows[0].Reserved_KB__c;
+        }
+        return policy;
     }
     private static Boolean workerFailed(Metadata_Evidence_Run__c evidenceRun) {
         List<AsyncApexJob> jobs=[SELECT Status FROM AsyncApexJob WHERE Id=:evidenceRun.Job_Id__c];

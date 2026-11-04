@@ -20,6 +20,7 @@ export default class MetadataNavigator extends LightningElement {
     evidenceGenerationId;
     queryScope;
     loadingPage = false;
+    searchRequestId = 0;
     get hasMoreRows() { return Boolean(this.nextCursor); }
     get matchCountLabel() {
         return this.evidenceStatus && this.evidenceStatus !== 'VerifiedEvidence' ? 'Unknown' : this.matchCount;
@@ -98,6 +99,12 @@ export default class MetadataNavigator extends LightningElement {
     }
 
     async handleSearch() {
+        const requestId = ++this.searchRequestId;
+        this.nextCursor = null;
+        this.queryScope = null;
+        this.loadingPage = false;
+        const table = this.template.querySelector('lightning-datatable');
+        if (table) table.isLoading = false;
         this.isLoading = true;
         this.errorMessage = '';
         this.refreshMessage = '';
@@ -110,6 +117,7 @@ export default class MetadataNavigator extends LightningElement {
                 queryText,
                 queryType: this.queryType
             });
+            if (requestId !== this.searchRequestId) return;
             this.evidenceStatus = result.evidenceStatus;
             this.nextCursor = result.nextCursor;
             this.evidenceGenerationId = result.evidenceGenerationId;
@@ -120,22 +128,25 @@ export default class MetadataNavigator extends LightningElement {
             this.matchCount = result.matchCount || 0;
             this.rows = result.rows || [];
         } catch (error) {
+            if (requestId !== this.searchRequestId) return;
             this.summary = '';
             this.impactLevel = '';
             this.matchCount = 0;
             this.rows = [];
             this.errorMessage = this.reduceError(error);
         } finally {
-            this.isLoading = false;
+            if (requestId === this.searchRequestId) this.isLoading = false;
         }
     }
     async handleLoadMore(event) {
         if (this.loadingPage || !this.nextCursor || !this.queryScope) return;
         const table = event.target;
+        const requestId = this.searchRequestId;
         this.loadingPage = true;
         table.isLoading = true;
         try {
             const page = await getEvidenceSearchPage({ ...this.queryScope, cursor: this.nextCursor });
+            if (requestId !== this.searchRequestId) return;
             if (page.evidenceStatus !== 'VerifiedEvidence') {
                 this.rows = []; this.nextCursor = null; this.evidenceStatus = page.evidenceStatus; this.summary = page.summary;
                 return;
@@ -144,8 +155,9 @@ export default class MetadataNavigator extends LightningElement {
             const rows = new Map(this.rows.map(row => [row.rowKey, row]));
             for (const row of page.rows) rows.set(row.rowKey, row);
             this.rows = [...rows.values()]; this.matchCount = this.rows.length; this.nextCursor = page.nextCursor;
-        } catch (error) { this.errorMessage = this.reduceError(error); }
-        finally { this.loadingPage = false; table.isLoading = false; }
+            this.summary = page.summary ?? this.summary;
+        } catch (error) { if (requestId === this.searchRequestId) this.errorMessage = this.reduceError(error); }
+        finally { if (requestId === this.searchRequestId) { this.loadingPage = false; table.isLoading = false; } }
     }
 
     reduceError(error) {

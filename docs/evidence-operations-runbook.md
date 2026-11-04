@@ -48,6 +48,10 @@ the result as a transactionally frozen view of the entire live org.
 - Native storage admission reserves at least 1024 KB, 10 percent of quota or
   the configured reserve, whichever is larger, plus staging capacity. Other
   generated writers share the Control lock and honor remaining reservations.
+- Capture and generated writers use the same reserve calculation, including
+  transaction admissions. Initial capture admission includes the Run and
+  Generation headers in addition to its Part budget. A missing/invalid configured
+  reserve fails closed. Platform counter lag remains an activation risk to measure.
 - Each proposed row is estimated at 2 KB for admission. Org counters can lag;
   this is a conservative admission estimate, not verified physical billing.
   Measure actual row charges and concurrent writes before activation.
@@ -92,6 +96,14 @@ Designated administrators additionally require the application administrator
 permission; no new Setup/Author Apex access is granted automatically. Share
 exactly the current Org Control with approved users and verify access using
 their actual profiles, permission sets, restriction rules and field permissions.
+
+The optimization and documentation intents enforce that same viewer/Setup/Org
+scope before accessing metadata. Fresh optimization checks the Named Credential
+Org before extraction. Documentation reads use explicit CRUD/FLS checks and
+user-mode queries. Optional documentation/finding persistence checks every
+written field and uses user-mode DML; denied persistence cannot grant rights.
+Existing Setup visibility alone does not grant legacy-object or output-field
+access, and the evidence permission sets do not add those rights automatically.
 
 The privileged Reader/Graph scope is deliberately authorized through that visible
 Control, then projected into safe DTOs. This is an application authorization
