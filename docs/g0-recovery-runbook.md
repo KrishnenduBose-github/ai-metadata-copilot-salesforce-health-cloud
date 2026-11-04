@@ -1,16 +1,18 @@
 # G0 recovery and gate-closure runbook
 
-Checkpoint: 4 November 2026. G0 OPEN; G1 OPEN. This runbook is prepared for
-review. No backup, restore, permission assignment or deployment has occurred.
+Checkpoint: 4 November 2026. G0 OPEN; G1 OPEN. The user approved deployment and
+assignment of the backup-reader permission set only; both are complete. No
+backup export or restore has occurred. The backup destination is unspecified,
+and the user reconfirmed that no isolated restore org is available.
 
 ## Current facts and blockers
 
 | Requirement | Evidence / blocker | Responsible role |
 | --- | --- | --- |
-| Source identity | main at 85223c8 before this checkpoint | Engineering |
+| Source identity | main at 539b7e7 before the approved permission deployment | Engineering |
 | Target identity | metadata-copilot-new; 00Daj00001E9TBuEAN; Developer Edition, IsSandbox=false, rechecked read-only | Salesforce administrator |
-| Backup field visibility | Metadata_Item__c exposes nine standard fields and zero custom fields; complete export blocked | Salesforce administrator / data owner |
-| Permission remedy | Review-only backup-reader set covers the exact 90 deployed project fields on 11 objects; check-only accepted | Administrator / security reviewer |
+| Backup field visibility | Missing field grants added through the approved assignment; see effective checks in deployment evidence; full record completeness still unproven | Salesforce administrator / data owner |
+| Permission remedy | Backup-reader set deployed and assigned to the approved administrator; exact 90 field and 11 read-only object grants verified | Administrator / security reviewer |
 | Isolated restore destination | User confirms none is available; restore rehearsal blocked | Administrator / recovery owner |
 | Protected-history behavior | Existing source safety patch tested previously; deployment and full Snapshot Lifecycle evidence remain OPEN | Snapshot Lifecycle owner / QA |
 | UX, effective roles and sign-offs | Recorded historical investigation does not certify these requirements | Product / security / QA |
@@ -20,6 +22,11 @@ The older connected org is not an approved restore target. Never restore over
 the current org's legacy records to satisfy this gate.
 
 ## Controlled sequence
+
+Steps 1 and 2's deployment/assignment actions are complete under the user's
+explicit approval. Their verification evidence is in
+[backup-reader-deployment.json](evidence/backup-reader-deployment.json).
+The remaining steps and gate approvals are still required.
 
 1. Review the exact [backup-reader access change](proposals/g0-backup-reader/REVIEW.md).
    Obtain explicit authorization for its deployment and assignment to the named

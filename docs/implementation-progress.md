@@ -6,21 +6,43 @@ Org ID 00Daj00001E9TBuEAN. No subagents are used.
 ## Current checkpoint
 
 The user confirmed the original gate order on 4 November: G0 and G1 must pass
-before G2-G8 implementation. The new implement request preserves that plan.
-No subagent has been used. The read-only recovery preflight revalidated the
-target Org ID and confirmed Metadata_Item__c still exposes zero custom fields.
+before G2-G8 implementation. They subsequently approved deployment and assignment
+of AI_Metadata_Backup_Reader to the named current administrator only. No
+subagent has been used.
 
-A review-only backup-reader proposal now covers all 90 deployed project fields
-on 11 existing objects, with no write, Setup, Apex or sharing-bypass grants.
-Check-only job 0Afaj00000qLeEDCA0 passed with NoTestRun and zero component errors.
-Static XML/manifest checks passed. It is not deployed or assigned; actual backup
-and isolated restore remain blocked. See [recovery runbook](g0-recovery-runbook.md),
-[exact permission proposal](proposals/g0-backup-reader/REVIEW.md) and
-[sanitized preflight evidence](evidence/g0-recovery-preflight.json).
+Deployment 0Afaj00000qKdyZCAS succeeded with zero component errors and NoTestRun.
+Assignment 0Paaj000019QFTzCAO is verified for the approved user in the verified
+Org. The deployed set exactly matches 90 read-only field grants and 11 read-only
+object grants; it adds no write, Setup, Apex or sharing-bypass rights.
+Effective REST describe and read-only queries selecting every expected custom
+field passed on all 11 objects (90 fields). Metadata_Item__c now exposes all
+12 expected custom fields. This proves the tested identity can select these
+fields, not that an all-record backup is complete. Deployed platform-permission
+checks found no Setup, Author Apex or View/Modify All Data grants, and no
+SetupEntityAccess entries on this permission set.
+See [deployment evidence](evidence/backup-reader-deployment.json),
+[recovery runbook](g0-recovery-runbook.md) and
+[permission scope](proposals/g0-backup-reader/REVIEW.md).
 
-This checkpoint changes only the runbook, proposal files, evidence report and
-this ledger. No application code, org records or permission assignments change.
-G0/G1 remain OPEN and no G2-G8 implementation is claimed.
+The earlier [preflight](evidence/g0-recovery-preflight.json) is retained as
+historical evidence of the missing field visibility before assignment. Actual
+backup completeness and restore remain unproven. The user reconfirmed that no
+isolated restore environment is available; an approved encrypted backup
+destination, owner and retention period have not yet been supplied.
+
+Changed files: this ledger, recovery runbook, permission review/field-manifest
+status and the new sanitized deployment report. The permission XML is unchanged.
+No application code or application data records changed; the approved permission
+metadata and its administrator assignment are the only org changes. G0/G1
+remain OPEN and no G2-G8 implementation is claimed.
+
+Validation for the approved deployment: metadata deployment PASS (zero component
+errors); assignment identity PASS; exact deployed grant scope PASS; effective
+field visibility and query checks PASS on 11/11 objects; full record recovery
+OPEN. No Apex/LWC code changed, so the deployment used NoTestRun rather than
+rerunning the unrelated 56-test safety-patch suite. Manual standards/spec review
+checked the diff against the explicit approval scope and found no remaining
+blocking findings. No independent/subagent review or release sign-off is claimed.
 
 Manual review against the standards and approved plan found no remaining
 blocking findings in this checkpoint. Review clarified that the proposed
@@ -46,7 +68,7 @@ the proposal grants no Setup visibility or Author Apex.
 | G0 canonical baseline | Imported | Supplied GLOSSARY and five design resources retained; ADR records approved publication policy |
 | G0 connectivity | Read-only probe passed | Named Credential GET returns HTTP 200 and matching source Org ID |
 | G0 protected retention | Source patch tested; deployment OPEN | Existing live cleanup remains unsafe until controlled deployment |
-| G0 backup / restore / permissions | OPEN / restore blocked | User confirms no isolated empty restore org; actual restore, field visibility, principal least privilege and independent review outstanding |
+| G0 backup / restore / permissions | OPEN / restore blocked | Backup-reader deployed and assigned with approval; actual backup completeness, isolated restore, principal least privilege and independent review outstanding |
 | G1 compact schema | Server compatibility passed; approval OPEN | Five objects / 71 fields, two custom permissions and two permission sets accepted check-only with NoTestRun; no objects retained or sets assigned |
 | G1 storage / capability | Partial | Synthetic capacity experiment plus actual metadata-read probes; physical charges, query/security/performance proof outstanding |
 | G2 retrieval / G3 identity | Not implemented | Exact G1 schema/security approval and G0 prerequisites |
@@ -123,10 +145,10 @@ file changes are included in this checkpoint. The earlier safety patch has its
 own exact changed-file inventory in docs/storage-safety.md.
 
 Review the exact G1 proposal, especially compact-payload visibility, protected
-reference handling and the 5 MB capacity forecast. Complete G0 permission and
-backup/restore evidence and explicitly approve its gate before advancing. No new
-application object/code deployment, permission assignment or activation was
-performed in preparing this checkpoint.
+reference handling and the 5 MB capacity forecast. Complete remaining G0 permission
+and backup/restore evidence and explicitly approve its gate before advancing.
+Only the specifically approved backup-reader permission set and assignment have
+been applied; no application object/code deployment or activation occurred.
 
 An isolated empty org is required to unblock the actual restore rehearsal. The
 user has confirmed none is currently available. Restore over existing legacy

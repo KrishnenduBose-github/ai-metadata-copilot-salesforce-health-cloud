@@ -1,0 +1,148 @@
+{
+  "date": "2026-11-04",
+  "sourceCommit": "539b7e7",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "assignee": "krishnendu.bose.a912f0396751@agentforce.com",
+  "assigneeId": "005aj00000gza81AAA",
+  "permissionSet": "AI_Metadata_Backup_Reader",
+  "permissionSetId": "0PSaj00000hmHPBGA2",
+  "assignmentId": "0Paaj000019QFTzCAO",
+  "deployment": {
+    "id": "0Afaj00000qKdyZCAS",
+    "status": "Succeeded",
+    "checkOnly": false,
+    "componentErrors": 0,
+    "testLevel": "NoTestRun",
+    "testsRun": 0
+  },
+  "approvalScope": "Explicit user approval of backup-reader deployment and assignment only",
+  "objectChecks": [
+    {
+      "object": "Deployment_Assessment__c",
+      "expectedCustomFields": 8,
+      "visibleExpectedFields": 8,
+      "missingExpectedFields": [],
+      "queryable": true,
+      "allExpectedFieldsQuerySucceeded": true,
+      "sampleRowsRead": 0,
+      "allRecordCompletenessVerified": false
+    },
+    {
+      "object": "Deployment_Finding__c",
+      "expectedCustomFields": 7,
+      "visibleExpectedFields": 7,
+      "missingExpectedFields": [],
+      "queryable": true,
+      "allExpectedFieldsQuerySucceeded": true,
+      "sampleRowsRead": 0,
+      "allRecordCompletenessVerified": false
+    },
+    {
+      "object": "Documentation_Request__c",
+      "expectedCustomFields": 6,
+      "visibleExpectedFields": 6,
+      "missingExpectedFields": [],
+      "queryable": true,
+      "allExpectedFieldsQuerySucceeded": true,
+      "sampleRowsRead": 0,
+      "allRecordCompletenessVerified": false
+    },
+    {
+      "object": "Impact_Assessment__c",
+      "expectedCustomFields": 5,
+      "visibleExpectedFields": 5,
+      "missingExpectedFields": [],
+      "queryable": true,
+      "allExpectedFieldsQuerySucceeded": true,
+      "sampleRowsRead": 0,
+      "allRecordCompletenessVerified": false
+    },
+    {
+      "object": "Metadata_Component_Version__c",
+      "expectedCustomFields": 8,
+      "visibleExpectedFields": 8,
+      "missingExpectedFields": [],
+      "queryable": true,
+      "allExpectedFieldsQuerySucceeded": true,
+      "sampleRowsRead": 1,
+      "allRecordCompletenessVerified": false
+    },
+    {
+      "object": "Metadata_Item__c",
+      "expectedCustomFields": 12,
+      "visibleExpectedFields": 12,
+      "missingExpectedFields": [],
+      "queryable": true,
+      "allExpectedFieldsQuerySucceeded": true,
+      "sampleRowsRead": 1,
+      "allRecordCompletenessVerified": false
+    },
+    {
+      "object": "Metadata_Snapshot__c",
+      "expectedCustomFields": 9,
+      "visibleExpectedFields": 9,
+      "missingExpectedFields": [],
+      "queryable": true,
+      "allExpectedFieldsQuerySucceeded": true,
+      "sampleRowsRead": 1,
+      "allRecordCompletenessVerified": false
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "expectedCustomFields": 11,
+      "visibleExpectedFields": 11,
+      "missingExpectedFields": [],
+      "queryable": true,
+      "allExpectedFieldsQuerySucceeded": true,
+      "sampleRowsRead": 1,
+      "allRecordCompletenessVerified": false
+    },
+    {
+      "object": "Optimization_Finding__c",
+      "expectedCustomFields": 7,
+      "visibleExpectedFields": 7,
+      "missingExpectedFields": [],
+      "queryable": true,
+      "allExpectedFieldsQuerySucceeded": true,
+      "sampleRowsRead": 0,
+      "allRecordCompletenessVerified": false
+    },
+    {
+      "object": "Security_Audit_Run__c",
+      "expectedCustomFields": 8,
+      "visibleExpectedFields": 8,
+      "missingExpectedFields": [],
+      "queryable": true,
+      "allExpectedFieldsQuerySucceeded": true,
+      "sampleRowsRead": 0,
+      "allRecordCompletenessVerified": false
+    },
+    {
+      "object": "Security_Finding__c",
+      "expectedCustomFields": 9,
+      "visibleExpectedFields": 9,
+      "missingExpectedFields": [],
+      "queryable": true,
+      "allExpectedFieldsQuerySucceeded": true,
+      "sampleRowsRead": 0,
+      "allRecordCompletenessVerified": false
+    }
+  ],
+  "backupExported": false,
+  "restoreRehearsed": false,
+  "safetyPatchDeployed": false,
+  "evidenceSchemaDeployed": false,
+  "g0": "OPEN",
+  "g1": "OPEN",
+  "deployedGrantChecks": {
+    "objectReadOnlyGrants": 11,
+    "fieldReadOnlyGrants": 90,
+    "approvedManifestMatches": true,
+    "setupEntityAccessRows": 0,
+    "viewSetup": false,
+    "authorApex": false,
+    "modifyAllData": false,
+    "viewAllData": false
+  }
+}
