@@ -1,12 +1,36 @@
 # Metadata Usage Evidence implementation progress
 
-Updated: 29 October 2026. Target: metadata-copilot-new,
+Updated: 4 November 2026. Target: metadata-copilot-new,
 Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
 
+The user confirmed the original gate order on 4 November: G0 and G1 must pass
+before G2-G8 implementation. The new implement request preserves that plan.
+No subagent has been used. The read-only recovery preflight revalidated the
+target Org ID and confirmed Metadata_Item__c still exposes zero custom fields.
+
+A review-only backup-reader proposal now covers all 90 deployed project fields
+on 11 existing objects, with no write, Setup, Apex or sharing-bypass grants.
+Check-only job 0Afaj00000qLeEDCA0 passed with NoTestRun and zero component errors.
+Static XML/manifest checks passed. It is not deployed or assigned; actual backup
+and isolated restore remain blocked. See [recovery runbook](g0-recovery-runbook.md),
+[exact permission proposal](proposals/g0-backup-reader/REVIEW.md) and
+[sanitized preflight evidence](evidence/g0-recovery-preflight.json).
+
+This checkpoint changes only the runbook, proposal files, evidence report and
+this ledger. No application code, org records or permission assignments change.
+G0/G1 remain OPEN and no G2-G8 implementation is claimed.
+
+Manual review against the standards and approved plan found no remaining
+blocking findings in this checkpoint. Review clarified that the proposed
+permission set is additive, does not prove all-record access, and cannot make
+the operator's existing account read-only; restore must distinguish writable
+fields from formula/audit values. The code-review skill's subagent procedure
+was not used. Runtime role and restore validation remain OPEN.
+
 The storage safety prerequisite is committed as 662b3c3 and validated check-only:
-56 Apex tests pass. It is NOT deployed. The target still has the earlier code,
+56 Apex tests passed on 29 October. It is NOT deployed. The last inspected target has the earlier code,
 including the known unsafe retention path; do not run live refresh or cleanup.
 
 The user selected compact source-scoped storage for G1 review. The exact proposal

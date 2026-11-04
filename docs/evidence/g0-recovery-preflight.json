@@ -1,0 +1,40 @@
+{
+  "date": "2026-11-04",
+  "sourceCommitBeforeCheckpoint": "85223c8",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "organizationType": "Developer Edition",
+  "isSandbox": false,
+  "metadataItemVisibleStandardFields": 9,
+  "metadataItemVisibleCustomFields": 0,
+  "toolingFieldsReturned": 135,
+  "toolingFieldsReported": 135,
+  "projectObjects": 11,
+  "projectFields": 90,
+  "proposedReadOnlyFieldGrants": 90,
+  "deployedFieldsMissingFromProposal": [],
+  "proposedFieldsMissingFromDeployed": [],
+  "backupReaderValidation": {
+    "id": "0Afaj00000qLeEDCA0",
+    "checkOnly": true,
+    "status": "Succeeded",
+    "componentErrors": 0,
+    "testLevel": "NoTestRun",
+    "testsRun": 0,
+    "metadataRetained": false,
+    "permissionsAssigned": false
+  },
+  "staticChecks": {
+    "xmlParses": true,
+    "fieldManifestMatches": true,
+    "objectReadOnlyGrants": 11,
+    "fieldReadOnlyGrants": 90,
+    "writeControlSetupOrSharingBypassGrants": false
+  },
+  "backupExported": false,
+  "restoreTargetAvailable": false,
+  "restoreRehearsed": false,
+  "g0": "OPEN",
+  "g1": "OPEN",
+  "g2ThroughG8": "BLOCKED BY APPROVED GATE ORDER"
+}

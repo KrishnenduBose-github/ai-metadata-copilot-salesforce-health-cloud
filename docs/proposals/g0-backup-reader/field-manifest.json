@@ -1,0 +1,654 @@
+{
+  "status": "PROPOSED; NOT DEPLOYED OR ASSIGNED",
+  "sourceCommit": "85223c8",
+  "targetOrgId": "00Daj00001E9TBuEAN",
+  "intendedAssignee": "krishnendu.bose.a912f0396751@agentforce.com",
+  "sharingBypassGranted": false,
+  "writeGranted": false,
+  "setupGranted": false,
+  "objects": [
+    "Deployment_Assessment__c",
+    "Deployment_Finding__c",
+    "Documentation_Request__c",
+    "Impact_Assessment__c",
+    "Metadata_Component_Version__c",
+    "Metadata_Item__c",
+    "Metadata_Snapshot__c",
+    "Metadata_Usage__c",
+    "Optimization_Finding__c",
+    "Security_Audit_Run__c",
+    "Security_Finding__c"
+  ],
+  "fields": [
+    {
+      "object": "Deployment_Assessment__c",
+      "field": "Assessment_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Assessment__c",
+      "field": "Readiness_Score__c",
+      "type": "Number",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Assessment__c",
+      "field": "Rollback_Checklist__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Assessment__c",
+      "field": "Severity__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Assessment__c",
+      "field": "Source_Environment__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Assessment__c",
+      "field": "Summary__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Assessment__c",
+      "field": "Target_Environment__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Assessment__c",
+      "field": "Test_Checklist__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Finding__c",
+      "field": "Assessment_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Finding__c",
+      "field": "Finding_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Finding__c",
+      "field": "Finding_Type__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Finding__c",
+      "field": "Metadata_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Finding__c",
+      "field": "Recommendation__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Finding__c",
+      "field": "Severity__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Deployment_Finding__c",
+      "field": "Summary__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Documentation_Request__c",
+      "field": "Business_Summary__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Documentation_Request__c",
+      "field": "Metadata_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Documentation_Request__c",
+      "field": "Request_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Documentation_Request__c",
+      "field": "Request_Type__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Documentation_Request__c",
+      "field": "Status__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Documentation_Request__c",
+      "field": "Technical_Summary__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Impact_Assessment__c",
+      "field": "Impact_Level__c",
+      "type": "Picklist",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Impact_Assessment__c",
+      "field": "Match_Count__c",
+      "type": "Number",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Impact_Assessment__c",
+      "field": "Query_Text__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Impact_Assessment__c",
+      "field": "Query_Type__c",
+      "type": "Picklist",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Impact_Assessment__c",
+      "field": "Summary__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Component_Version__c",
+      "field": "Api_Name__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Component_Version__c",
+      "field": "Checksum__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Component_Version__c",
+      "field": "Definition_Snippet__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Component_Version__c",
+      "field": "Metadata_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Component_Version__c",
+      "field": "Metadata_Type__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Component_Version__c",
+      "field": "Snapshot_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Component_Version__c",
+      "field": "Source_Record_Id__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Component_Version__c",
+      "field": "Version_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Api_Name__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Definition__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Developer_Name__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Field_API_Name__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Last_Indexed_On__c",
+      "type": "DateTime",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Metadata_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Metadata_Type__c",
+      "type": "Picklist",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Namespace_Prefix__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Object_API_Name__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Search_Text__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Source_Record_Id__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Item__c",
+      "field": "Status__c",
+      "type": "Picklist",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Snapshot__c",
+      "field": "Completed_On__c",
+      "type": "DateTime",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Snapshot__c",
+      "field": "Item_Count__c",
+      "type": "Number",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Snapshot__c",
+      "field": "Snapshot_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Snapshot__c",
+      "field": "Snapshot_Type__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Snapshot__c",
+      "field": "Source_Org_Label__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Snapshot__c",
+      "field": "Started_On__c",
+      "type": "DateTime",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Snapshot__c",
+      "field": "Status__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Snapshot__c",
+      "field": "Summary__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Snapshot__c",
+      "field": "Target_Org_Label__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "field": "Context_Snippet__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "field": "Last_Analyzed_On__c",
+      "type": "DateTime",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "field": "Match_Text__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "field": "Source_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "field": "Source_Metadata__c",
+      "type": "Lookup",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "field": "Source_Type__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "field": "Target_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "field": "Target_Metadata__c",
+      "type": "Lookup",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "field": "Target_Type__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "field": "Usage_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Metadata_Usage__c",
+      "field": "Usage_Type__c",
+      "type": "Picklist",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Optimization_Finding__c",
+      "field": "Finding_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Optimization_Finding__c",
+      "field": "Finding_Type__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Optimization_Finding__c",
+      "field": "Metadata_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Optimization_Finding__c",
+      "field": "Recommendation__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Optimization_Finding__c",
+      "field": "Severity__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Optimization_Finding__c",
+      "field": "Status__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Optimization_Finding__c",
+      "field": "Summary__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Audit_Run__c",
+      "field": "Completed_On__c",
+      "type": "DateTime",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Audit_Run__c",
+      "field": "Finding_Count__c",
+      "type": "Number",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Audit_Run__c",
+      "field": "Run_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Audit_Run__c",
+      "field": "Scope_Type__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Audit_Run__c",
+      "field": "Scope_Value__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Audit_Run__c",
+      "field": "Severity__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Audit_Run__c",
+      "field": "Started_On__c",
+      "type": "DateTime",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Audit_Run__c",
+      "field": "Summary__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Finding__c",
+      "field": "Field_API_Name__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Finding__c",
+      "field": "Finding_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Finding__c",
+      "field": "Finding_Type__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Finding__c",
+      "field": "Object_API_Name__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Finding__c",
+      "field": "Permission_Artifact__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Finding__c",
+      "field": "Recommendation__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Finding__c",
+      "field": "Run_Key__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Finding__c",
+      "field": "Severity__c",
+      "type": "Text",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    },
+    {
+      "object": "Security_Finding__c",
+      "field": "Summary__c",
+      "type": "LongTextArea",
+      "platformRequired": false,
+      "explicitReadableGrant": true
+    }
+  ]
+}
