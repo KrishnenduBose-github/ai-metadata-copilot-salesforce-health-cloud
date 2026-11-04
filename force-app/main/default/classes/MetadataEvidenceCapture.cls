@@ -248,6 +248,18 @@ public without sharing class MetadataEvidenceCapture {
             MetadataEvidenceSource.SourcePage page=new MetadataEvidenceSource(current.principalId).readPage(KINDS[current.kind],current.cursor);
             current.principalId=page.principalId;
             if(stage=='ENUMERATE') current.counts.put(KINDS[current.kind],page.expectedTotal);
+            Map<String,Metadata_Evidence_Part__c> receipts=new Map<String,Metadata_Evidence_Part__c>();
+            if(stage=='RECOUNT') {
+                Set<String> keys=new Set<String>();
+                for(Object raw:page.records) keys.add(workKey(generation.Generation_Key__c,KINDS[current.kind],
+                    (String)((Map<String,Object>)raw).get('Id')));
+                for(Metadata_Evidence_Part__c receipt:[SELECT Id,Part_Key__c,Payload__c,Payload_Digest__c
+                    FROM Metadata_Evidence_Part__c WHERE Part_Key__c IN :keys AND Generation__c=:generation.Id]) {
+                    if(receipts.containsKey(receipt.Part_Key__c)) throw new CaptureException('EVIDENCE_SOURCE_MEMBERSHIP_CHANGED');
+                    receipts.put(receipt.Part_Key__c,receipt);
+                }
+                if(receipts.size()!=keys.size()) throw new CaptureException('EVIDENCE_SOURCE_MEMBERSHIP_CHANGED');
+            }
             for(Object raw:page.records) {
                 Map<String,Object> summary=(Map<String,Object>)raw;
                 String key=workKey(generation.Generation_Key__c,KINDS[current.kind],(String)summary.get('Id'));
@@ -260,14 +272,13 @@ public without sharing class MetadataEvidenceCapture {
                     prepared.rows.add(row);
                     current.sourceCount++;
                 } else {
-                    List<Metadata_Evidence_Part__c> found=[SELECT Id,Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c WHERE Part_Key__c=:key AND Generation__c=:generation.Id];
-                    if(found.size()!=1) throw new CaptureException('EVIDENCE_SOURCE_MEMBERSHIP_CHANGED');
-                    Map<String,Object> captured=header(found[0]);
+                    Metadata_Evidence_Part__c receipt=receipts.get(key);
+                    Map<String,Object> captured=header(receipt);
                     if(!MetadataEvidenceModel.canonicalJson(summary).equals(MetadataEvidenceModel.canonicalJson(captured.get('summary')))
                         ||(String)captured.get('phase')!='revalidated') throw new CaptureException('EVIDENCE_SOURCE_CHANGED');
                     captured.put('phase','recounted');
-                    replace(found[0],captured);
-                    prepared.rows.add(found[0]);
+                    replace(receipt,captured);
+                    prepared.rows.add(receipt);
                 }
             }
             current.cursor=page.next;

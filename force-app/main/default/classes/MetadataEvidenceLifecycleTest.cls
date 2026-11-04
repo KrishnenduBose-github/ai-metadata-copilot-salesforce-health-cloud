@@ -86,6 +86,9 @@ private class MetadataEvidenceLifecycleTest {
         Map<String,Object> value=summary(); value.put('Body','Metadata_Item__c;'); return value;
     }
     private class SourceMock implements HttpCalloutMock {
+        private Boolean fullPage=false;
+        SourceMock() {}
+        SourceMock(Boolean fullPage) { this.fullPage=fullPage; }
         public HttpResponse respond(HttpRequest request) {
             HttpResponse response=new HttpResponse(); response.setStatusCode(200);
             String endpoint=EncodingUtil.urlDecode(request.getEndpoint(),'UTF-8');
@@ -95,9 +98,53 @@ private class MetadataEvidenceLifecycleTest {
             }
             List<Object> records=new List<Object>();
             if(endpoint.contains('FROM Organization')) records.add(new Map<String,Object>{'Id'=>UserInfo.getOrganizationId()});
-            else if(endpoint.contains('FROM ApexClass')) records.add(endpoint.contains(' WHERE Id = ')?definition():summary());
+            else if(endpoint.contains('FROM ApexClass')) {
+                if(fullPage&&!endpoint.contains(' WHERE Id = ')) {
+                    for(Integer index=1;index<=200;index++) records.add(pageSummary(index));
+                } else records.add(endpoint.contains(' WHERE Id = ')?definition():summary());
+            }
             response.setBody(JSON.serialize(new Map<String,Object>{'totalSize'=>records.size(),'done'=>true,'records'=>records}));
             return response;
+        }
+    }
+    private static Map<String,Object> pageSummary(Integer index) {
+        Map<String,Object> result=summary();
+        String suffix=String.valueOf(index);
+        result.put('Id','01p'+'000000000000'.substring(suffix.length())+suffix);
+        result.put('Name','Example'+index);
+        return result;
+    }
+
+    @IsTest
+    static void recountsFullPageWithinWorkerQueryBudget() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('RECOUNT');
+            fixture.state.maxItems=256; fixture.state.maxRows=512; fixture.state.sourceCount=200; fixture.state.rowsUsed=200;
+            fixture.state.counts.put('ApexClass',200);
+            List<Metadata_Evidence_Part__c> rows=new List<Metadata_Evidence_Part__c>();
+            for(Integer index=1;index<=200;index++) {
+                Map<String,Object> summary=pageSummary(index);
+                Metadata_Evidence_Part__c row=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,
+                    'Work',null,null,0,new List<Object>{new Map<String,Object>{'summary'=>summary,'phase'=>'revalidated'}});
+                row.Part_Key__c=MetadataEvidenceModel.digest(JSON.serialize(new List<Object>{fixture.generation.Generation_Key__c,
+                    'ApexClass',String.valueOf((Id)(String)summary.get('Id'))}));
+                row.Metadata_Kind__c='ApexClass'; rows.add(row);
+            }
+            MetadataEvidenceCapture.writing=true;
+            try { insert rows; fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun; }
+            finally { MetadataEvidenceCapture.writing=false; }
+            Test.setMock(HttpCalloutMock.class,new SourceMock(true));
+            Test.startTest(); System.enqueueJob(new Scope(fixture,fixture.evidenceRun,false)); Test.stopTest();
+            Metadata_Evidence_Run__c completed=[SELECT Continuation__c,Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
+            System.assertNotEquals('Incomplete',completed.Status__c);
+            MetadataEvidenceCapture.State state=(MetadataEvidenceCapture.State)JSON.deserialize(completed.Continuation__c,MetadataEvidenceCapture.State.class);
+            System.assertEquals(1,state.kind); System.assertEquals(200,state.sourceCount);
+            List<Metadata_Evidence_Part__c> saved=[SELECT Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id];
+            System.assertEquals(200,saved.size());
+            for(Metadata_Evidence_Part__c row:saved) {
+                Map<String,Object> captured=(Map<String,Object>)MetadataEvidencePacking.unpack(row.Payload__c,row.Payload_Digest__c)[0];
+                System.assertEquals('recounted',captured.get('phase'));
+            }
         }
     }
     private static Metadata_Evidence_Part__c work(Fixture fixture,String phase) {

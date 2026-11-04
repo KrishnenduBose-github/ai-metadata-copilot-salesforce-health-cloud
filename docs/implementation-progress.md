@@ -5,6 +5,25 @@ Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
 
+Deployment recheck: the user requested validation followed by deployment, then
+explicitly chose to keep deployment blocked until the required gates close.
+That latest decision governs this checkout: no pilot exception is authorized.
+The recheck found a full-page recount query-limit defect missed by the original
+small fixtures. A new 200-record worker regression reproduced SOQL limit 201 in
+check-only 0Afaj00000qMHYwCAO, inside MetadataEvidenceCapture.prepare. Recount
+now loads all page receipts with one generation-scoped query and verifies exact
+membership before processing. This is a local fix; the new final regression
+result is recorded in [deployment recheck](evidence/evidence-deployment-recheck.json).
+Final recheck PASS: 0Afaj00000qLwZLCA0 ran all 111 Apex tests with zero test or
+component errors and no coverage warnings, including the new full-page worker
+regression. Both LWC suites passed all 8 tests again. Manual standards/spec
+review checked the scoped bulk query, missing/changed receipt rejection and
+existing transaction/fence behavior. No independent reviewer or subagent was
+used. Application deployment/activation and all unresolved gate sign-offs remain
+OPEN; the user explicitly declined a pilot exception.
+The prior 110-test checkpoint below is retained as historical evidence, not a
+claim that the earlier implementation was perfect.
+
 The user authorized local G2-G8 implementation and requires permission before
 subagents. No subagent was used. The five-object/71-field candidate is now in
 local deployable source, with disabled/paused defaults; it is NOT deployed.
@@ -47,7 +66,7 @@ contract and operating bounds are documented in the
 | G8 | Activation, monitoring, pause, manual restart and rollback runbook prepared | OPEN: no pilot deployment/activation or monitor scheduling; release/admin approval and rehearsal required |
 | G9 | No production activity | OPEN: product/admin/security-data/QA-release sign-off required |
 
-Final automated checks PASS: check-only 0Afaj00000qMUuLCAW completed all 110 Apex
+Previous automated checkpoint PASS: check-only 0Afaj00000qMUuLCAW completed all 110 Apex
 tests with zero test/component errors and zero coverage warnings; both Jest
 suites passed all 8 LWC tests. All 76 additive object/field XML documents parsed
 (five objects / 71 fields). Normal repository git diff whitespace checks passed.

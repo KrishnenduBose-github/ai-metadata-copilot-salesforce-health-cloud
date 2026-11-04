@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-04",
+  "baseCommit": "5b52cfa",
+  "orgId": "00Daj00001E9TBuEAN",
+  "targetAlias": "metadata-copilot-new",
+  "organizationType": "Developer Edition",
+  "isSandbox": false,
+  "deploymentDecision": "User explicitly chose: Keep deployment blocked until required gates close. No pilot exception authorized.",
+  "deployment": "NOT PERFORMED",
+  "activation": "NOT PERFORMED",
+  "permissionAssignments": "NOT PERFORMED",
+  "controlCreation": "NOT PERFORMED",
+  "refresh": "NOT PERFORMED",
+  "scheduling": "NOT PERFORMED",
+  "subagentsUsed": 0,
+  "initialRecheck": {
+    "validationId": "0Afaj00000qMX93CAG",
+    "checkOnly": true,
+    "tests": 110,
+    "failures": 0,
+    "note": "Passing existing fixtures did not expose the full-page defect."
+  },
+  "regressionRed": {
+    "validationId": "0Afaj00000qMHYwCAO",
+    "checkOnly": true,
+    "tests": 26,
+    "failures": 1,
+    "method": "MetadataEvidenceLifecycleTest.recountsFullPageWithinWorkerQueryBudget",
+    "error": "System.LimitException: Too many SOQL queries: 201",
+    "location": "MetadataEvidenceCapture.prepare",
+    "note": "200-record recount failed before any phase/pointer commit."
+  },
+  "excludedAttempt": {
+    "validationId": "0Afaj00000qMPjOCAW",
+    "checkOnly": true,
+    "tests": 0,
+    "note": "Method-qualified deployment test selection ran no tests; failed coverage validation. Not counted as regression evidence."
+  },
+  "fix": "Load every page receipt through one generation-scoped indexed-key query; reconcile exact membership; preserve per-record summary and phase validation; update together through existing fenced transaction.",
+  "finalRegression": {
+    "validationId": "0Afaj00000qLwZLCA0",
+    "checkOnly": true,
+    "status": "Succeeded",
+    "completedUtc": "2026-11-04T10:48:14Z",
+    "testLevel": "RunLocalTests",
+    "tests": 111,
+    "testFailures": 0,
+    "componentErrors": 0,
+    "coverageWarnings": [],
+    "fullPageRegressionPassed": true
+  },
+  "lwc": {
+    "suites": 2,
+    "tests": 8,
+    "failures": 0,
+    "command": "npm run test:lwc -- --silent",
+    "status": "PASS"
+  },
+  "review": {
+    "mode": "Manual standards and approved-spec review",
+    "scope": "Delta from 5b52cfa",
+    "independentReview": false,
+    "findings": "Full-page query-per-record defect fixed with a failing-then-passing worker regression. Query is generation-scoped; missing or changed receipts still fail closed. No protected history writes or publication bypass introduced."
+  },
+  "openRequirements": [
+    "G0 encrypted backup destination/owner/retention and isolated restore rehearsal",
+    "G1 exact schema/security sign-off and measured storage/capacity",
+    "Actual chained multi-job capture, concurrency, termination and pause races",
+    "Actual least-privilege persona/sharing/FLS validation",
+    "Browser visual/keyboard/accessibility and realistic performance",
+    "Environment activation and applicable G9 release sign-offs"
+  ],
+  "changedFiles": [
+    "force-app/main/default/classes/MetadataEvidenceCapture.cls",
+    "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls",
+    "docs/implementation-progress.md",
+    "docs/evidence/evidence-deployment-recheck.json"
+  ],
+  "sourceHashes": [
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceCapture.cls",
+      "sha256": "a63f2297ee8f4a771aa4c39582c1fc4139b02f75c5e380d3a2fcc5291dea82c8"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls",
+      "sha256": "73e0f183fa55c22a05f5b30dd1b9d30e4e28774e64491796e5460a78799b592d"
+    }
+  ]
+}
