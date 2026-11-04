@@ -5,8 +5,51 @@ Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
 
-The user confirmed the original gate order on 4 November: G0 and G1 must pass
-before G2-G8 implementation. They subsequently approved deployment and assignment
+The latest user request starts local G1/G2 implementation while retaining the
+unresolved gate and deployment boundaries. New source is not deployed, and no
+gate approval or activation is inferred. The shared Tooling client now validates
+pages and continuation routes, adds a bounded one-page operation, and redacts
+raw HTTP/callout failures. MetadataEvidenceSource supplies org-verified,
+resumable summary pages and one-definition reads for the three initial kinds.
+It performs no DML and is not connected to a viewer or refresh entrypoint.
+
+The missing-continuation regression first failed against the original client.
+Nineteen focused tests subsequently passed. The full check-only regression
+0Afaj00000qLmgQCAS passed all 75 tests (the previous 56 plus 19 new tests), with
+zero component errors or test failures and no coverage warnings. Read-only
+API 61.0 probes verified summary-query and single-definition feasibility for
+53 Apex classes, one Flow and 135 CustomFields. These are not real multi-page
+or structural relationship-coverage proofs.
+
+G1 local schema checks passed for five objects / 71 fields, key settings,
+restricted lookups and disabled/paused defaults. Exact schema sign-off, actual
+storage charges and security validation remain OPEN. G2 remains PARTIAL pending
+durable work, Field-owner resolution, cross-page identity verification and real
+multi-page testing. G3-G8 are not implemented. See
+[retrieval contract](evidence-retrieval-contract.md) and
+[validation evidence](evidence/evidence-retrieval-validation.json).
+
+Changed-file inventory for local retrieval: MetadataToolingApiClient.cls;
+MetadataEvidenceSource.cls and metadata; MetadataEvidenceRetrievalTest.cls and
+metadata; MetadataEvidenceSourceTest.cls and metadata; retrieval contract,
+sanitized validation JSON and this progress ledger. No schema XML, LWC, existing
+controller, legacy record, permission assignment or active capture path changed.
+
+Manual standards/spec review against 985a086 found no remaining blocking
+findings within this retrieval foundation. It specifically checked the public
+client contract, safe error handling, bounded memory, cursor ownership boundary
+and the distinction between enumerating pages and verifying evidence. The
+original G1 and G2 acceptance requirements remain partially unimplemented, as
+listed above; this review does not mark either gate passed. No subagent or
+independent reviewer was used. Changed production-class coverage in the final
+check-only run is 98.85% for MetadataToolingApiClient and 97.52% for
+MetadataEvidenceSource. A subsequent read-only query confirmed zero new evidence
+source/test classes retained in the target org.
+
+## Approved backup-reader deployment (previous checkpoint)
+
+The user originally confirmed gate order on 4 November and subsequently requested
+local implementation work. They separately approved deployment and assignment
 of AI_Metadata_Backup_Reader to the named current administrator only. No
 subagent has been used.
 
@@ -34,7 +77,7 @@ Changed files: this ledger, recovery runbook, permission review/field-manifest
 status and the new sanitized deployment report. The permission XML is unchanged.
 No application code or application data records changed; the approved permission
 metadata and its administrator assignment are the only org changes. G0/G1
-remain OPEN and no G2-G8 implementation is claimed.
+remained OPEN at that backup-reader checkpoint, which did not implement G2-G8.
 
 Validation for the approved deployment: metadata deployment PASS (zero component
 errors); assignment identity PASS; exact deployed grant scope PASS; effective
@@ -69,9 +112,10 @@ the proposal grants no Setup visibility or Author Apex.
 | G0 connectivity | Read-only probe passed | Named Credential GET returns HTTP 200 and matching source Org ID |
 | G0 protected retention | Source patch tested; deployment OPEN | Existing live cleanup remains unsafe until controlled deployment |
 | G0 backup / restore / permissions | OPEN / restore blocked | Backup-reader deployed and assigned with approval; actual backup completeness, isolated restore, principal least privilege and independent review outstanding |
-| G1 compact schema | Server compatibility passed; approval OPEN | Five objects / 71 fields, two custom permissions and two permission sets accepted check-only with NoTestRun; no objects retained or sets assigned |
+| G1 compact schema | Compatibility and local invariant checks passed; approval OPEN | Five objects / 71 fields, two custom permissions and two permission sets accepted check-only; exact sign-off and physical/security proof outstanding |
 | G1 storage / capability | Partial | Synthetic capacity experiment plus actual metadata-read probes; physical charges, query/security/performance proof outstanding |
-| G2 retrieval / G3 identity | Not implemented | Exact G1 schema/security approval and G0 prerequisites |
+| G2 retrieval | Local foundation tested; gate PARTIAL | Bounded source operations and 19 tests; durable receipts, owner resolution, cross-page membership and real multi-page proof outstanding |
+| G3 identity / semantics | Not implemented | Exact G1 identity/security review and verified retrieval prerequisites |
 | G4 publication / G5 callers | Not implemented | Verified retrieval, schema and invariant tests |
 | G6 security / G7 QA | Not passed | Actual personas, FLS/sharing, failure/concurrency/scale/UI validation |
 | G8 activation | Not authorized | All preceding release prerequisites and explicit pilot approval |
@@ -152,5 +196,5 @@ been applied; no application object/code deployment or activation occurred.
 
 An isolated empty org is required to unblock the actual restore rehearsal. The
 user has confirmed none is currently available. Restore over existing legacy
-history is not authorized. G2-G8 remain blocked by these gate prerequisites;
-they are not reported as completed implementation.
+history is not authorized. Local retrieval work does not close those prerequisites;
+remaining G2-G8 implementation, validation and rollout are not reported complete.

@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-04",
+  "baseCommit": "985a086",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "mode": "Local implementation and check-only validation; no application deployment or activation",
+  "tddRed": {
+    "validationId": "0Afaj00000qLn2zCAC",
+    "checkOnly": true,
+    "status": "Failed",
+    "testsRun": 1,
+    "failure": "Nonterminal page without continuation was accepted by the original client"
+  },
+  "focusedGreen": {
+    "validationId": "0Afaj00000qLpXpCAK",
+    "checkOnly": true,
+    "status": "Succeeded",
+    "testsRun": 19,
+    "testFailures": 0
+  },
+  "fullRegression": {
+    "validationId": "0Afaj00000qLmgQCAS",
+    "checkOnly": true,
+    "status": "Succeeded",
+    "completedUtc": "2026-11-04T07:45:12Z",
+    "testLevel": "RunLocalTests",
+    "testsRun": 75,
+    "testFailures": 0,
+    "componentErrors": 0,
+    "coverageWarnings": [],
+    "changedProductionClassCoverage": [
+      {
+        "name": "MetadataEvidenceSource",
+        "executableLines": 121,
+        "uncoveredLines": 3,
+        "percent": 97.52
+      },
+      {
+        "name": "MetadataToolingApiClient",
+        "executableLines": 87,
+        "uncoveredLines": 1,
+        "percent": 98.85
+      }
+    ]
+  },
+  "g1LocalSchemaChecks": {
+    "objects": 5,
+    "fields": 71,
+    "uniqueExternalKeys": true,
+    "restrictLookups": true,
+    "initialEnabled": false,
+    "initialPaused": true,
+    "schemaSignOff": "OPEN",
+    "actualStorageAndSecurityValidation": "OPEN"
+  },
+  "readOnlyApi61Probes": [
+    {
+      "kind": "ApexClass",
+      "records": 53,
+      "singleDefinitionReadable": true
+    },
+    {
+      "kind": "Flow",
+      "records": 1,
+      "singleDefinitionReadable": true
+    },
+    {
+      "kind": "CustomField",
+      "records": 135,
+      "singleDefinitionReadable": true
+    }
+  ],
+  "liveMultiPageVerified": false,
+  "durableRunOrPublicationImplemented": false,
+  "legacyRecordsChanged": false,
+  "applicationMetadataDeployed": false,
+  "activationPerformed": false,
+  "g0": "OPEN",
+  "g1": "OPEN",
+  "g2": "PARTIAL; NOT PASSED",
+  "g3ThroughG8": "NOT IMPLEMENTED"
+}
