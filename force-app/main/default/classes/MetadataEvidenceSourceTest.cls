@@ -26,10 +26,15 @@ private class MetadataEvidenceSourceTest {
                 return response;
             }
             if(endpoint.contains('FROM EntityDefinition')) {
+                if(scenario=='unresolvedOwner'||(scenario=='canonicalOwner'
+                    &&!endpoint.contains('DurableId = \'01I000000000001\''))) {
+                    response.setBody('{"totalSize":0,"done":true,"records":[]}');
+                    return response;
+                }
                 response.setBody(JSON.serialize(new Map<String,Object>{'totalSize'=>1,'done'=>true,
                     'records'=>new List<Object>{new Map<String,Object>{'DurableId'=>'01I000000000001',
-                    'QualifiedApiName'=>scenario=='namespacedOwner'?'pkg__Visit__c':'Account',
-                    'NamespacePrefix'=>scenario=='namespacedOwner'?'pkg':null}}}));
+                    'QualifiedApiName'=>scenario=='namespacedOwner'||scenario=='canonicalOwner'?'pkg__Visit__c':'Account',
+                    'NamespacePrefix'=>scenario=='namespacedOwner'||scenario=='canonicalOwner'?'pkg':null}}}));
                 return response;
             }
             System.assertEquals('batchSize=200', request.getHeader('Sforce-Query-Options'));
@@ -252,6 +257,26 @@ private class MetadataEvidenceSourceTest {
             }
         }
     }
+    @IsTest
+    static void customOwnerIdFormsResolveCanonicallyAndMissingOwnersRemainBlocked() {
+        Test.setMock(HttpCalloutMock.class,new SourceMock('canonicalOwner','CustomField'));
+        MetadataEvidenceSource source=new MetadataEvidenceSource();
+        String nativeId=String.valueOf((Id)'01I000000000001');
+        System.assertEquals(18,nativeId.length());
+        MetadataEvidenceModel.Identity longForm=source.readFieldOwner(nativeId);
+        MetadataEvidenceModel.Identity shortForm=source.readFieldOwner('01I000000000001');
+        System.assertEquals('pkg__Visit__c',longForm.qualifiedName);
+        System.assertEquals(shortForm.key,longForm.key);
+        Test.setMock(HttpCalloutMock.class,new SourceMock('unresolvedOwner','CustomField'));
+        Boolean rejected=false;
+        try { source.readFieldOwner('Goal'); }
+        catch(MetadataEvidenceSource.SourceException expected) {
+            System.assertEquals('EVIDENCE_FIELD_OWNER_UNRESOLVED',expected.getMessage()); rejected=true;
+        }
+        System.assert(rejected,'An absent authoritative owner must not become an inferred identity.');
+        System.assertEquals(0,Limits.getDmlStatements());
+    }
+
     @IsTest
     static void realOwnersAreResolvedForNativeNamesAndNamespacedObjectIds() {
         Test.setMock(HttpCalloutMock.class,new SourceMock('normal','CustomField'));

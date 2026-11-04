@@ -143,9 +143,12 @@ public with sharing class MetadataEvidenceSource {
             throw new SourceException('EVIDENCE_FIELD_OWNER_UNRESOLVED');
         }
         String orgId = verifiedOrg();
+        // EntityDefinition uses the 15-character custom-object DurableId.
+        String durableId = Pattern.matches('01I[A-Za-z0-9]{12}([A-Za-z0-9]{3})?', tableEnumOrId)
+            ? tableEnumOrId.substring(0, 15) : tableEnumOrId;
         MetadataToolingApiClient.ToolingQueryResult result = client.runBoundedQuery(
             'SELECT DurableId, QualifiedApiName, NamespacePrefix FROM EntityDefinition WHERE DurableId = \''
-                + String.escapeSingleQuotes(tableEnumOrId) + '\'', null
+                + String.escapeSingleQuotes(durableId) + '\'', null
         );
         if (!result.done || result.totalSize != 1 || result.records.size() != 1) {
             throw new SourceException('EVIDENCE_FIELD_OWNER_UNRESOLVED');

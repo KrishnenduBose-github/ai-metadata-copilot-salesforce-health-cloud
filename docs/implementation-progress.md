@@ -5,6 +5,46 @@ Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
 
+One fresh refresh was explicitly authorized and executed after c54e854. Run
+a0Faj00000Qkr0jEAB enumerated 276 sources, then stopped in NORMALIZE with
+EVIDENCE_FIELD_OWNER_UNRESOLVED. It is Incomplete, ownership/reservation were
+released, Current remains null, and the org was explicitly paused. The completed
+batch's zero platform errors do not mean the evidence run succeeded. All 283
+staging Parts remain retained; no resume, second retry or cleanup occurred.
+
+Investigation confirmed two independent owner-resolution problems, without
+establishing which exact source first failed. Custom-object TableEnumOrId uses
+18-character IDs but EntityDefinition.DurableId uses 15. That direct lookup is
+now normalized, preserving authoritative resolution and missing-owner rejection.
+Regression red 0Afaj00000qNiQbCAK reproduced the defect; full candidate validation
+0Afaj00000qNivFCAS passed 123 Apex tests. Deployment 0Afaj00000qNBGACA4 succeeded.
+Post-deployment run 707aj00001PsBcd reported 126 passing entries, zero failures.
+LWC source is unchanged from its 17-test passing checkpoint.
+
+A read-only deployed Source probe through the real Named Credential retrieved
+both CustomField pages and tested all 28 distinct owners: 26 resolve and exactly
+Goal/Metric remain unresolved, with zero DML. Their definitions are readable as
+Goal.OrigGoalId__c and Metric.OrigMetricId__c, but EntityDefinition returns neither
+owner in Tooling v61/v68 or standard REST v61. No inferred owner or exclusion was
+added. Storage now reports 5 MB maximum / 3 MB remaining; exact charges and full
+peak capacity remain OPEN. See the [fresh refresh report](evidence/phase1-fresh-refresh.md).
+
+The prior restart approval has been consumed. The user selected investigation
+under the unchanged strict scope. The
+[draft two-field scope exception](proposals/evidence-owner-coverage-exception.md)
+is parked, not approved or implemented, and does not authorize another refresh.
+Current-principal object describes for Goal/Metric return NOT_FOUND at v61 and
+v53; EntityDefinition at v53 returns Account as a positive control but neither
+missing owner. The principal is System Administrator with WorkDotComUserFeature
+false; three Work.com Only licenses exist unused, and no Work-named permission
+set license was returned. Those facts do not prove a safe permission fix.
+Salesforce documents legacy WDC retirement and Goal unavailability from API 54.
+See [visibility investigation](evidence/goal-metric-visibility-investigation.md)
+for primary sources, limitations and a support case draft. No case was submitted,
+license/permission changed, feature enabled or additional refresh started.
+
+## Pilot deployment checkpoint (before authorized fresh refresh)
+
 The user subsequently authorized the current Developer Edition Phase 1 pilot,
 asking to fix deployment/runtime needs and defer the isolated backup environment
 to Phase 2. This supersedes the earlier deployment hold for this pilot only;

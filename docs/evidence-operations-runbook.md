@@ -1,9 +1,13 @@
 # Evidence operations and G8 activation review
 
-Status: Phase 1 pilot code deployed; first refresh stopped safely after a job-ID
-fencing defect. Control is paused; Run/Generation Incomplete and Current null.
-No Parts were written. Corrective deployment 0Afaj00000qNWCYCA4 passed deployed
-tests (125 CLI entries); explicit manual fresh restart authorization is pending.
+Status: Phase 1 pilot code deployed. The subsequent explicitly authorized fresh
+refresh stopped in NORMALIZE on EVIDENCE_FIELD_OWNER_UNRESOLVED. Control is paused;
+both failed Runs/Generations and 283 staged Parts are retained, Current is null,
+and active ownership/reservation are released. Owner-ID correction deployment
+0Afaj00000qNBGACA4 passed deployed tests (126 CLI entries). A read-only deployed
+probe resolves 26 owners and confirms two missing authoritative owners, Goal and
+Metric. No scope exception or further refresh is approved. See
+evidence/phase1-fresh-refresh.md and the draft owner-coverage proposal.
 Target:
 metadata-copilot-new / 00Daj00001E9TBuEAN (Developer Edition, not a sandbox).
 The separate Snapshot Lifecycle specification and its protected retention

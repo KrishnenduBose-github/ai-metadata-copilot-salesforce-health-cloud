@@ -1,0 +1,165 @@
+{
+  "date": "2026-11-04",
+  "baseCommit": "c54e854",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "subagentsUsed": 0,
+  "authorization": "One fresh manual refresh, consumed by a0Faj00000Qkr0jEAB; subsequent user decision: investigate org visibility and keep strict scope",
+  "refresh": {
+    "runId": "a0Faj00000Qkr0jEAB",
+    "outcome": "FAIL",
+    "platformJob": {
+      "status": "Completed",
+      "meaning": "Job termination only, not capture success",
+      "errors": 0,
+      "processed": 276,
+      "total": 276
+    },
+    "publishedGeneration": null,
+    "additionalRefreshes": 0,
+    "sourceEnumeration": {
+      "CustomField": 206,
+      "Flow": 1,
+      "ApexClass": 69
+    },
+    "stage": "NORMALIZE",
+    "exactFirstFailingSource": "Not independently identified",
+    "failureCode": "EVIDENCE_FIELD_OWNER_UNRESOLVED",
+    "status": "Incomplete",
+    "retainedParts": 283
+  },
+  "containment": {
+    "activeRun": null,
+    "cleanupPerformed": false,
+    "reservedKb": 0,
+    "currentGeneration": null,
+    "paused": true,
+    "bothRunsAndGenerations": "Incomplete and retained"
+  },
+  "confirmedDefect": "Custom-object TableEnumOrId is 18 characters but EntityDefinition.DurableId is 15; exact lookup canonicalized without fallback",
+  "red": {
+    "id": "0Afaj00000qNiQbCAK",
+    "status": "Failed",
+    "numberTestsCompleted": 11,
+    "numberTestErrors": 1
+  },
+  "validation": {
+    "id": "0Afaj00000qNivFCAS",
+    "status": "Succeeded",
+    "numberTestsCompleted": 123,
+    "numberTestErrors": 0,
+    "numberComponentErrors": 0
+  },
+  "deployment": {
+    "id": "0Afaj00000qNBGACA4",
+    "status": "Succeeded",
+    "checkOnly": false,
+    "numberComponentErrors": 0
+  },
+  "deployedTests": {
+    "outcome": "Passed",
+    "testsRan": 126,
+    "passing": 126,
+    "failing": 0,
+    "testRunId": "707aj00001PsBcd"
+  },
+  "lwc": "Unchanged from 17 passing tests at prior checkpoint",
+  "deployedOwnerProbe": {
+    "fields": 206,
+    "unresolved": [
+      "Goal",
+      "Metric"
+    ],
+    "resolvedOwners": 26,
+    "distinctOwners": 28,
+    "result": {
+      "compiled": true,
+      "success": true,
+      "exceptionMessage": ""
+    },
+    "dmlStatements": 0,
+    "fieldPages": 2
+  },
+  "ownerlessFields": [
+    "Goal.OrigGoalId__c",
+    "Metric.OrigMetricId__c"
+  ],
+  "ownerVisibility": {
+    "apiVersionFallbackImplemented": false,
+    "standardDescribe61": "Both NOT_FOUND",
+    "workNamedPermissionSetLicenses": 0,
+    "currentWorkDotComUserFeature": false,
+    "toolingEntityDefinition68": "No Goal/Metric rows",
+    "toolingEntityDefinition61": "No Goal/Metric rows",
+    "standardDescribe53": "Both NOT_FOUND",
+    "permissionOrLicenseChanges": 0,
+    "inference": "Consistent with retired WDC metadata; precise catalog/entitlement cause requires Salesforce confirmation",
+    "currentProfile": "System Administrator",
+    "toolingEntityDefinition53": "Account positive control returned; no Goal/Metric rows",
+    "workComOnlyLicenses": {
+      "total": 3,
+      "used": 0
+    },
+    "standardEntityDefinition61": "No Goal/Metric rows",
+    "currentProfileGoalMetricObjectPermissionRows": 0
+  },
+  "deployedReadOnlySmoke": {
+    "compiled": true,
+    "success": true,
+    "exceptionMessage": ""
+  },
+  "protectedHistory": {
+    "records": 900,
+    "status": "PASS",
+    "verification": "Original ID/LastModifiedDate counts and digests unchanged after capture and corrective deployment",
+    "limitation": "Not full field-content checksum or backup/restore evidence",
+    "objects": 11
+  },
+  "storage": {
+    "remainingMB": 3,
+    "limitation": "Coarse native counters; estimate assumes 2 KB/row, not measured physical billing; no full peak capacity proof",
+    "maxMB": 5,
+    "retainedPartRows": 283,
+    "estimatedPartKB": 566,
+    "beforeCaptureRemainingMB": 4
+  },
+  "manualReview": {
+    "spec": "PASS scoped correction, strict scope and failure boundary preserved",
+    "independent": false,
+    "standards": "PASS scoped correction"
+  },
+  "nextAction": "Salesforce owner visibility/catalog investigation under unchanged strict scope; support case drafted locally, not submitted; no scope exception or additional fresh run approved",
+  "open": [
+    "Authoritative Goal/Metric owner availability",
+    "Complete successful capture and verified caller/paused-read validation",
+    "Physical capacity and peak retained generations/failures",
+    "Broad security-persona and concurrency/fault matrix",
+    "Browser/keyboard/screen-reader validation",
+    "Backup/restore environment deferred to Phase 2",
+    "Monitor scheduling and G9 sign-offs"
+  ],
+  "changedApplicationFiles": [
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceSource.cls",
+      "sha256": "2e3b74872bde9190e13f5e21a07f9fc6b86ebe2876db53e9ae5fc6be841f8255"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceSourceTest.cls",
+      "sha256": "16102891a8f604fa1436e9681a292b4e0cfcd58ebbfcfb13bb4ce0999d51db0d"
+    }
+  ],
+  "additionalFiles": [
+    "docs/implementation-progress.md",
+    "docs/evidence-operations-runbook.md",
+    "docs/evidence/phase1-pilot-deployment.md",
+    "docs/evidence/phase1-fresh-refresh.md",
+    "docs/evidence/phase1-fresh-refresh.json",
+    "docs/evidence/goal-metric-visibility-investigation.md",
+    "docs/proposals/evidence-owner-coverage-exception.md"
+  ],
+  "primarySources": [
+    "https://help.salesforce.com/s/articleView?id=000389052&language=en_US&type=1",
+    "https://help.salesforce.com/s/articleView?id=000387234&language=en_US&type=1",
+    "https://help.salesforce.com/s/articleView?id=release-notes.rn_sales_productivity_WDC_EOL.htm&language=en_US&release=236&type=5"
+  ]
+}

@@ -2,6 +2,10 @@
 
 Target: metadata-copilot-new / 00Daj00001E9TBuEAN, Developer Edition.
 
+Historical deployment checkpoint: the later authorized refresh and owner-ID
+correction are recorded in [fresh refresh evidence](phase1-fresh-refresh.md).
+The old pending restart question below was answered and consumed by that run.
+
 The user authorized current-org deployment/runtime work and deferred the isolated
 backup environment to Phase 2. This is a limited pilot exception, not production
 approval or a passed backup/restore gate. No subagents were used.
