@@ -12,11 +12,24 @@ private class MetadataEvidenceSourceTest {
             String endpoint = EncodingUtil.urlDecode(request.getEndpoint(), 'UTF-8');
             HttpResponse response = new HttpResponse();
             response.setStatusCode(200);
+            if (endpoint.endsWith('/services/oauth2/userinfo')) {
+                if (scenario == 'principalDenied') { response.setStatusCode(403); response.setBody('sensitive denied body'); return response; }
+                response.setBody(JSON.serialize(new Map<String,Object>{'user_id'=>scenario=='principalChanged'?'005000000000001':String.valueOf(UserInfo.getUserId()),
+                    'organization_id'=>String.valueOf(UserInfo.getOrganizationId())}));
+                return response;
+            }
             if (endpoint.contains('FROM Organization')) {
                 String orgId = scenario == 'foreignOrg' ? '00D000000000001' : String.valueOf(UserInfo.getOrganizationId());
                 response.setBody(JSON.serialize(new Map<String, Object>{
                     'totalSize' => 1, 'done' => true, 'records' => new List<Object>{new Map<String, Object>{'Id' => orgId}}
                 }));
+                return response;
+            }
+            if(endpoint.contains('FROM EntityDefinition')) {
+                response.setBody(JSON.serialize(new Map<String,Object>{'totalSize'=>1,'done'=>true,
+                    'records'=>new List<Object>{new Map<String,Object>{'DurableId'=>'01I000000000001',
+                    'QualifiedApiName'=>scenario=='namespacedOwner'?'pkg__Visit__c':'Account',
+                    'NamespacePrefix'=>scenario=='namespacedOwner'?'pkg':null}}}));
                 return response;
             }
             System.assertEquals('batchSize=200', request.getHeader('Sforce-Query-Options'));
@@ -75,7 +88,7 @@ private class MetadataEvidenceSourceTest {
             'NamespacePrefix' => null, 'DeveloperName' => 'Example' + index,
             'TableEnumOrId' => 'Account', 'LastModifiedDate' => '2026-11-04T00:00:00.000Z',
             'DefinitionId' => '300000000000001',
-            'Definition' => new Map<String, Object>{'DeveloperName' => 'Example'},
+            'Definition' => new Map<String, Object>{'DeveloperName' => 'Example', 'NamespacePrefix' => null},
             'VersionNumber' => index, 'Status' => 'Active'
         };
     }
@@ -101,7 +114,7 @@ private class MetadataEvidenceSourceTest {
             System.assertEquals(3, page.pagesRead);
             System.assertEquals('Unknown', page.relationshipCoverage);
         }
-        System.assertEquals(18, Limits.getCallouts());
+        System.assertEquals(27, Limits.getCallouts());
         System.assertEquals(0, Limits.getDmlStatements());
     }
 
@@ -112,6 +125,25 @@ private class MetadataEvidenceSourceTest {
         System.assertEquals(true, page.enumerationFinished);
         System.assertEquals(0, page.rowsRead);
         System.assertEquals('Unknown', page.relationshipCoverage);
+    }
+
+    @IsTest
+    static void changedOrUnverifiablePrincipalCannotContinueOrReadDefinitions() {
+        Test.setMock(HttpCalloutMock.class, new SourceMock('normal','ApexClass'));
+        MetadataEvidenceSource.Cursor cursor=new MetadataEvidenceSource().readPage('ApexClass',null).next;
+        for(String scenario:new List<String>{'principalChanged','principalDenied'}) {
+            Test.setMock(HttpCalloutMock.class,new SourceMock(scenario,'ApexClass'));
+            Boolean rejected=false;
+            try { new MetadataEvidenceSource(cursor.principalId).readPage('ApexClass',cursor); }
+            catch(Exception expected) {
+                System.assert(!expected.getMessage().contains('sensitive')); rejected=true;
+            }
+            System.assert(rejected);
+            rejected=false;
+            try { new MetadataEvidenceSource(cursor.principalId).readDefinition('ApexClass',sourceId('ApexClass',1)); }
+            catch(Exception expected) { rejected=true; }
+            System.assert(rejected);
+        }
     }
 
     @IsTest
@@ -219,5 +251,19 @@ private class MetadataEvidenceSourceTest {
                 System.assert(rejected);
             }
         }
+    }
+    @IsTest
+    static void realOwnersAreResolvedForNativeNamesAndNamespacedObjectIds() {
+        Test.setMock(HttpCalloutMock.class,new SourceMock('normal','CustomField'));
+        MetadataEvidenceModel.Identity account=new MetadataEvidenceSource().readFieldOwner('Account');
+        System.assertEquals('Object',account.kind); System.assertEquals('Account',account.qualifiedName);
+        Test.setMock(HttpCalloutMock.class,new SourceMock('namespacedOwner','CustomField'));
+        MetadataEvidenceModel.Identity custom=new MetadataEvidenceSource().readFieldOwner('01I000000000001');
+        System.assertEquals('pkg',custom.namespacePrefix); System.assertEquals('pkg__Visit__c',custom.qualifiedName);
+        System.assertNotEquals(account.key,custom.key);
+        Boolean rejected=false;
+        try { new MetadataEvidenceSource().readFieldOwner('Account\' OR Id != null'); }
+        catch(MetadataEvidenceSource.SourceException expected) { rejected=true; }
+        System.assert(rejected);
     }
 }

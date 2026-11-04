@@ -110,7 +110,7 @@ public with sharing class DeploymentRiskAssessmentService {
         List<AiMetadataCopilotModels.DeploymentFindingRow> findings,
         Decimal readinessScore
     ) {
-        if (!MetadataRetentionService.optionalWritesAllowed()) {
+        if (!MetadataRetentionService.reserveRecords(findings.size()+1)) {
             return;
         }
 

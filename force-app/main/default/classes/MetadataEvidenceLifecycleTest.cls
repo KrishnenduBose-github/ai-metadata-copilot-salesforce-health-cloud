@@ -1,0 +1,529 @@
+@IsTest
+private class MetadataEvidenceLifecycleTest {
+    @TestSetup
+    static void permissions() {
+        User actor=new User(LastName='EvidenceTestActor',Alias='evtest',Email='evidence@example.invalid',
+            Username=EncodingUtil.convertToHex(Crypto.generateAesKey(128))+'@evidence.example.invalid',
+            ProfileId=[SELECT ProfileId FROM User WHERE Id=:UserInfo.getUserId()].ProfileId,
+            TimeZoneSidKey='Asia/Kolkata',LocaleSidKey='en_US',EmailEncodingKey='UTF-8',LanguageLocaleKey='en_US');
+        insert actor;
+        insert new PermissionSetAssignment(AssigneeId=actor.Id,PermissionSetId=
+            [SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Copilot_Admin'].Id);
+        User viewer=actor.clone(false,false,false,false); viewer.Username=EncodingUtil.convertToHex(Crypto.generateAesKey(128))+'@viewer.example.invalid';
+        viewer.LastName='EvidenceTestViewer'; insert viewer;
+        insert new PermissionSetAssignment(AssigneeId=viewer.Id,PermissionSetId=[SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Evidence_Viewer'].Id);
+        User outsider=actor.clone(false,false,false,false); outsider.Username=EncodingUtil.convertToHex(Crypto.generateAesKey(128))+'@outsider.example.invalid';
+        outsider.LastName='EvidenceTestOutsider'; insert outsider;
+    }
+    private static User actor() { return [SELECT Id FROM User WHERE LastName='EvidenceTestActor' LIMIT 1]; }
+    private class Fixture {
+        Metadata_Evidence_Control__c control;
+        Metadata_Evidence_Run__c evidenceRun;
+        Metadata_Evidence_Generation__c generation;
+        MetadataEvidenceCapture.State state;
+        MetadataEvidenceModel.Identity source;
+        MetadataEvidenceModel.Identity target;
+    }
+    private class Context implements Database.BatchableContext {
+        public Id getJobId() { return '707000000000001'; }
+        public Id getChildJobId() { return null; }
+    }
+    private static String jobId() { return String.valueOf((Id)'707000000000001'); }
+    private class Scope implements Queueable,Database.AllowsCallouts {
+        private Id runId;
+        private String stage;
+        private SObject row;
+        private Boolean guarded;
+        Scope(Fixture fixture,SObject row,Boolean guarded) {
+            runId=fixture.evidenceRun.Id; stage=fixture.evidenceRun.Stage__c; this.row=row; this.guarded=guarded;
+        }
+        public void execute(QueueableContext context) {
+            if(guarded) new MetadataEvidenceBatch(runId,stage).execute(new Context(),new List<SObject>{row});
+            else MetadataEvidenceCapture.executeWork(runId,stage,row,jobId());
+        }
+    }
+    private static Metadata_Evidence_Control__c control() {
+        Metadata_Evidence_Control__c record=new Metadata_Evidence_Control__c(Org_Id__c=UserInfo.getOrganizationId(),
+            Enabled__c=true,Paused__c=false,Fence__c=0,Scope_Version__c=MetadataEvidenceModel.VERSION,
+            Policy_Version__c='test-v1',Policy__c='{"maxItems":32,"maxStagingRows":128}',
+            Storage_Reserve_KB__c=1024,Heartbeat_Timeout_Seconds__c=3600,Queue_Timeout_Seconds__c=3600);
+        insert record; return record;
+    }
+    private static Fixture fixture(String stage) {
+        return fixture(stage,null);
+    }
+    private static Fixture fixture(String stage,Metadata_Evidence_Control__c existing) {
+        Fixture result=new Fixture(); result.control=existing==null?control():existing;
+        Decimal fence=(result.control.Fence__c==null?0:result.control.Fence__c)+1;
+        result.source=MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'ApexClass',null,'Example',null);
+        result.source.sourceId='01p000000000001';
+        result.target=MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'Object',null,'Metadata_Item__c',null);
+        result.state=new MetadataEvidenceCapture.State();
+        result.state.principalId=UserInfo.getUserId();
+        result.state.maxItems=32; result.state.maxRows=128; result.state.sourceCount=1;
+        result.state.counts=new Map<String,Integer>{'ApexClass'=>1,'Flow'=>0,'CustomField'=>0};
+        result.evidenceRun=new Metadata_Evidence_Run__c(Run_Key__c=MetadataEvidenceModel.digest(stage),Org_Id__c=UserInfo.getOrganizationId(),
+            Control__c=result.control.Id,Status__c='Collecting',Stage__c=stage,Fence__c=fence,Job_Id__c=jobId(),
+            Requested_By__c=UserInfo.getUserId(),Worker_Token__c='a'.repeat(64),Started_At__c=System.now(),Heartbeat_At__c=System.now());
+        MetadataEvidenceCapture.writing=true;
+        try {
+            insert result.evidenceRun;
+            result.generation=new Metadata_Evidence_Generation__c(Generation_Key__c=MetadataEvidenceModel.digest('generation:'+stage),
+                Org_Id__c=UserInfo.getOrganizationId(),Run__c=result.evidenceRun.Id,Status__c='Staging',
+                Schema_Version__c=MetadataEvidenceModel.VERSION,Rule_Version__c=MetadataEvidenceModel.VERSION);
+            insert result.generation;
+            result.evidenceRun.Generation__c=result.generation.Id; result.evidenceRun.Continuation__c=JSON.serialize(result.state); update result.evidenceRun;
+            result.control.Active_Run__c=result.evidenceRun.Id; result.control.Fence__c=fence; result.control.Reserved_KB__c=256; update result.control;
+        } finally { MetadataEvidenceCapture.writing=false; }
+        Test.setMock(HttpCalloutMock.class,new SourceMock());
+        return result;
+    }
+    private static Map<String,Object> summary() {
+        return new Map<String,Object>{'Id'=>'01p000000000001','Name'=>'Example','NamespacePrefix'=>null,
+            'LastModifiedDate'=>'2026-11-04T00:00:00.000Z','Status'=>'Active'};
+    }
+    private static Map<String,Object> definition() {
+        Map<String,Object> value=summary(); value.put('Body','Metadata_Item__c;'); return value;
+    }
+    private class SourceMock implements HttpCalloutMock {
+        public HttpResponse respond(HttpRequest request) {
+            HttpResponse response=new HttpResponse(); response.setStatusCode(200);
+            String endpoint=EncodingUtil.urlDecode(request.getEndpoint(),'UTF-8');
+            if(endpoint.endsWith('/services/oauth2/userinfo')) {
+                response.setBody(JSON.serialize(new Map<String,Object>{'user_id'=>UserInfo.getUserId(),'organization_id'=>UserInfo.getOrganizationId()}));
+                return response;
+            }
+            List<Object> records=new List<Object>();
+            if(endpoint.contains('FROM Organization')) records.add(new Map<String,Object>{'Id'=>UserInfo.getOrganizationId()});
+            else if(endpoint.contains('FROM ApexClass')) records.add(endpoint.contains(' WHERE Id = ')?definition():summary());
+            response.setBody(JSON.serialize(new Map<String,Object>{'totalSize'=>records.size(),'done'=>true,'records'=>records}));
+            return response;
+        }
+    }
+    private static Metadata_Evidence_Part__c work(Fixture fixture,String phase) {
+        Map<String,Object> value=new Map<String,Object>{'summary'=>summary(),'phase'=>phase,'identity'=>fixture.source,
+            'fingerprint'=>MetadataEvidenceModel.digest(MetadataEvidenceModel.canonicalJson(definition()))};
+        Metadata_Evidence_Part__c row=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,
+            'Work',fixture.source.key,null,0,new List<Object>{value});
+        row.Part_Key__c=MetadataEvidenceModel.digest(JSON.serialize(new List<Object>{fixture.generation.Generation_Key__c,'ApexClass',String.valueOf((Id)'01p000000000001')}));
+        row.Metadata_Kind__c='ApexClass';
+        MetadataEvidenceCapture.writing=true;
+        try { insert row; } finally { MetadataEvidenceCapture.writing=false; }
+        return row;
+    }
+    private static void owner(Fixture fixture) {
+        Metadata_Evidence_Part__c row=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,
+            'Work',fixture.target.key,null,0,new List<Object>{new Map<String,Object>{'identity'=>fixture.target,'phase'=>'owner'}});
+        row.Metadata_Kind__c='Object'; MetadataEvidenceCapture.writing=true;
+        try { insert row; } finally { MetadataEvidenceCapture.writing=false; }
+    }
+    private static Map<String,Object> stored(Metadata_Evidence_Part__c row) {
+        row=[SELECT Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c WHERE Id=:row.Id];
+        return (Map<String,Object>)MetadataEvidencePacking.unpack(row.Payload__c,row.Payload_Digest__c)[0];
+    }
+    private static void execute(Fixture fixture,SObject row) {
+        Test.startTest(); System.enqueueJob(new Scope(fixture,row,false)); Test.stopTest();
+    }
+    private static void golden(Fixture fixture) {
+        work(fixture,'recounted'); owner(fixture);
+        MetadataEvidenceModel.Observation observation=MetadataEvidenceModel.observe(fixture.source,definition(),
+            MetadataEvidenceModel.aliases(new List<MetadataEvidenceModel.Identity>{fixture.target}))[0];
+        List<Metadata_Evidence_Part__c> parts=new List<Metadata_Evidence_Part__c>{
+            MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'Item',fixture.source.key,null,0,
+                new List<Object>{new Map<String,Object>{'type'=>'identity','identity'=>fixture.source,'group'=>fixture.source.key},
+                    new Map<String,Object>{'type'=>'observation','observation'=>observation}}),
+            MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'ObjectCatalog',fixture.target.key,null,0,
+                new List<Object>{new Map<String,Object>{'type'=>'identity','identity'=>fixture.target,'group'=>fixture.target.key}}),
+            MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'IncomingIndex',null,fixture.target.key.substring(0,1),0,
+                new List<Object>{new Map<String,Object>{'source'=>fixture.source.key,'target'=>fixture.target.key,'group'=>fixture.source.key,
+                    'confidence'=>'TextMatch','relationship'=>MetadataEvidenceModel.digest(fixture.source.key+':'+fixture.target.key),
+                    'rule'=>'Apex.Text','location'=>'body:0'}})
+        };
+        Map<String,List<Object>> names=new Map<String,List<Object>>();
+        for(MetadataEvidenceModel.Identity identity:new List<MetadataEvidenceModel.Identity>{fixture.source,fixture.target}) {
+            for(String alias:new List<String>{identity.qualifiedName,identity.key}) {
+                String bucket=MetadataEvidenceModel.digest(alias).substring(0,1);
+                if(!names.containsKey(bucket)) names.put(bucket,new List<Object>());
+                names.get(bucket).add(new Map<String,Object>{'alias'=>alias,'identity'=>identity,'group'=>identity.key});
+            }
+        }
+        for(String bucket:names.keySet()) parts.add(MetadataEvidencePacking.part(fixture.generation.Id,
+            fixture.generation.Generation_Key__c,'NameIndex',null,bucket,0,names.get(bucket)));
+        fixture.state.identities=2; fixture.state.observations=1; fixture.state.relationships=1;
+        fixture.state.kind=3;
+        for(Integer index=0;index<16;index++) fixture.state.verifiedBuckets.add('0123456789abcdef'.substring(index,index+1));
+        for(Metadata_Evidence_Part__c row:parts) fixture.state.verified.put(row.Part_Key__c,row.Payload_Digest__c);
+        List<String> identities=new List<String>{fixture.source.key,fixture.target.key}; identities.sort();
+        fixture.evidenceRun.Counters__c=JSON.serialize(new Map<String,Object>{'identities'=>EncodingUtil.base64Encode(EncodingUtil.convertFromHex(String.join(identities,'')))});
+        fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state);
+        MetadataEvidenceCapture.writing=true;
+        try { insert parts; update fixture.evidenceRun; }
+        finally { MetadataEvidenceCapture.writing=false; }
+    }
+
+    @IsTest
+    static void authorizedRequestsJoinOneRunAndPauseFencesIt() {
+        System.runAs(actor()) {
+        Metadata_Evidence_Control__c control=control();
+        Id first=MetadataEvidenceCapture.request();
+        System.assertEquals(first,MetadataEvidenceCapture.request());
+        System.assertEquals('Queued',MetadataUsageEvidence.status().status);
+        MetadataUsageEvidence.pause();
+        System.assertEquals('Incomplete',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:first].Status__c);
+        control=[SELECT Active_Run__c,Current_Generation__c,Reserved_KB__c,Paused__c FROM Metadata_Evidence_Control__c WHERE Id=:control.Id];
+        System.assertEquals(null,control.Active_Run__c); System.assertEquals(null,control.Current_Generation__c);
+        System.assertEquals(0,control.Reserved_KB__c); System.assertEquals(true,control.Paused__c);
+        System.assertEquals(1,MetadataUsageEvidence.history().size());
+        }
+    }
+    @IsTest
+    static void enumerationPersistsEveryKindAndDurablePageState() {
+        System.runAs(actor()) {
+        Fixture fixture=fixture('ENUMERATE');
+        fixture.state.sourceCount=0;
+        MetadataEvidenceCapture.writing=true;
+        try { fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun; }
+        finally { MetadataEvidenceCapture.writing=false; }
+        execute(fixture,fixture.evidenceRun);
+        System.assertEquals(1,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c='Work']);
+        System.assertEquals(0,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c='Coverage']);
+        Metadata_Evidence_Run__c run=[SELECT Continuation__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
+        MetadataEvidenceCapture.State state=(MetadataEvidenceCapture.State)JSON.deserialize(run.Continuation__c,MetadataEvidenceCapture.State.class);
+        System.assertEquals(1,state.kind); System.assertEquals(1,state.sourceCount);
+        }
+    }
+    @IsTest
+    static void normalizingAndRevalidationKeepCapturedIdentityAndFingerprint() {
+        System.runAs(actor()) {
+        Fixture fixture=fixture('NORMALIZE'); Metadata_Evidence_Part__c row=work(fixture,'enumerated');
+        execute(fixture,row);
+        System.assertEquals('normalized',stored(row).get('phase'));
+        System.assertNotEquals(null,stored(row).get('fingerprint'));
+        }
+    }
+    @IsTest
+    static void observationsArePackedSeparatelyAndDoNotStoreSourceBodies() {
+        System.runAs(actor()) {
+        Fixture fixture=fixture('ANALYZE'); Metadata_Evidence_Part__c row=work(fixture,'normalized'); owner(fixture);
+        execute(fixture,row);
+        System.assertEquals('analyzed',stored(row).get('phase'));
+        List<Metadata_Evidence_Part__c> observations=[SELECT Payload__c FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id AND Sequence__c>0];
+        System.assertEquals(1,observations.size());
+        System.assert(observations[0].Payload__c.contains('TextMatch'));
+        System.assert(!observations[0].Payload__c.contains('Metadata_Item__c;'));
+        }
+    }
+    @IsTest
+    static void compactionCreatesLosslessSourceScopedParts() {
+        System.runAs(actor()) {
+        Fixture fixture=fixture('COMPACT'); Metadata_Evidence_Part__c row=work(fixture,'analyzed');
+        execute(fixture,row);
+        Metadata_Evidence_Part__c compact=[SELECT Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c
+            WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c='Item'];
+        System.assertEquals(1,MetadataEvidencePacking.unpack(compact.Payload__c,compact.Payload_Digest__c).size());
+        }
+    }
+    @IsTest
+    static void revalidationAndMembershipCheckRequireOriginalSources() {
+        System.runAs(actor()) {
+        Fixture fixture=fixture('REVALIDATE'); Metadata_Evidence_Part__c row=work(fixture,'analyzed');
+        execute(fixture,row);
+        System.assertEquals('revalidated',stored(row).get('phase'));
+        }
+    }
+    @IsTest
+    static void expiredWorkerFailsWithoutPublishingOrReusingItsGeneration() {
+        System.runAs(actor()) {
+        Fixture fixture=fixture('NORMALIZE'); Metadata_Evidence_Part__c row=work(fixture,'enumerated');
+        MetadataEvidenceCapture.writing=true;
+        try { fixture.evidenceRun.Heartbeat_At__c=System.now().addHours(-2); update fixture.evidenceRun; }
+        finally { MetadataEvidenceCapture.writing=false; }
+        Test.startTest(); System.enqueueJob(new Scope(fixture,row,true)); Test.stopTest();
+        System.assertEquals('Incomplete',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id].Status__c);
+        System.assertEquals(null,[SELECT Current_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:fixture.control.Id].Current_Generation__c);
+        System.assertEquals('Incomplete',[SELECT Status__c FROM Metadata_Evidence_Generation__c WHERE Id=:fixture.generation.Id].Status__c);
+        }
+    }
+    @IsTest
+    static void directMutationCannotPublishEvidenceOrDeleteDurableHistory() {
+        System.runAs(actor()) {
+        Fixture fixture=fixture('NORMALIZE');
+        Database.SaveResult result=Database.update(new Metadata_Evidence_Generation__c(Id=fixture.generation.Id,Status__c='Published'),false);
+        System.assertEquals(false,result.isSuccess());
+        Database.DeleteResult deletion=Database.delete(fixture.evidenceRun,false);
+        System.assertEquals(false,deletion.isSuccess());
+        result=Database.update(new Metadata_Evidence_Control__c(Id=fixture.control.Id,Current_Generation__c=fixture.generation.Id),false);
+        System.assertEquals(false,result.isSuccess());
+        }
+    }
+    @IsTest
+    static void missingVerifiedGenerationNeverFallsBackToLegacyResults() {
+        System.runAs(actor()) {
+        control(); MetadataCopilotTestDataFactory.createFullScenario();
+        MetadataSearchService.SearchFilterResult result=new MetadataSearchService().searchObjectUsageDetailed('Metadata_Item__c',null,null);
+        System.assertEquals('Unavailable',result.evidenceStatus); System.assertEquals(0,result.rows.size());
+        System.assertEquals('Unavailable',MetadataUsageEvidence.unusedCandidates().status);
+        }
+    }
+    @IsTest
+    static void incompleteStageCannotAdvance() {
+        System.runAs(actor()) {
+        Fixture fixture=fixture('NORMALIZE'); work(fixture,'enumerated');
+        Boolean rejected=false;
+        try { MetadataEvidenceCapture.advance(fixture.evidenceRun.Id,'NORMALIZE',jobId()); }
+        catch(MetadataEvidenceCapture.CaptureException expected) { rejected=true; }
+        System.assert(rejected);
+        }
+    }
+
+    @IsTest
+    static void publicationSealsOneGenerationAndSupportsSignedReadOnlyPagination() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture);
+            execute(fixture,fixture.evidenceRun);
+            System.assertEquals('Published',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id].Status__c);
+            System.assertEquals(0,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c='Work']);
+            MetadataEvidenceReader.Result result=MetadataUsageEvidence.whereUsed('Object','metadata_item__c',null,1,null,null);
+            System.assertEquals('VerifiedEvidence',result.status,result.message);
+            System.assertEquals(1,result.rows.size());
+            System.assertEquals('TextMatch',result.rows[0].confidence);
+            System.assertEquals(null,result.nextCursor);
+            String queryKey=MetadataEvidenceModel.digest(JSON.serialize(new List<Object>{'Object','metadata_item__c',new List<String>(),new List<String>(),UserInfo.getUserId()}));
+            String payload=EncodingUtil.base64Encode(Blob.valueOf(JSON.serialize(new List<Object>{fixture.generation.Id,queryKey,1})));
+            String cursor=payload+'.'+EncodingUtil.convertToHex(Crypto.generateMac('hmacSHA256',Blob.valueOf(payload),EncodingUtil.convertFromHex('a'.repeat(64))));
+            MetadataEvidenceReader.Result next=MetadataUsageEvidence.whereUsed('Object','metadata_item__c',cursor,1,null,null);
+            System.assertEquals(0,next.rows.size()); System.assertEquals(true,next.pageComplete);
+            MetadataEvidenceReader.Result tampered=MetadataUsageEvidence.whereUsed('Object','metadata_item__c',cursor+'0',1,null,null);
+            System.assertEquals('Unavailable',tampered.status);
+            MetadataUsageEvidence.pause();
+            MetadataEvidenceReader.Result paused=MetadataUsageEvidence.whereUsed('Object','metadata_item__c',null,100,null,null);
+            System.assertEquals('VerifiedEvidence',paused.status);
+            System.assert(paused.paused); System.assert(paused.message.contains('Paused:'));
+            System.assert(paused.message.contains('last verified'));
+            System.assertEquals('CoverageUnknown',MetadataUsageEvidence.unusedCandidates().status);
+        }
+    }
+
+    @IsTest
+    static void indexGenerationUsesOnlyCapturedObservationsAndVerifiesMembership() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('INDEX'); golden(fixture);
+            String emptyBucket='f';
+            // Rebuild one bucket that contains no golden row, then independently verify it.
+            List<Metadata_Evidence_Part__c> existing=[SELECT Bucket__c FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c IN ('NameIndex','IncomingIndex')];
+            Set<String> occupied=new Set<String>(); for(Metadata_Evidence_Part__c row:existing) occupied.add(row.Bucket__c);
+            for(Integer index=0;index<16;index++) {
+                String candidate='0123456789abcdef'.substring(index,index+1);
+                if(!occupied.contains(candidate)) { emptyBucket=candidate; break; }
+            }
+            execute(fixture,new Metadata_Evidence_Part__c(Bucket__c=emptyBucket));
+            System.assertEquals(0,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c='IncomingIndex' AND Bucket__c=:emptyBucket]);
+        }
+    }
+
+    @IsTest
+    static void readbackVerificationChecksIdentityAndRetainsAReceipt() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('VERIFY'); golden(fixture);
+            fixture.state.verified.clear(); fixture.state.identities=0; fixture.state.observations=0; fixture.state.relationships=0;
+            MetadataEvidenceCapture.writing=true;
+            try { fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); fixture.evidenceRun.Counters__c=null; update fixture.evidenceRun; }
+            finally { MetadataEvidenceCapture.writing=false; }
+            Metadata_Evidence_Part__c row=[SELECT Id FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c='Item'];
+            execute(fixture,row);
+            Metadata_Evidence_Run__c evidenceRun=[SELECT Continuation__c,Counters__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
+            MetadataEvidenceCapture.State state=(MetadataEvidenceCapture.State)JSON.deserialize(evidenceRun.Continuation__c,MetadataEvidenceCapture.State.class);
+            System.assertEquals(1,state.identities); System.assertEquals(1,state.observations); System.assertEquals(1,state.verified.size());
+            System.assertNotEquals(null,evidenceRun.Counters__c);
+        }
+    }
+
+    @IsTest
+    static void publicationRejectsMissingVerificationReceipts() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture);
+            fixture.state.verified.clear();
+            MetadataEvidenceCapture.writing=true;
+            try { fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun; }
+            finally { MetadataEvidenceCapture.writing=false; }
+            Test.startTest(); System.enqueueJob(new Scope(fixture,fixture.evidenceRun,true)); Test.stopTest();
+            System.assertEquals('Incomplete',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id].Status__c);
+            System.assertEquals(null,[SELECT Current_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:fixture.control.Id].Current_Generation__c);
+        }
+    }
+    @IsTest
+    static void legacySnapshotsVersionsAndSavedAssessmentsCannotBeRewrittenOrDeleted() {
+        System.runAs(actor()) {
+            List<SObject> history=new List<SObject>{
+                new Metadata_Item__c(Name='Protected history',Metadata_Key__c='Protected'),
+                new Metadata_Usage__c(Source_Key__c='ApexClass:Protected',Target_Key__c='Object:Account'),
+                new Metadata_Snapshot__c(Snapshot_Key__c='protected-snapshot',Status__c='Completed'),
+                new Metadata_Component_Version__c(Version_Key__c='protected-version',Snapshot_Key__c='protected-snapshot'),
+                new Impact_Assessment__c(Query_Text__c='Account',Query_Type__c='ObjectUsage'),
+                new Deployment_Assessment__c(Assessment_Key__c='protected-assessment'),
+                new Deployment_Finding__c(Finding_Key__c='protected-finding',Assessment_Key__c='protected-assessment')
+            };
+            insert history;
+            for(SObject record:history) {
+                System.assertEquals(false,Database.update(record.getSObjectType().newSObject((Id)record.get('Id')),false).isSuccess());
+                System.assertEquals(false,Database.delete(record,false).isSuccess());
+            }
+        }
+    }
+    @IsTest
+    static void savedReferencesAreIdempotentAndProtectTheirParentsAndGenerations() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture); execute(fixture,fixture.evidenceRun);
+            Impact_Assessment__c parent=new Impact_Assessment__c(Query_Text__c='Metadata_Item__c',Query_Type__c='ObjectUsage'); insert parent;
+            MetadataEvidenceCapture.retain(fixture.generation.Id,'ImpactAssessment',parent.Id);
+            MetadataEvidenceCapture.retain(fixture.generation.Id,'ImpactAssessment',parent.Id);
+            Metadata_Evidence_Reference__c reference=[SELECT Id FROM Metadata_Evidence_Reference__c WHERE Generation__c=:fixture.generation.Id];
+            System.assertEquals(false,Database.delete(reference,false).isSuccess());
+            System.assertEquals(false,Database.delete(parent,false).isSuccess());
+            System.assertEquals(false,Database.delete(fixture.generation,false).isSuccess());
+        }
+    }
+    @IsTest
+    static void failedReplacementKeepsPublishedGenerationAndRequiresFreshRun() {
+        System.runAs(actor()) {
+            Fixture previous=fixture('PUBLISH'); golden(previous);
+            MetadataEvidenceCapture.executeWork(previous.evidenceRun.Id,'PUBLISH',previous.evidenceRun,jobId());
+            Metadata_Evidence_Control__c control=[SELECT Id,Fence__c FROM Metadata_Evidence_Control__c WHERE Id=:previous.control.Id];
+            Fixture candidate=fixture('NORMALIZE',control); Metadata_Evidence_Part__c row=work(candidate,'enumerated');
+            MetadataEvidenceCapture.writing=true;
+            try { candidate.evidenceRun.Heartbeat_At__c=System.now().addHours(-2); update candidate.evidenceRun; }
+            finally { MetadataEvidenceCapture.writing=false; }
+            Test.startTest(); System.enqueueJob(new Scope(candidate,row,true)); Test.stopTest();
+            System.assertEquals('Incomplete',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:candidate.evidenceRun.Id].Status__c);
+            System.assertEquals(previous.generation.Id,[SELECT Current_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:control.Id].Current_Generation__c);
+            System.assertEquals('Published',[SELECT Status__c FROM Metadata_Evidence_Generation__c WHERE Id=:previous.generation.Id].Status__c);
+            Id fresh=MetadataEvidenceCapture.request();
+            System.assertNotEquals(candidate.evidenceRun.Id,fresh);
+        }
+    }
+    @IsTest
+    static void viewerIntentDoesNotGrantAdministratorControls() {
+        System.runAs(actor()) { control(); }
+        User viewer=[SELECT Id FROM User WHERE LastName='EvidenceTestViewer' LIMIT 1];
+        System.runAs(viewer) {
+            System.assertEquals('Unavailable',MetadataUsageEvidence.status().status);
+            Boolean rejected=false;
+            try { MetadataUsageEvidence.requestRefresh(); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { rejected=true; }
+            System.assert(rejected);
+            rejected=false;
+            try { MetadataUsageEvidence.pause(); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { rejected=true; }
+            System.assert(rejected);
+            System.assertEquals(false,MetadataEvidenceAuthorization.canInspect(
+                MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'CustomField',null,'Account.DoesNotExist__c',null)));
+        }
+    }
+    @IsTest
+    static void unauthorizedReaderGetsRestrictedWithoutOrgMappingsOrCounts() {
+        System.runAs(actor()) { control(); }
+        User outsider=[SELECT Id FROM User WHERE LastName='EvidenceTestOutsider' LIMIT 1];
+        System.runAs(outsider) {
+            MetadataEvidenceReader.Result result=MetadataUsageEvidence.whereUsed('Object','Account',null,100,null,null);
+            System.assertEquals('Restricted',result.status); System.assertEquals(null,result.generationId);
+            System.assertEquals(0,result.rows.size()); System.assertEquals(0,result.candidates.size());
+            Boolean rejected=false;
+            try { MetadataUsageEvidence.status(); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { rejected=true; }
+            System.assert(rejected);
+        }
+    }
+    @IsTest
+    static void compactionVerificationRejectsAStoredObservationOmission() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('VERIFYCOMPACTION'); Metadata_Evidence_Part__c source=work(fixture,'analyzed');
+            MetadataEvidenceModel.Observation observation=MetadataEvidenceModel.observe(fixture.source,definition(),
+                MetadataEvidenceModel.aliases(new List<MetadataEvidenceModel.Identity>{fixture.target}))[0];
+            Metadata_Evidence_Part__c scratch=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'Work',fixture.source.key,null,1,
+                new List<Object>{new Map<String,Object>{'type'=>'observation','observation'=>observation}});
+            Metadata_Evidence_Part__c incomplete=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'Item',fixture.source.key,null,0,
+                new List<Object>{new Map<String,Object>{'type'=>'identity','identity'=>fixture.source,'group'=>fixture.source.key}});
+            MetadataEvidenceCapture.writing=true;
+            try { insert new List<Metadata_Evidence_Part__c>{scratch,incomplete}; }
+            finally { MetadataEvidenceCapture.writing=false; }
+            Test.startTest(); System.enqueueJob(new Scope(fixture,source,true)); Test.stopTest();
+            Metadata_Evidence_Run__c evidenceRun=[SELECT Status__c,Failure_Code__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
+            System.assertEquals('Incomplete',evidenceRun.Status__c);
+            System.assertEquals('EVIDENCE_COMPACTION_MEMBERSHIP_MISMATCH',evidenceRun.Failure_Code__c);
+        }
+    }
+    @IsTest
+    static void independentIndexReadbackRejectsMissingAliasContent() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('VERIFYINDEX'); golden(fixture);
+            Metadata_Evidence_Part__c index=[SELECT Id,Bucket__c FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c='NameIndex' LIMIT 1];
+            MetadataEvidenceCapture.writing=true;
+            try { index.Payload__c='[]'; index.Payload_Digest__c=MetadataEvidenceModel.digest('[]'); index.Entry_Count__c=0; update index; }
+            finally { MetadataEvidenceCapture.writing=false; }
+            Test.startTest(); System.enqueueJob(new Scope(fixture,new Metadata_Evidence_Part__c(Bucket__c=index.Bucket__c),true)); Test.stopTest();
+            Metadata_Evidence_Run__c evidenceRun=[SELECT Status__c,Failure_Code__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
+            System.assertEquals('Incomplete',evidenceRun.Status__c);
+            System.assertEquals('EVIDENCE_INDEX_MEMBERSHIP_MISMATCH',evidenceRun.Failure_Code__c);
+        }
+    }
+    @IsTest
+    static void membershipRecountUsesTheOriginalCapturedSourceSummary() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('RECOUNT'); Metadata_Evidence_Part__c source=work(fixture,'revalidated');
+            execute(fixture,fixture.evidenceRun);
+            System.assertEquals('recounted',stored(source).get('phase'));
+        }
+    }
+    @IsTest
+    static void monitorExpiresLostOwnershipWithoutStartingAReplacement() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('NORMALIZE');
+            MetadataEvidenceCapture.writing=true;
+            try { fixture.evidenceRun.Heartbeat_At__c=System.now().addHours(-2); update fixture.evidenceRun; }
+            finally { MetadataEvidenceCapture.writing=false; }
+            new MetadataEvidenceMonitor().execute(null);
+            System.assertEquals('Incomplete',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id].Status__c);
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Evidence_Run__c WHERE Control__c=:fixture.control.Id]);
+            System.assertEquals(null,[SELECT Active_Run__c FROM Metadata_Evidence_Control__c WHERE Id=:fixture.control.Id].Active_Run__c);
+        }
+    }
+    @IsTest
+    static void graphUsesTheSameGenerationAndKeepsWeakEvidenceProvisional() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture); execute(fixture,fixture.evidenceRun);
+            AiMetadataCopilotModels.DependencyGraphResponse graph=new DependencyGraphService().build('Object:Metadata_Item__c',2,'Both',null,false);
+            System.assertEquals(2,graph.nodes.size()); System.assertEquals(1,graph.edges.size());
+            System.assertEquals('TextMatch',graph.edges[0].confidence); System.assertEquals(false,graph.complete);
+            AiMetadataCopilotModels.DependencyGraphResponse filtered=new DependencyGraphService().build('Object:Metadata_Item__c',2,'Both',null,true);
+            System.assertEquals(0,filtered.edges.size()); System.assertEquals(false,filtered.complete);
+            MetadataSearchService.SearchFilterResult search=new MetadataSearchService().searchObjectUsageDetailed('Metadata_Item__c',null,null);
+            System.assertEquals(fixture.generation.Id,search.evidenceGenerationId);
+            System.assertEquals(1,search.rows.size()); System.assertNotEquals(null,search.rows[0].rowKey); System.assertEquals(null,search.rows[0].usageId);
+        }
+    }
+    @IsTest
+    static void storageAdmissionBlocksWithoutCreatingOrDeletingEvidence() {
+        System.runAs(actor()) {
+            Metadata_Evidence_Control__c control=control();
+            control.Storage_Reserve_KB__c=OrgLimits.getMap().get('DataStorageMB').getLimit()*1024+1024; update control;
+            Boolean rejected=false;
+            try { MetadataEvidenceCapture.request(); }
+            catch(MetadataEvidenceCapture.CaptureException expected) { rejected=true; System.assertEquals('EVIDENCE_STORAGE_BLOCKED',expected.getMessage()); }
+            System.assert(rejected); System.assertEquals(0,[SELECT COUNT() FROM Metadata_Evidence_Run__c WHERE Control__c=:control.Id]);
+            System.assertEquals(0,[SELECT COUNT() FROM Metadata_Evidence_Generation__c]);
+        }
+    }
+    @IsTest
+    static void incompatibleSourceVersionCannotContinueAnAdmittedRun() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('NORMALIZE'); Metadata_Evidence_Part__c source=work(fixture,'enumerated');
+            fixture.state.apiVersion='v60.0';
+            MetadataEvidenceCapture.writing=true;
+            try { fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun; }
+            finally { MetadataEvidenceCapture.writing=false; }
+            Test.startTest(); System.enqueueJob(new Scope(fixture,source,true)); Test.stopTest();
+            Metadata_Evidence_Run__c evidenceRun=[SELECT Status__c,Failure_Code__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
+            System.assertEquals('Incomplete',evidenceRun.Status__c); System.assertEquals('EVIDENCE_INCOMPATIBLE',evidenceRun.Failure_Code__c);
+        }
+    }
+}

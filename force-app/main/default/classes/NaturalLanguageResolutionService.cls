@@ -3,12 +3,19 @@ public with sharing class NaturalLanguageResolutionService {
         String userPrompt,
         String intent
     ) {
+        if(MetadataEvidenceCapture.configured()) return resolveEvidence(userPrompt,intent);
         AiMetadataCopilotModels.NaturalLanguageInterpretation result =
             new AiMetadataCopilotModels.NaturalLanguageInterpretation();
         result.intent = intent;
         result.alternatives = new List<String>();
         result.resolutionMethod = 'CatalogFallback';
         result.confidence = 0;
+        if(!MetadataEvidenceAuthorization.hasSetupVisibility()||!Schema.sObjectType.Metadata_Item__c.isAccessible()
+            ||!Metadata_Item__c.Api_Name__c.getDescribe().isAccessible()||!Metadata_Item__c.Metadata_Type__c.getDescribe().isAccessible()
+            ||!Metadata_Item__c.Object_API_Name__c.getDescribe().isAccessible()||!Metadata_Item__c.Field_API_Name__c.getDescribe().isAccessible()
+            ||!Metadata_Item__c.Developer_Name__c.getDescribe().isAccessible()) {
+            result.reason='Historical metadata access is restricted.'; return result;
+        }
 
         if (String.isBlank(userPrompt)) {
             result.reason = 'Enter a metadata question.';
@@ -124,5 +131,36 @@ public with sharing class NaturalLanguageResolutionService {
         }
         return inputValue.toLowerCase()
             .replaceAll('[^a-z0-9]', '');
+    }
+    private static AiMetadataCopilotModels.NaturalLanguageInterpretation resolveEvidence(String prompt,String intent) {
+        AiMetadataCopilotModels.NaturalLanguageInterpretation result=new AiMetadataCopilotModels.NaturalLanguageInterpretation();
+        result.intent=intent; result.resolutionMethod='VerifiedEvidenceCatalog'; result.alternatives=new List<String>(); result.confidence=0;
+        if(String.isBlank(prompt)) { result.reason='Enter a metadata question.'; return result; }
+        try {
+            MetadataEvidenceReader.Context scope=MetadataEvidenceReader.context();
+            AiMetadataCopilotModels.MetadataSearchRequest parsed=new MetadataNormalizationService().normalizeSearchRequest(prompt);
+            String kind=parsed.queryType=='ObjectUsage'?'Object':'CustomField';
+            List<String> matches=String.isBlank(parsed.queryText)?new List<String>():MetadataEvidenceReader.resolve(scope,kind,parsed.queryText);
+            Boolean exact=!matches.isEmpty();
+            if(matches.isEmpty()) {
+                String normalized=normalize(prompt);
+                for(MetadataEvidenceModel.Identity identity:scope.catalog.values()) {
+                    if(identity.kind!='Object'&&identity.kind!='CustomField') continue;
+                    if(normalized.contains(normalize(identity.qualifiedName))||(!String.isBlank(identity.label)&&normalized.contains(normalize(identity.label)))) {
+                        if(!MetadataEvidenceAuthorization.canInspect(identity)) throw new MetadataEvidenceAuthorization.AccessException('EVIDENCE_RESTRICTED');
+                        matches.add(identity.key);
+                    }
+                }
+            }
+            result.isAmbiguous=matches.size()>1;
+            for(String key:matches) result.alternatives.add(scope.catalog.get(key).qualifiedName);
+            if(matches.size()==1) {
+                MetadataEvidenceModel.Identity identity=scope.catalog.get(matches[0]);
+                result.targetApiName=identity.qualifiedName; result.queryType=identity.kind=='Object'?'ObjectUsage':'FieldUsage';
+                result.confidence=exact?1:0.8; result.reason='Resolved from the compatible published evidence generation.';
+            } else result.reason=matches.isEmpty()?'No captured target was resolved; no usage conclusion is available.':'More than one captured identity matched; choose a qualified target.';
+        } catch(MetadataEvidenceAuthorization.AccessException denied) { result.reason='Evidence access is restricted.'; }
+        catch(MetadataEvidenceReader.ReadException unavailable) { result.reason=unavailable.getMessage(); }
+        return result;
     }
 }

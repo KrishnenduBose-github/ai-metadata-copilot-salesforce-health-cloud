@@ -1,4 +1,11 @@
 public with sharing class MetadataNavigatorController {
+    @AuraEnabled
+    public static SearchResponse getEvidenceSearchPage(String kind,String alias,String cursor) {
+        MetadataSearchService.SearchFilterResult result=MetadataSearchService.evidencePage(kind,alias,cursor,null,null);
+        SearchResponse response=new SearchResponse(); response.queryText=alias; response.queryType=kind=='Object'?'ObjectUsage':'FieldUsage';
+        response.summary=result.evidenceMessage; response.impactLevel='Unknown'; response.matchCount=result.rows.size(); response.rows=result.rows;
+        attachEvidence(response,result); return response;
+    }
     /*
      * This controller connects the LWC to the backend services.
      */
@@ -22,6 +29,11 @@ public with sharing class MetadataNavigatorController {
     }
 
     public class SearchResponse {
+        @AuraEnabled public String evidenceStatus;
+        @AuraEnabled public Id evidenceGenerationId;
+        @AuraEnabled public Boolean paused;
+        @AuraEnabled public Datetime lastVerified;
+        @AuraEnabled public String nextCursor;
         @AuraEnabled public String queryText;
         @AuraEnabled public String queryType;
         @AuraEnabled public Integer matchCount;
@@ -69,27 +81,37 @@ public with sharing class MetadataNavigatorController {
         response.queryType = queryType;
 
         if (queryType == 'FieldUsage') {
+            MetadataSearchService.SearchFilterResult filtered=searchService.searchFieldUsageDetailed(queryText,null,null);
             MetadataImpactAnalysisService.ImpactSummaryResult summaryResult =
-                impactService.analyzeFieldUsage(queryText);
+                impactService.analyzeFieldUsage(filtered.rows,queryText);
             response.matchCount = summaryResult.matchCount;
             response.impactLevel = summaryResult.impactLevel;
             response.summary = summaryResult.summary;
             response.assessmentId = summaryResult.assessmentId;
-            response.rows = searchService.searchFieldUsage(queryText);
+            response.rows = filtered.rows;
+            attachEvidence(response,filtered);
             return response;
         }
 
         if (queryType == 'ObjectUsage') {
+            MetadataSearchService.SearchFilterResult filtered=searchService.searchObjectUsageDetailed(queryText,null,null);
             MetadataImpactAnalysisService.ImpactSummaryResult summaryResult =
-                impactService.analyzeObjectUsage(queryText);
+                impactService.analyzeObjectUsage(filtered.rows,queryText);
             response.matchCount = summaryResult.matchCount;
             response.impactLevel = summaryResult.impactLevel;
             response.summary = summaryResult.summary;
             response.assessmentId = summaryResult.assessmentId;
-            response.rows = searchService.searchObjectUsage(queryText);
+            response.rows = filtered.rows;
+            attachEvidence(response,filtered);
             return response;
         }
 
         throw new AuraHandledException('Unsupported query type. Use FieldUsage or ObjectUsage.');
+    }
+    private static void attachEvidence(SearchResponse response,MetadataSearchService.SearchFilterResult result) {
+        response.evidenceStatus=result.evidenceStatus; response.evidenceGenerationId=result.evidenceGenerationId;
+        response.paused=result.paused; response.lastVerified=result.lastVerified; response.nextCursor=result.nextCursor;
+        if(result.evidenceStatus!=null) response.summary=result.evidenceMessage;
+        if(result.evidenceStatus!=null&&result.evidenceStatus!='VerifiedEvidence') response.matchCount=null;
     }
 }

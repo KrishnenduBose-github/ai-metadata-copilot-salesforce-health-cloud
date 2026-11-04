@@ -1,0 +1,56 @@
+public without sharing class MetadataUsageEvidence {
+    public class RunStatus {
+        @AuraEnabled public Id runId;
+        @AuraEnabled public String status;
+        @AuraEnabled public String stage;
+        @AuraEnabled public String failureCode;
+        @AuraEnabled public Boolean paused;
+        @AuraEnabled public Id currentGenerationId;
+        @AuraEnabled public Datetime lastVerified;
+    }
+    public static RunStatus requestRefresh() {
+        MetadataEvidenceCapture.request();
+        return status();
+    }
+    public static void pause() { MetadataEvidenceCapture.pause(); }
+    public static void recoverExpiredRun() { MetadataEvidenceCapture.recover(); }
+    public static RunStatus status() {
+        Id controlId=MetadataEvidenceAuthorization.visibleControl();
+        Metadata_Evidence_Control__c control=[SELECT Active_Run__c,Paused__c,Current_Generation__c,Current_Generation__r.Verified_At__c
+            FROM Metadata_Evidence_Control__c WHERE Id=:controlId];
+        RunStatus result=new RunStatus();
+        result.paused=control.Paused__c; result.currentGenerationId=control.Current_Generation__c;
+        result.lastVerified=control.Current_Generation__r==null?null:control.Current_Generation__r.Verified_At__c;
+        result.runId=control.Active_Run__c;
+        result.status=control.Paused__c?'Paused':control.Current_Generation__c==null?'Unavailable':'Published';
+        if(result.runId!=null) {
+            Metadata_Evidence_Run__c evidenceRun=[SELECT Status__c,Stage__c,Failure_Code__c FROM Metadata_Evidence_Run__c WHERE Id=:result.runId];
+            result.status=evidenceRun.Status__c; result.stage=evidenceRun.Stage__c; result.failureCode=evidenceRun.Failure_Code__c;
+        }
+        return result;
+    }
+    public static List<RunStatus> history() {
+        Id controlId=MetadataEvidenceAuthorization.visibleControl();
+        List<RunStatus> history=new List<RunStatus>();
+        for(Metadata_Evidence_Run__c evidenceRun:[SELECT Id,Status__c,Stage__c,Failure_Code__c FROM Metadata_Evidence_Run__c
+            WHERE Control__c=:controlId ORDER BY CreatedDate DESC LIMIT 50]) {
+            RunStatus result=new RunStatus(); result.runId=evidenceRun.Id; result.status=evidenceRun.Status__c;
+            result.stage=evidenceRun.Stage__c; result.failureCode=evidenceRun.Failure_Code__c; history.add(result);
+        }
+        return history;
+    }
+    public static MetadataEvidenceReader.Result whereUsed(String kind,String alias,String cursor,Integer pageSize,
+        List<String> sourceTypes,List<String> usageTypes) {
+        return MetadataEvidenceReader.whereUsed(kind,alias,cursor,pageSize,sourceTypes,usageTypes);
+    }
+    public static MetadataEvidenceReader.Result unusedCandidates() {
+        try { MetadataEvidenceReader.context(); }
+        catch(MetadataEvidenceAuthorization.AccessException denied) { return MetadataEvidenceReader.unavailable('Restricted','Evidence access is restricted.'); }
+        catch(MetadataEvidenceReader.ReadException notAvailable) { return MetadataEvidenceReader.unavailable('Unavailable',notAvailable.getMessage()); }
+        return MetadataEvidenceReader.unavailable('CoverageUnknown','Unused candidates are unavailable because relevant dynamic and unsupported referrer coverage remains unknown.');
+    }
+    public static AiMetadataCopilotModels.DependencyGraphResponse explore(String rootKey,Integer depth,String direction,
+        List<String> metadataTypes,Boolean hideLowConfidence) {
+        return new MetadataEvidenceGraph().build(rootKey,depth,direction,metadataTypes,hideLowConfidence);
+    }
+}

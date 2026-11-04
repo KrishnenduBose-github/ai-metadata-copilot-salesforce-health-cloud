@@ -5,46 +5,92 @@ Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
 
-The latest user request starts local G1/G2 implementation while retaining the
-unresolved gate and deployment boundaries. New source is not deployed, and no
-gate approval or activation is inferred. The shared Tooling client now validates
-pages and continuation routes, adds a bounded one-page operation, and redacts
-raw HTTP/callout failures. MetadataEvidenceSource supplies org-verified,
-resumable summary pages and one-definition reads for the three initial kinds.
-It performs no DML and is not connected to a viewer or refresh entrypoint.
+The user authorized local G2-G8 implementation and requires permission before
+subagents. No subagent was used. The five-object/71-field candidate is now in
+local deployable source, with disabled/paused defaults; it is NOT deployed.
+Application deployment, new role assignment, Control creation, scheduling and
+activation have not occurred. The earlier backup-reader deployment remains the
+only authorized live metadata change.
 
-The missing-continuation regression first failed against the original client.
-Nineteen focused tests subsequently passed. The full check-only regression
-0Afaj00000qLmgQCAS passed all 75 tests (the previous 56 plus 19 new tests), with
-zero component errors or test failures and no coverage warnings. Read-only
-API 61.0 probes verified summary-query and single-definition feasibility for
-53 Apex classes, one Flow and 135 CustomFields. These are not real multi-page
-or structural relationship-coverage proofs.
+Implemented locally: complete bounded summary traversal and single-definition
+reads; actual Field owner resolution; canonical namespaced/versioned identities;
+distinct structural/text/ambiguous observations; compact source-scoped storage;
+independent compaction and index verification; durable fenced multi-stage runs;
+definition revalidation and inventory recount; immutable atomic publication;
+sanitized failure history, manual restart, safe pause and unscheduled watchdog;
+generation-pinned readers/graph; shared Search, Impact and unused-candidate seam;
+CRUD/FLS/Setup/application-role checks; immutable history guards; storage
+reservation; LWC continuation and truthful empty/restricted/queued states.
 
-G1 local schema checks passed for five objects / 71 fields, key settings,
-restricted lookups and disabled/paused defaults. Exact schema sign-off, actual
-storage charges and security validation remain OPEN. G2 remains PARTIAL pending
-durable work, Field-owner resolution, cross-page identity verification and real
-multi-page testing. G3-G8 are not implemented. See
+The authenticated Named Credential principal is now verified through userinfo,
+pinned across continuations/jobs and recorded durably. A failed or changed
+identity cannot certify evidence. An initial identity probe was denied; the
+subsequent read-only probe returned HTTP 200 and the expected current user on
+both userinfo and Chatter. No credential configuration was changed.
+
+All relevant negative coverage remains Unknown: stored text is not structural
+proof, unsupported/dynamic references remain unknown, and no unused,
+impact-complete or deletion-safe assertion is enabled. The generation coverage
+contract and operating bounds are documented in the
+[G8 operations runbook](evidence-operations-runbook.md).
+
+| Gate | Implementation/evidence status | Gate status / outstanding evidence |
+| --- | --- | --- |
+| G0 | Prior read-only inventory and backup-reader access recorded | OPEN: encrypted backup ownership/location/retention and isolated restore rehearsal unavailable |
+| G1 | Five objects, 71 additive fields, compact candidate promoted locally | OPEN: exact physical/schema/security/storage approval and measured costs |
+| G2 | Bounded durable retrieval, drift/principal/cursor checks implemented and unit-tested | OPEN: real multi-page full-run and governor measurements in approved validation environment |
+| G3 | Identity, provenance, ambiguity and confidence fixtures implemented | OPEN: architecture/QA semantics sign-off and representative managed/dynamic fixtures |
+| G4 | Fencing, read-back verification, atomic publication and failure preservation implemented | OPEN: actual overlapping jobs, process termination, delayed queues and pause race rehearsal |
+| G5 | Existing caller entrypoints delegate; both LWCs preserve layout/styles and use pinned continuations | OPEN: product golden-output, browser visual, keyboard and accessibility review |
+| G6 | Application roles, effective Setup, visible Org scope, current Field ID/FLS, redaction and write guards implemented | OPEN: actual least-privilege personas, sharing/restriction and security-owner review |
+| G7 | Native check-only Apex/LWC compilation, full Apex suite and Jest checks run | OPEN: realistic sandbox scale/performance/concurrency and recovery evidence |
+| G8 | Activation, monitoring, pause, manual restart and rollback runbook prepared | OPEN: no pilot deployment/activation or monitor scheduling; release/admin approval and rehearsal required |
+| G9 | No production activity | OPEN: product/admin/security-data/QA-release sign-off required |
+
+Final automated checks PASS: check-only 0Afaj00000qMUuLCAW completed all 110 Apex
+tests with zero test/component errors and zero coverage warnings; both Jest
+suites passed all 8 LWC tests. All 76 additive object/field XML documents parsed
+(five objects / 71 fields). Normal repository git diff whitespace checks passed.
+Evidence authorization line coverage is 72.73 percent; it is not proof of the
+untested real permission/FLS matrix. Real security approval remains OPEN.
+
+Validation details and the exact changed-file inventory are in
+[implementation validation](evidence/evidence-implementation-validation.json).
+The final native check-only and LWC results there supersede earlier intermediate
+99/101/106/109/110-test checkpoints. Unit fixtures independently exercise stages;
+they are not evidence of a real end-to-end chained batch capture or genuine
+multi-user concurrent workload. Native validation against the named Developer
+Edition does not make that org a sandbox.
+
+Manual review against 85905f6 checked both standards and the supplied architecture.
+It found and corrected principal pinning, Field name-reuse protection, cache/pause
+indicators, native HMAC API compatibility, async event targets, continuation
+generation consistency and test-file deployment exclusion. No independent review
+is claimed. The remaining acceptance gaps are OPEN in the table, not passed by
+the manual review. No further deployment/activation action follows automatically.
+
+Storage savings are a design target, not an observed org reduction. No existing
+records were deleted or rewritten. Candidate payloads avoid raw definitions and
+per-observation rows, but retain protected generations and incomplete attempts.
+Native counters can lag, receipt/index budgets can fail earlier than headline
+limits, and the earlier compact estimate must be remeasured with final schema,
+self-inventory and staging. Read [operating limits and rollback](evidence-operations-runbook.md)
+before approving an environment pilot.
+
+Next action: review the additive schema, validation evidence, security boundary
+and runbook for G1/G2-G7 sign-off planning. No approved empty restore target is
+currently available; retain that blocker rather than requesting or pretending
+to perform a restore in this org. Release approval cannot substitute for missing
+backup, capacity, security or recovery evidence.
+
+## Retrieval foundation (previous checkpoint)
+
+Commit 85905f6 added org-verified bounded retrieval without persistence/callers.
+Check-only 0Afaj00000qLmgQCAS passed 75 tests. API 61.0 probes enumerated 53 Apex
+classes, one Flow and 135 CustomFields; these were not real multi-page or
+relationship-completeness proofs. See the retained
 [retrieval contract](evidence-retrieval-contract.md) and
-[validation evidence](evidence/evidence-retrieval-validation.json).
-
-Changed-file inventory for local retrieval: MetadataToolingApiClient.cls;
-MetadataEvidenceSource.cls and metadata; MetadataEvidenceRetrievalTest.cls and
-metadata; MetadataEvidenceSourceTest.cls and metadata; retrieval contract,
-sanitized validation JSON and this progress ledger. No schema XML, LWC, existing
-controller, legacy record, permission assignment or active capture path changed.
-
-Manual standards/spec review against 985a086 found no remaining blocking
-findings within this retrieval foundation. It specifically checked the public
-client contract, safe error handling, bounded memory, cursor ownership boundary
-and the distinction between enumerating pages and verifying evidence. The
-original G1 and G2 acceptance requirements remain partially unimplemented, as
-listed above; this review does not mark either gate passed. No subagent or
-independent reviewer was used. Changed production-class coverage in the final
-check-only run is 98.85% for MetadataToolingApiClient and 97.52% for
-MetadataEvidenceSource. A subsequent read-only query confirmed zero new evidence
-source/test classes retained in the target org.
+[foundation validation evidence](evidence/evidence-retrieval-validation.json).
 
 ## Approved backup-reader deployment (previous checkpoint)
 

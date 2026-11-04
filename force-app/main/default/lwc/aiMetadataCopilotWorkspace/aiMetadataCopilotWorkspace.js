@@ -3,6 +3,7 @@ import refreshMetadataIndex from '@salesforce/apex/AiMetadataCopilotController.r
 import searchMetadata from '@salesforce/apex/AiMetadataCopilotController.searchMetadata';
 import searchMetadataDirect from '@salesforce/apex/AiMetadataCopilotController.searchMetadataDirect';
 import searchMetadataDirectFiltered from '@salesforce/apex/AiMetadataCopilotController.searchMetadataDirectFiltered';
+import getEvidenceSearchPage from '@salesforce/apex/AiMetadataCopilotController.getEvidenceSearchPage';
 import analyzeImpact from '@salesforce/apex/AiMetadataCopilotController.analyzeImpact';
 import analyzeImpactDirect from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactDirect';
 import getDependencyGraph from '@salesforce/apex/AiMetadataCopilotController.getDependencyGraph';
@@ -45,6 +46,23 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     selectedTargetKey = '';
 
     searchResponse;
+    searchResultScope;
+    loadingSearchPage = false;
+    get hasMoreSearchResults() { return Boolean(this.searchResponse?.nextCursor); }
+    async handleLoadMoreSearch(event) {
+        if (this.loadingSearchPage || !this.hasMoreSearchResults || !this.searchResultScope) return;
+        const table = event.target;
+        this.loadingSearchPage = true; table.isLoading = true;
+        try {
+            const page = await getEvidenceSearchPage({ ...this.searchResultScope, cursor: this.searchResponse.nextCursor });
+            if (page.evidenceStatus !== 'VerifiedEvidence') { this.searchResponse = page; return; }
+            if (page.evidenceGenerationId !== this.searchResponse.evidenceGenerationId) throw new Error('Evidence generation changed; run a fresh search.');
+            const rows = new Map(this.searchResponse.matchedComponents.map(row => [row.rowKey, row]));
+            for (const row of page.matchedComponents) rows.set(row.rowKey, row);
+            this.searchResponse = { ...this.searchResponse, nextCursor: page.nextCursor, matchedComponents: [...rows.values()] };
+        } catch (error) { this.errorMessage = this.reduceError(error); }
+        finally { this.loadingSearchPage = false; table.isLoading = false; }
+    }
     impactResponse;
     securityResponse;
     deploymentResponse;
@@ -256,7 +274,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
 
     get refreshSummary() {
         if (!this.refreshResult) return '';
-        const status = this.refreshResult.status || 'Success';
+        const status = this.refreshResult.status || 'Unavailable';
         return `${status}: ${this.refreshResult.indexedItems || 0} indexed, ${this.refreshResult.usageRelationships || 0} relationships`;
     }
 
@@ -265,6 +283,14 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     }
 
     get isSearchSimple() { return this.searchMode === 'simple'; }
+    get searchEmptyMessage() {
+        if (this.searchResponse?.evidenceStatus) {
+            return this.searchResponse.evidenceStatus === 'VerifiedEvidence'
+                ? 'No matches observed on this page. Relevant relationship coverage remains unknown.'
+                : this.searchResponse.summary;
+        }
+        return 'No matching relationships. Try a different API name or refresh metadata.';
+    }
     get isImpactSimple() { return this.impactMode === 'simple'; }
 
     connectedCallback() {
@@ -362,6 +388,8 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     async handleSearch() {
         await this.runOp(async () => {
             this.syncCurrentInputs();
+            const sourceTypes = [...this.searchSourceMetadataTypes];
+            const usageTypes = [...this.searchUsageTypes];
             if (this.isSearchSimple) {
                 const queryText = this.searchQueryText ? this.searchQueryText.trim() : '';
                 if (!queryText) {
@@ -370,8 +398,8 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
                 this.searchResponse = await searchMetadataDirectFiltered({
                     queryText,
                     queryType: this.searchQueryType,
-                    sourceMetadataTypes: this.searchSourceMetadataTypes,
-                    usageTypes: this.searchUsageTypes
+                    sourceMetadataTypes: sourceTypes,
+                    usageTypes
                 });
             } else {
                 const userPrompt = this.searchPrompt ? this.searchPrompt.trim() : '';
@@ -381,11 +409,17 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
                 this.searchResponse = await searchMetadata({
                     request: {
                         userPrompt,
-                        sourceMetadataTypes: this.searchSourceMetadataTypes,
-                        usageTypes: this.searchUsageTypes
+                        sourceMetadataTypes: sourceTypes,
+                        usageTypes
                     }
                 });
             }
+            this.searchResultScope = {
+                kind: this.searchResponse.normalizedQueryType === 'ObjectUsage' ? 'Object' : 'CustomField',
+                alias: this.searchResponse.normalizedQueryText,
+                sourceTypes,
+                usageTypes
+            };
         }, () => { this.searchResponse = null; });
     }
 

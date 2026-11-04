@@ -51,6 +51,13 @@ public with sharing class MetadataExtractionOrchestrator {
 
     public RefreshRunResult refreshMetadata(String sourceOrgLabel) {
         RefreshRunResult result = new RefreshRunResult();
+        if(MetadataEvidenceCapture.configured()) {
+            MetadataUsageEvidence.RunStatus evidence=MetadataUsageEvidence.requestRefresh();
+            result.status=evidence.status;
+            result.warningSummary='Evidence refresh is asynchronous. Run '+evidence.runId+'. Only a verified generation can be published.';
+            result.messages.add(result.warningSummary);
+            return result;
+        }
         result.status = 'Incomplete';
         result.warningSummary = 'Legacy refresh is paused. Existing metadata and usage are read-only, unverified history. '
             + 'A verified Evidence Generation implementation must be approved before refresh can resume.';

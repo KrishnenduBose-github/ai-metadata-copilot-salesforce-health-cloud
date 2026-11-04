@@ -12,7 +12,7 @@ public with sharing class MetadataNormalizationService {
         request.queryType = inferQueryType(userPrompt);
         request.queryText = extractMetadataToken(userPrompt, request.queryType);
 
-        MetadataLogger.info('MetadataNormalization', 'Search normalized: type=' + request.queryType + ', text=' + request.queryText);
+        MetadataLogger.info('MetadataNormalization', 'Search input normalized.');
         return request;
     }
 
@@ -32,7 +32,7 @@ public with sharing class MetadataNormalizationService {
             ? 'Object:' + request.queryText
             : 'CustomField:' + request.queryText;
 
-        MetadataLogger.info('MetadataNormalization', 'Impact normalized: type=' + request.queryType + ', text=' + request.queryText);
+        MetadataLogger.info('MetadataNormalization', 'Impact input normalized.');
         return request;
     }
 
@@ -50,7 +50,7 @@ public with sharing class MetadataNormalizationService {
         if (token.contains('.')) {
             request.objectApiName = token.substringBefore('.');
             request.fieldApiName = token.substringAfter('.');
-            MetadataLogger.info('MetadataNormalization', 'Security normalized: object=' + request.objectApiName + ', field=' + request.fieldApiName);
+            MetadataLogger.info('MetadataNormalization', 'Security input normalized.');
             return request;
         }
 
@@ -73,7 +73,14 @@ public with sharing class MetadataNormalizationService {
     }
 
     private static String resolveFieldObject(String fieldApiName) {
-        if (!Schema.sObjectType.Metadata_Item__c.isAccessible()) {
+        if(MetadataEvidenceCapture.configured()) {
+            MetadataEvidenceReader.Context scope=MetadataEvidenceReader.context();
+            List<String> matches=MetadataEvidenceReader.resolve(scope,'CustomField',fieldApiName);
+            return matches.size()==1?scope.catalog.get(matches[0]).qualifiedName.substringBefore('.'):null;
+        }
+        if (!MetadataEvidenceAuthorization.hasSetupVisibility()||!Schema.sObjectType.Metadata_Item__c.isAccessible()
+            ||!Metadata_Item__c.Object_API_Name__c.getDescribe().isAccessible()||!Metadata_Item__c.Field_API_Name__c.getDescribe().isAccessible()
+            ||!Metadata_Item__c.Metadata_Type__c.getDescribe().isAccessible()) {
             return null;
         }
 
@@ -82,6 +89,7 @@ public with sharing class MetadataNormalizationService {
             FROM Metadata_Item__c
             WHERE Field_API_Name__c = :fieldApiName
               AND Metadata_Type__c = 'CustomField'
+            WITH USER_MODE
             LIMIT 1
         ];
 

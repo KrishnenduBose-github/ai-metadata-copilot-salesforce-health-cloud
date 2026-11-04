@@ -119,7 +119,7 @@ public with sharing class SecurityAuditOrchestrator {
         AiMetadataCopilotModels.SecurityAuditRequest request,
         List<AiMetadataCopilotModels.SecurityFindingRow> findings
     ) {
-        if (!MetadataRetentionService.optionalWritesAllowed()) {
+        if (!MetadataRetentionService.reserveRecords(findings.size()+1)) {
             return;
         }
 

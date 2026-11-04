@@ -24,8 +24,9 @@ public with sharing class MetadataImpactAnalysisService {
     }
 
     public ImpactSummaryResult analyzeFieldUsage(String fieldApiName) {
-        List<MetadataSearchService.SearchResultRow> rows = searchService.searchFieldUsage(fieldApiName);
-        return buildAndStoreSummary(fieldApiName, 'FieldUsage', rows);
+        MetadataSearchService.SearchFilterResult result=searchService.searchFieldUsageDetailed(fieldApiName,null,null);
+        if(result.evidenceStatus!=null&&result.evidenceStatus!='VerifiedEvidence') return unavailable(fieldApiName,'FieldUsage',result.evidenceMessage);
+        return buildAndStoreSummary(fieldApiName, 'FieldUsage', result.rows);
     }
 
     public ImpactSummaryResult analyzeFieldUsage(
@@ -36,8 +37,9 @@ public with sharing class MetadataImpactAnalysisService {
     }
 
     public ImpactSummaryResult analyzeObjectUsage(String objectApiName) {
-        List<MetadataSearchService.SearchResultRow> rows = searchService.searchObjectUsage(objectApiName);
-        return buildAndStoreSummary(objectApiName, 'ObjectUsage', rows);
+        MetadataSearchService.SearchFilterResult result=searchService.searchObjectUsageDetailed(objectApiName,null,null);
+        if(result.evidenceStatus!=null&&result.evidenceStatus!='VerifiedEvidence') return unavailable(objectApiName,'ObjectUsage',result.evidenceMessage);
+        return buildAndStoreSummary(objectApiName, 'ObjectUsage', result.rows);
     }
 
     public ImpactSummaryResult analyzeObjectUsage(
@@ -58,6 +60,31 @@ public with sharing class MetadataImpactAnalysisService {
         result.queryText = queryText;
         result.queryType = queryType;
         result.matchCount = matchCount;
+        if(MetadataEvidenceCapture.configured()) {
+            MetadataEvidenceReader.Result evidence=MetadataUsageEvidence.whereUsed(queryType=='ObjectUsage'?'Object':'CustomField',queryText,null,100,null,null);
+            result.matchCount=evidence.rows.size(); result.impactLevel='Unknown'; result.summary=evidence.message;
+            if(evidence.status=='VerifiedEvidence') {
+                result.summary+=' Generation '+evidence.generationKey+'; '+result.matchCount+' relationship(s) on this page. Relevant coverage remains unknown.';
+                if(Schema.sObjectType.Impact_Assessment__c.isAccessible()&&Schema.sObjectType.Impact_Assessment__c.isCreateable()
+                    &&Impact_Assessment__c.Query_Text__c.getDescribe().isCreateable()
+                    &&Impact_Assessment__c.Query_Type__c.getDescribe().isCreateable()
+                    &&Impact_Assessment__c.Summary__c.getDescribe().isCreateable()
+                    &&Impact_Assessment__c.Impact_Level__c.getDescribe().isCreateable()
+                    &&Impact_Assessment__c.Match_Count__c.getDescribe().isCreateable()) {
+                    Savepoint beforeEvidenceAssessment=Database.setSavepoint();
+                    try {
+                        Impact_Assessment__c assessment=persistSummary(queryText,queryType,result.summary,'Unknown',result.matchCount);
+                        if(assessment!=null) {
+                            MetadataEvidenceCapture.retain(evidence.generationId,'ImpactAssessment',assessment.Id);
+                            result.assessmentId=assessment.Id;
+                        }
+                    } catch(Exception failure) { Database.rollback(beforeEvidenceAssessment); throw failure; }
+                } else {
+                    result.summary+=' Assessment not saved: create or field access is unavailable.';
+                }
+            }
+            return result;
+        }
         result.impactLevel = calculateImpactLevel(matchCount);
         result.summary = buildSummaryText(queryText, queryType, rows, result.impactLevel);
 
@@ -104,16 +131,25 @@ public with sharing class MetadataImpactAnalysisService {
         if (!Schema.sObjectType.Impact_Assessment__c.isAccessible()) {
             return null;
         }
+        for(Schema.SObjectField field:new List<Schema.SObjectField>{Impact_Assessment__c.Query_Text__c,
+            Impact_Assessment__c.Query_Type__c,Impact_Assessment__c.Summary__c,
+            Impact_Assessment__c.Impact_Level__c,Impact_Assessment__c.Match_Count__c}) {
+            if(!field.getDescribe().isAccessible()) return null;
+        }
         List<Impact_Assessment__c> assessments = [
             SELECT Id, Query_Text__c, Query_Type__c, Summary__c, Impact_Level__c, Match_Count__c
             FROM Impact_Assessment__c
             WHERE Query_Text__c = :queryText
               AND Query_Type__c = :queryType
-            ORDER BY LastModifiedDate DESC
+            WITH USER_MODE ORDER BY LastModifiedDate DESC
             LIMIT 1
         ];
 
         return assessments.isEmpty() ? null : assessments[0];
+    }
+    private static ImpactSummaryResult unavailable(String query,String type,String reason) {
+        ImpactSummaryResult result=new ImpactSummaryResult(); result.queryText=query; result.queryType=type;
+        result.impactLevel='Unknown'; result.summary=reason; return result;
     }
 
     private static String calculateImpactLevel(Integer matchCount) {

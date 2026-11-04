@@ -30,6 +30,7 @@ public with sharing class DependencyGraphService {
         List<String> metadataTypes,
         Boolean hideLowConfidence
     ) {
+        if(MetadataEvidenceCapture.configured()) return MetadataUsageEvidence.explore(rootKey,requestedDepth,direction,metadataTypes,hideLowConfidence);
         AiMetadataCopilotModels.DependencyGraphResponse response =
             new AiMetadataCopilotModels.DependencyGraphResponse();
         response.rootKey = rootKey;
@@ -40,6 +41,9 @@ public with sharing class DependencyGraphService {
         response.maxDepth = normalizeDepth(requestedDepth);
         response.complete = false;
         response.warnings.add('Legacy, unverified relationships. Evidence coverage is unknown; this graph is not impact-complete.');
+        if(!MetadataEvidenceAuthorization.canReadHistoricalUsage()) {
+            response.warnings.add('Historical metadata access is restricted.'); return response;
+        }
 
         if (String.isBlank(rootKey) || !Schema.sObjectType.Metadata_Usage__c.isAccessible()) {
             response.complete = false;
@@ -55,6 +59,7 @@ public with sharing class DependencyGraphService {
                    Usage_Type__c, Match_Text__c, Context_Snippet__c
             FROM Metadata_Usage__c
             WHERE Source_Key__c != null AND Target_Key__c != null
+            WITH USER_MODE
             LIMIT 10000
         ]) {
             UsageLink link = new UsageLink();
@@ -168,6 +173,7 @@ public with sharing class DependencyGraphService {
             SELECT Metadata_Key__c, Name, Api_Name__c, Metadata_Type__c, Last_Indexed_On__c
             FROM Metadata_Item__c
             WHERE Metadata_Key__c IN :keys
+            WITH USER_MODE
         ]) {
             itemsByKey.put(item.Metadata_Key__c, item);
         }

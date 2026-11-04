@@ -1,5 +1,16 @@
 # Local G1/G2 retrieval implementation checkpoint
 
+Historical foundation checkpoint (85905f6). The current implementation is
+documented in [implementation progress](implementation-progress.md) and the
+[operations runbook](evidence-operations-runbook.md). It now persists fenced work,
+resolves real Field owners, verifies identities/compaction/indexes and integrates
+the callers. MetadataEvidenceSource additionally verifies the OAuth userinfo
+organization/user on every operation; cursors and durable state pin that actual
+principal across kinds, pages, definition reads and jobs. Unverifiable or changed
+principals fail closed, with no credential/configuration fallback. The unfinished
+work described below records the foundation's original boundary, not today's
+source status. Real environment validation and gate sign-offs remain OPEN.
+
 Status: local source implemented and check-only tested, not deployed or activated.
 G0/G1 remain OPEN and G2 is PARTIAL, not passed. The latest user request starts
 local G1/G2 work; it does not certify the unresolved gates or authorize activation.

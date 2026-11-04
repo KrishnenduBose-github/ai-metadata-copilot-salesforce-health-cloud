@@ -11,7 +11,7 @@
             </div>
 
             <template if:true={refreshMessage}>
-                <div class="message success-message">{refreshMessage}</div>
+                <div class={refreshMessageClass}>{refreshMessage}</div>
             </template>
 
             <template if:true={errorMessage}>
@@ -52,17 +52,19 @@
             <template if:true={hasSummary}>
                 <div class="summary-box">
                     <p><strong>Impact Level:</strong> {impactLevel}</p>
-                    <p><strong>Matches:</strong> {matchCount}</p>
+                    <p><strong>Matches:</strong> {matchCountLabel}</p>
                     <p><strong>Summary:</strong> {summary}</p>
                 </div>
             </template>
 
             <template if:true={hasRows}>
                 <lightning-datatable
-                    key-field="usageId"
+                    key-field="rowKey"
                     data={rows}
                     columns={columns}
                     hide-checkbox-column
+                    enable-infinite-loading={hasMoreRows}
+                    onloadmore={handleLoadMore}
                 ></lightning-datatable>
             </template>
         </div>

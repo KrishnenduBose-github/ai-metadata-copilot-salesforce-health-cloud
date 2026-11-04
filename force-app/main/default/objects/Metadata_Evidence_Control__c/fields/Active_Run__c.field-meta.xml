@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Active_Run__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <label>Active Run</label>
+    <referenceTo>Metadata_Evidence_Run__c</referenceTo>
+    <relationshipLabel>Active Evidence Controls</relationshipLabel>
+    <relationshipName>Active_Evidence_Controls</relationshipName>
+    <type>Lookup</type>
+</CustomField>

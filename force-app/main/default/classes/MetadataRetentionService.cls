@@ -45,10 +45,12 @@ public with sharing class MetadataRetentionService {
         }
         Decimal reserveMb = Math.max(MINIMUM_RESERVE_MB, maximumMb * 0.1);
         Decimal requestedMb = recordCount * ESTIMATED_RECORD_KB / 1024;
-        return usedMb + admittedMb + requestedMb + reserveMb <= maximumMb;
+        Decimal reservedEvidenceMb=MetadataEvidenceCapture.reservedCapacityKb(false)/1024;
+        return usedMb + admittedMb + requestedMb + reserveMb + reservedEvidenceMb <= maximumMb;
     }
 
     public static Boolean reserveRecords(Integer recordCount) {
+        MetadataEvidenceCapture.reservedCapacityKb(true);
         if (!canStoreRecords(recordCount)) {
             return false;
         }

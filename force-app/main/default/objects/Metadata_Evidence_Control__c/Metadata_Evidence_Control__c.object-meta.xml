@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>InDevelopment</deploymentStatus>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Metadata Evidence Control</label>
+    <nameField>
+        <displayFormat>MEC-{00000000}</displayFormat>
+        <label>Metadata Evidence Control Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Metadata Evidence Controls</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

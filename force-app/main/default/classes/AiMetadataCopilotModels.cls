@@ -1,6 +1,9 @@
 public with sharing class AiMetadataCopilotModels {
     public class MatchedComponent {
         @AuraEnabled public Id usageId;
+        @AuraEnabled public String rowKey;
+        @AuraEnabled public Id evidenceGenerationId;
+        @AuraEnabled public String confidence;
         @AuraEnabled public String metadataKey;
         @AuraEnabled public String metadataName;
         @AuraEnabled public String metadataType;
@@ -22,6 +25,11 @@ public with sharing class AiMetadataCopilotModels {
     }
 
     public class MetadataSearchResponse {
+        @AuraEnabled public String evidenceStatus;
+        @AuraEnabled public Id evidenceGenerationId;
+        @AuraEnabled public Boolean paused;
+        @AuraEnabled public Datetime lastVerified;
+        @AuraEnabled public String nextCursor;
         @AuraEnabled public String summary;
         @AuraEnabled public String severity;
         @AuraEnabled public String explanation;

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Generation__c</fullName>
+    <label>Generation</label>
+    <referenceTo>Metadata_Evidence_Generation__c</referenceTo>
+    <relationshipLabel>Evidence Parts</relationshipLabel>
+    <relationshipName>Evidence_Parts</relationshipName>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <type>MasterDetail</type>
+</CustomField>

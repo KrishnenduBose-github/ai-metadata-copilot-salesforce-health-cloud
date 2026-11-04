@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>InDevelopment</deploymentStatus>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Metadata Evidence Run</label>
+    <nameField>
+        <displayFormat>MER-{00000000}</displayFormat>
+        <label>Metadata Evidence Run Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Metadata Evidence Runs</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

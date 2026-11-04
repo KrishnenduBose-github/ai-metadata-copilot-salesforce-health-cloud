@@ -1,6 +1,7 @@
 import { LightningElement } from 'lwc';
 import refreshMetadataIndex from '@salesforce/apex/MetadataNavigatorController.refreshMetadataIndex';
 import searchMetadata from '@salesforce/apex/MetadataNavigatorController.searchMetadata';
+import getEvidenceSearchPage from '@salesforce/apex/MetadataNavigatorController.getEvidenceSearchPage';
 
 export default class MetadataNavigator extends LightningElement {
     queryType = 'FieldUsage';
@@ -13,6 +14,19 @@ export default class MetadataNavigator extends LightningElement {
     refreshMessage = '';
     warningMessage = '';
     isLoading = false;
+    evidenceStatus;
+    refreshStatus;
+    nextCursor;
+    evidenceGenerationId;
+    queryScope;
+    loadingPage = false;
+    get hasMoreRows() { return Boolean(this.nextCursor); }
+    get matchCountLabel() {
+        return this.evidenceStatus && this.evidenceStatus !== 'VerifiedEvidence' ? 'Unknown' : this.matchCount;
+    }
+    get refreshMessageClass() {
+        return this.refreshStatus === 'Success' ? 'message success-message' : 'message warning-message';
+    }
 
     columns = [
         { label: 'Source Name', fieldName: 'sourceMetadataName' },
@@ -63,8 +77,9 @@ export default class MetadataNavigator extends LightningElement {
 
         try {
             const result = await refreshMetadataIndex();
+            this.refreshStatus = result.status || 'Unavailable';
             this.refreshMessage =
-                `${result.status || 'Success'}: indexed `
+                `${this.refreshStatus}: indexed `
                 + result.indexedSuccessCount
                 + ' item(s), stored '
                 + result.usageSuccessCount
@@ -95,6 +110,10 @@ export default class MetadataNavigator extends LightningElement {
                 queryText,
                 queryType: this.queryType
             });
+            this.evidenceStatus = result.evidenceStatus;
+            this.nextCursor = result.nextCursor;
+            this.evidenceGenerationId = result.evidenceGenerationId;
+            this.queryScope = { alias: queryText, kind: (result.queryType || this.queryType) === 'ObjectUsage' ? 'Object' : 'CustomField' };
 
             this.summary = result.summary || '';
             this.impactLevel = result.impactLevel || '';
@@ -109,6 +128,24 @@ export default class MetadataNavigator extends LightningElement {
         } finally {
             this.isLoading = false;
         }
+    }
+    async handleLoadMore(event) {
+        if (this.loadingPage || !this.nextCursor || !this.queryScope) return;
+        const table = event.target;
+        this.loadingPage = true;
+        table.isLoading = true;
+        try {
+            const page = await getEvidenceSearchPage({ ...this.queryScope, cursor: this.nextCursor });
+            if (page.evidenceStatus !== 'VerifiedEvidence') {
+                this.rows = []; this.nextCursor = null; this.evidenceStatus = page.evidenceStatus; this.summary = page.summary;
+                return;
+            }
+            if (page.evidenceGenerationId !== this.evidenceGenerationId) throw new Error('Evidence generation changed; run a fresh search.');
+            const rows = new Map(this.rows.map(row => [row.rowKey, row]));
+            for (const row of page.rows) rows.set(row.rowKey, row);
+            this.rows = [...rows.values()]; this.matchCount = this.rows.length; this.nextCursor = page.nextCursor;
+        } catch (error) { this.errorMessage = this.reduceError(error); }
+        finally { this.loadingPage = false; table.isLoading = false; }
     }
 
     reduceError(error) {

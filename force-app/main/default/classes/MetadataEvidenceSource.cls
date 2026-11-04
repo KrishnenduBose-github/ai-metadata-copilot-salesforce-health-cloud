@@ -3,6 +3,7 @@ public with sharing class MetadataEvidenceSource {
 
     public class Cursor {
         public String orgId;
+        public String principalId;
         public String metadataKind;
         public String apiVersion;
         public Integer expectedTotal;
@@ -13,6 +14,7 @@ public with sharing class MetadataEvidenceSource {
 
     public class SourcePage {
         public String orgId;
+        public String principalId;
         public String metadataKind;
         public Integer expectedTotal;
         public Integer rowsRead;
@@ -25,16 +27,22 @@ public with sharing class MetadataEvidenceSource {
 
     private static final Map<String, String> QUERIES = new Map<String, String>{
         'ApexClass' => 'SELECT Id, Name, NamespacePrefix, Status, LastModifiedDate FROM ApexClass ORDER BY Id',
-        'Flow' => 'SELECT Id, DefinitionId, Definition.DeveloperName, VersionNumber, Status, LastModifiedDate FROM Flow ORDER BY Id',
+        'Flow' => 'SELECT Id, DefinitionId, Definition.DeveloperName, Definition.NamespacePrefix, VersionNumber, Status, LastModifiedDate FROM Flow ORDER BY Id',
         'CustomField' => 'SELECT Id, DeveloperName, NamespacePrefix, TableEnumOrId, LastModifiedDate FROM CustomField ORDER BY Id'
     };
     private static final Map<String, String> PREFIXES = new Map<String, String>{
         'ApexClass' => '01p', 'Flow' => '301', 'CustomField' => '00N'
     };
     private MetadataToolingApiClient client;
+    private String principalId;
 
     public MetadataEvidenceSource() {
         client = new MetadataToolingApiClient();
+    }
+
+    public MetadataEvidenceSource(String expectedPrincipalId) {
+        this();
+        principalId = expectedPrincipalId;
     }
 
     // Internal worker surface, not an Aura/invocable or viewer payload interface.
@@ -44,6 +52,9 @@ public with sharing class MetadataEvidenceSource {
         String orgId = verifiedOrg();
         if (previous != null && previous.orgId != orgId) {
             throw new SourceException('EVIDENCE_CURSOR_ORG_MISMATCH');
+        }
+        if (previous != null && previous.principalId != principalId) {
+            throw new SourceException('EVIDENCE_SOURCE_PRINCIPAL_CHANGED');
         }
         MetadataToolingApiClient.ToolingQueryResult result = client.runBoundedQuery(
             QUERIES.get(metadataKind), previous == null ? null : previous.nextRecordsUrl
@@ -71,6 +82,7 @@ public with sharing class MetadataEvidenceSource {
         }
         SourcePage page = new SourcePage();
         page.orgId = orgId;
+        page.principalId = principalId;
         page.metadataKind = metadataKind;
         page.expectedTotal = result.totalSize;
         page.rowsRead = rowsRead;
@@ -81,6 +93,7 @@ public with sharing class MetadataEvidenceSource {
             validateProgress(previous, result.nextRecordsUrl, rowsRead);
             page.next = new Cursor();
             page.next.orgId = orgId;
+            page.next.principalId = principalId;
             page.next.metadataKind = metadataKind;
             page.next.apiVersion = MetadataToolingApiClient.sourceApiVersion();
             page.next.expectedTotal = result.totalSize;
@@ -125,11 +138,34 @@ public with sharing class MetadataEvidenceSource {
         return record;
     }
 
+    public MetadataEvidenceModel.Identity readFieldOwner(String tableEnumOrId) {
+        if (String.isBlank(tableEnumOrId) || !Pattern.matches('[A-Za-z0-9_]{1,255}', tableEnumOrId)) {
+            throw new SourceException('EVIDENCE_FIELD_OWNER_UNRESOLVED');
+        }
+        String orgId = verifiedOrg();
+        MetadataToolingApiClient.ToolingQueryResult result = client.runBoundedQuery(
+            'SELECT DurableId, QualifiedApiName, NamespacePrefix FROM EntityDefinition WHERE DurableId = \''
+                + String.escapeSingleQuotes(tableEnumOrId) + '\'', null
+        );
+        if (!result.done || result.totalSize != 1 || result.records.size() != 1) {
+            throw new SourceException('EVIDENCE_FIELD_OWNER_UNRESOLVED');
+        }
+        Map<String, Object> record = (Map<String, Object>) result.records[0];
+        requireText(record.get('QualifiedApiName'));
+        return MetadataEvidenceModel.identity(orgId, 'Object', (String) record.get('NamespacePrefix'),
+            (String) record.get('QualifiedApiName'), null);
+    }
+
     private String verifiedOrg() {
         String orgId = String.valueOf((Id) client.readOrganizationId());
         if (orgId != String.valueOf(UserInfo.getOrganizationId())) {
             throw new SourceException('EVIDENCE_SOURCE_ORG_MISMATCH');
         }
+        String actualPrincipal = client.readPrincipalId(orgId);
+        if (principalId != null && principalId != actualPrincipal) {
+            throw new SourceException('EVIDENCE_SOURCE_PRINCIPAL_CHANGED');
+        }
+        principalId = actualPrincipal;
         return orgId;
     }
 
@@ -175,7 +211,7 @@ public with sharing class MetadataEvidenceSource {
     private static void validateCursor(String metadataKind, Cursor cursor) {
         if (cursor != null && (cursor.metadataKind != metadataKind
             || cursor.apiVersion != MetadataToolingApiClient.sourceApiVersion()
-            || String.isBlank(cursor.orgId) || String.isBlank(cursor.nextRecordsUrl)
+            || String.isBlank(cursor.orgId) || String.isBlank(cursor.principalId) || String.isBlank(cursor.nextRecordsUrl)
             || cursor.expectedTotal == null || cursor.rowsRead == null || cursor.pagesRead == null
             || cursor.rowsRead < 1 || cursor.rowsRead >= cursor.expectedTotal
             || cursor.pagesRead < 1 || cursor.pagesRead > cursor.rowsRead)) {

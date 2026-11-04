@@ -5,6 +5,9 @@ public with sharing class MetadataSearchService {
 
     public class SearchResultRow {
         @AuraEnabled public Id usageId;
+        @AuraEnabled public String rowKey;
+        @AuraEnabled public Id evidenceGenerationId;
+        @AuraEnabled public String confidence;
         @AuraEnabled public String sourceMetadataName;
         @AuraEnabled public String sourceMetadataType;
         @AuraEnabled public String targetKey;
@@ -17,6 +20,12 @@ public with sharing class MetadataSearchService {
         public List<SearchResultRow> rows = new List<SearchResultRow>();
         public Map<String, Integer> sourceTypeCounts = new Map<String, Integer>();
         public Map<String, Integer> usageTypeCounts = new Map<String, Integer>();
+        public String evidenceStatus;
+        public String evidenceMessage;
+        public Id evidenceGenerationId;
+        public Boolean paused;
+        public Datetime lastVerified;
+        public String nextCursor;
     }
 
     public List<SearchResultRow> searchFieldUsage(String fieldApiName) {
@@ -32,6 +41,8 @@ public with sharing class MetadataSearchService {
         if (String.isBlank(normalizedInput)) {
             return new SearchFilterResult();
         }
+        if(MetadataEvidenceCapture.configured()) return evidenceRows('CustomField',normalizedInput,sourceMetadataTypes,usageTypes);
+        if(!MetadataEvidenceAuthorization.canReadHistoricalUsage()) return restrictedHistory();
 
         if (!Schema.sObjectType.Metadata_Usage__c.isAccessible()) {
             return new SearchFilterResult();
@@ -57,7 +68,7 @@ public with sharing class MetadataSearchService {
                 WHERE Usage_Type__c = 'UsesField'
                   AND (Target_Key__c = :targetKey
                        OR Match_Text__c = :normalizedInput)
-                ORDER BY Source_Type__c, Source_Key__c
+                WITH USER_MODE ORDER BY Source_Type__c, Source_Key__c
             ]
             : [
                 SELECT Id,
@@ -73,7 +84,7 @@ public with sharing class MetadataSearchService {
                   AND (Target_Key__c = :targetKey
                        OR Match_Text__c = :normalizedInput
                        OR Match_Text__c = :shortFieldName)
-                ORDER BY Source_Type__c, Source_Key__c
+                WITH USER_MODE ORDER BY Source_Type__c, Source_Key__c
             ];
 
         return filterRows(mapUsageRows(usageRecords), sourceMetadataTypes, usageTypes);
@@ -92,6 +103,8 @@ public with sharing class MetadataSearchService {
         if (String.isBlank(normalizedInput)) {
             return new SearchFilterResult();
         }
+        if(MetadataEvidenceCapture.configured()) return evidenceRows('Object',normalizedInput,sourceMetadataTypes,usageTypes);
+        if(!MetadataEvidenceAuthorization.canReadHistoricalUsage()) return restrictedHistory();
 
         if (!Schema.sObjectType.Metadata_Usage__c.isAccessible()) {
             return new SearchFilterResult();
@@ -110,7 +123,7 @@ public with sharing class MetadataSearchService {
             WHERE Usage_Type__c = 'UsesObject'
               AND (Target_Key__c = :('Object:' + normalizedInput)
                    OR Match_Text__c = :normalizedInput)
-            ORDER BY Source_Type__c, Source_Key__c
+            WITH USER_MODE ORDER BY Source_Type__c, Source_Key__c
         ];
 
         return filterRows(mapUsageRows(usageRecords), sourceMetadataTypes, usageTypes);
@@ -122,6 +135,7 @@ public with sharing class MetadataSearchService {
         for (Metadata_Usage__c usageRecord : usageRecords) {
             SearchResultRow row = new SearchResultRow();
             row.usageId = usageRecord.Id;
+            row.rowKey = String.valueOf(usageRecord.Id);
             row.sourceMetadataName = usageRecord.Source_Metadata__r != null
                 ? usageRecord.Source_Metadata__r.Name
                 : usageRecord.Source_Key__c;
@@ -171,5 +185,31 @@ public with sharing class MetadataSearchService {
 
     private static String normalizeInput(String inputText) {
         return String.isBlank(inputText) ? null : inputText.trim();
+    }
+    private static SearchFilterResult evidenceRows(String kind,String alias,List<String> sourceTypes,List<String> usageTypes) {
+        return evidencePage(kind,alias,null,sourceTypes,usageTypes);
+    }
+    private static SearchFilterResult restrictedHistory() {
+        SearchFilterResult result=new SearchFilterResult(); result.evidenceStatus='Restricted';
+        result.evidenceMessage='Historical metadata access is restricted; no usage conclusion is available.'; return result;
+    }
+    public static SearchFilterResult evidencePage(String kind,String alias,String cursor,List<String> sourceTypes,List<String> usageTypes) {
+        MetadataEvidenceReader.Result evidence=MetadataUsageEvidence.whereUsed(kind,alias,cursor,100,sourceTypes,usageTypes);
+        List<SearchResultRow> rows=new List<SearchResultRow>();
+        for(MetadataEvidenceReader.Hit hit:evidence.rows) {
+            SearchResultRow row=new SearchResultRow();
+            row.rowKey=hit.key; row.evidenceGenerationId=evidence.generationId; row.confidence=hit.confidence;
+            row.sourceMetadataName=hit.source.qualifiedName; row.sourceMetadataType=hit.source.kind;
+            row.targetKey=hit.target.kind+':'+hit.target.qualifiedName;
+            row.usageType='Uses'+hit.target.kind.replace('CustomField','Field'); row.matchText=hit.target.qualifiedName;
+            row.contextSnippet=hit.confidence+': '+hit.rule+' at '+hit.location;
+            rows.add(row);
+        }
+        SearchFilterResult result=filterRows(rows,null,null);
+        result.sourceTypeCounts=evidence.sourceTypeCounts; result.usageTypeCounts=evidence.usageTypeCounts;
+        result.evidenceStatus=evidence.status; result.evidenceMessage=evidence.message;
+        result.evidenceGenerationId=evidence.generationId; result.paused=evidence.paused;
+        result.lastVerified=evidence.lastVerified; result.nextCursor=evidence.nextCursor;
+        return result;
     }
 }

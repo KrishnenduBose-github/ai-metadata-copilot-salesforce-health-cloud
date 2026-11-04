@@ -1,5 +1,23 @@
 public with sharing class AiMetadataCopilotController {
     @AuraEnabled
+    public static AiMetadataCopilotModels.MetadataSearchResponse getEvidenceSearchPage(String kind,String alias,String cursor,
+        List<String> sourceTypes,List<String> usageTypes) {
+        return new AiAgentActionService().searchEvidencePage(kind,alias,cursor,sourceTypes,usageTypes);
+    }
+    @AuraEnabled
+    public static MetadataUsageEvidence.RunStatus getEvidenceStatus() { return MetadataUsageEvidence.status(); }
+    @AuraEnabled
+    public static List<MetadataUsageEvidence.RunStatus> getEvidenceHistory() { return MetadataUsageEvidence.history(); }
+    @AuraEnabled
+    public static void pauseEvidence() { MetadataUsageEvidence.pause(); }
+    @AuraEnabled
+    public static void recoverExpiredEvidenceRun() { MetadataUsageEvidence.recoverExpiredRun(); }
+    @AuraEnabled
+    public static MetadataEvidenceReader.Result getEvidenceUsagePage(String kind,String alias,String cursor,Integer pageSize,
+        List<String> sourceTypes,List<String> usageTypes) {
+        return MetadataUsageEvidence.whereUsed(kind,alias,cursor,pageSize,sourceTypes,usageTypes);
+    }
+    @AuraEnabled
     public static AiMetadataCopilotModels.RefreshResponse refreshMetadataIndex() {
         MetadataExtractionOrchestrator.RefreshRunResult result =
             new MetadataExtractionOrchestrator().refreshMetadata('Current Sandbox');

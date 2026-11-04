@@ -1,8 +1,22 @@
 public with sharing class AiAgentActionService {
+    public AiMetadataCopilotModels.MetadataSearchResponse searchEvidencePage(String kind,String alias,String cursor,
+        List<String> sourceTypes,List<String> usageTypes) {
+        MetadataSearchService.SearchFilterResult result=MetadataSearchService.evidencePage(kind,alias,cursor,sourceTypes,usageTypes);
+        AiMetadataCopilotModels.MetadataSearchResponse response=new AiMetadataCopilotModels.MetadataSearchResponse();
+        response.normalizedQueryText=alias; response.normalizedQueryType=kind=='Object'?'ObjectUsage':'FieldUsage';
+        response.summary=result.evidenceMessage; response.explanation=result.evidenceMessage;
+        response.evidenceStatus=result.evidenceStatus; response.evidenceGenerationId=result.evidenceGenerationId;
+        response.paused=result.paused; response.lastVerified=result.lastVerified; response.nextCursor=result.nextCursor;
+        response.matchedComponents=new AiPromptGroundingService().buildGroundedComponents(result.rows);
+        response.sourceTypeCounts=toFilterCounts(result.sourceTypeCounts); response.usageTypeCounts=toFilterCounts(result.usageTypeCounts);
+        response.severity='Unknown'; response.recommendations=new List<String>{'Review relevant coverage before drawing usage conclusions.'};
+        response.indexedCoverage=new List<String>{'ApexClass','Flow','CustomField'};
+        return response;
+    }
     @TestVisible
     private MetadataNormalizationService normalizationService;
     @TestVisible
-    private MetadataSearchService metadataSearchService;
+    private MetadataSearchService searchService;
     @TestVisible
     private MetadataImpactAnalysisService metadataImpactAnalysisService;
     @TestVisible
@@ -28,25 +42,25 @@ public with sharing class AiAgentActionService {
     @TestVisible
     private AiAgentActionService(
         MetadataNormalizationService normalizationService,
-        MetadataSearchService metadataSearchService,
+        MetadataSearchService searchService,
         MetadataExplainabilityService explainabilityService,
         AiPromptGroundingService promptGroundingService,
         AiGuardrailService guardrailService,
         AiResponseFormatter responseFormatter
     ) {
         this.normalizationService = normalizationService;
-        this.metadataSearchService = metadataSearchService;
+        this.searchService = searchService;
         this.explainabilityService = explainabilityService;
         this.promptGroundingService = promptGroundingService;
         this.guardrailService = guardrailService;
         this.responseFormatter = responseFormatter;
-        this.metadataImpactAnalysisService = new MetadataImpactAnalysisService(this.metadataSearchService);
+        this.metadataImpactAnalysisService = new MetadataImpactAnalysisService(this.searchService);
     }
 
     public AiMetadataCopilotModels.MetadataSearchResponse searchMetadata(
         AiMetadataCopilotModels.MetadataSearchRequest request
     ) {
-        MetadataLogger.info('AiAgentActionService', 'searchMetadata invoked: queryText=' + request.queryText + ', userPrompt=' + request.userPrompt);
+        MetadataLogger.info('AiAgentActionService', 'searchMetadata invoked.');
         AiMetadataCopilotModels.NaturalLanguageInterpretation interpretation;
 
         if (String.isBlank(request.queryText)) {
@@ -71,17 +85,17 @@ public with sharing class AiAgentActionService {
         }
 
         if (String.isBlank(request.queryText)) {
-            MetadataLogger.warn('AiAgentActionService', 'Normalization could not extract a metadata token from: ' + request.userPrompt);
+            MetadataLogger.warn('AiAgentActionService', 'Normalization could not extract a metadata token.');
             return emptySearchResponse('Could not identify a metadata token in your query. Try an explicit API name like Account.Industry or Patient_Status__c.');
         }
 
         MetadataSearchService.SearchFilterResult searchResult = 'ObjectUsage' == request.queryType
-            ? metadataSearchService.searchObjectUsageDetailed(
+            ? searchService.searchObjectUsageDetailed(
                 request.queryText,
                 request.sourceMetadataTypes,
                 request.usageTypes
             )
-            : metadataSearchService.searchFieldUsageDetailed(
+            : searchService.searchFieldUsageDetailed(
                 request.queryText,
                 request.sourceMetadataTypes,
                 request.usageTypes
@@ -108,8 +122,16 @@ public with sharing class AiAgentActionService {
         response.sourceTypeCounts = toFilterCounts(searchResult.sourceTypeCounts);
         response.usageTypeCounts = toFilterCounts(searchResult.usageTypeCounts);
         response.indexedCoverage = new List<String>{ 'ApexClass', 'Flow', 'CustomField' };
+        if(searchResult.evidenceStatus!=null) {
+            response.evidenceStatus=searchResult.evidenceStatus; response.evidenceGenerationId=searchResult.evidenceGenerationId;
+            response.paused=searchResult.paused; response.lastVerified=searchResult.lastVerified; response.nextCursor=searchResult.nextCursor;
+            response.summary=searchResult.evidenceMessage;
+            response.explanation=searchResult.evidenceMessage+' Counts describe the returned page; evidence does not establish deletion safety.';
+            response.score=null; response.severity='Unknown';
+            response.recommendations=new List<String>{'Review relevant coverage and provenance before drawing impact or unused conclusions.'};
+        }
 
-        MetadataLogger.info('AiAgentActionService', 'searchMetadata completed: ' + rows.size() + ' rows for ' + request.queryText);
+        MetadataLogger.info('AiAgentActionService', 'searchMetadata completed.');
         return response;
     }
 
@@ -127,7 +149,7 @@ public with sharing class AiAgentActionService {
     public AiMetadataCopilotModels.ImpactAnalysisResponse analyzeImpact(
         AiMetadataCopilotModels.ImpactAnalysisRequest request
     ) {
-        MetadataLogger.info('AiAgentActionService', 'analyzeImpact invoked: queryText=' + request.queryText + ', userPrompt=' + request.userPrompt);
+        MetadataLogger.info('AiAgentActionService', 'analyzeImpact invoked.');
         AiMetadataCopilotModels.NaturalLanguageInterpretation interpretation;
 
         if (String.isBlank(request.queryText)) {
@@ -149,13 +171,15 @@ public with sharing class AiAgentActionService {
         }
 
         if (String.isBlank(request.queryText)) {
-            MetadataLogger.warn('AiAgentActionService', 'Normalization could not extract impact token from: ' + request.userPrompt);
+            MetadataLogger.warn('AiAgentActionService', 'Normalization could not extract an impact token.');
             return emptyImpactResponse('Could not identify a metadata token for impact analysis. Use explicit API name syntax.');
         }
 
-        List<MetadataSearchService.SearchResultRow> rows = 'ObjectUsage' == request.queryType
-            ? metadataSearchService.searchObjectUsage(request.queryText)
-            : metadataSearchService.searchFieldUsage(request.queryText);
+        MetadataSearchService.SearchFilterResult impactSearch='ObjectUsage'==request.queryType
+            ?searchService.searchObjectUsageDetailed(request.queryText,null,null)
+            :searchService.searchFieldUsageDetailed(request.queryText,null,null);
+        if(impactSearch.evidenceStatus!=null&&impactSearch.evidenceStatus!='VerifiedEvidence') return emptyImpactResponse(impactSearch.evidenceMessage,interpretation);
+        List<MetadataSearchService.SearchResultRow> rows=impactSearch.rows;
         MetadataImpactAnalysisService.ImpactSummaryResult summaryResult = 'ObjectUsage' == request.queryType
             ? metadataImpactAnalysisService.analyzeObjectUsage(rows, request.queryText)
             : metadataImpactAnalysisService.analyzeFieldUsage(rows, request.queryText);
@@ -190,8 +214,13 @@ public with sharing class AiAgentActionService {
             null,
             false
         );
+        if(MetadataEvidenceCapture.configured()) {
+            response.summary=summaryResult.summary; response.severity='Unknown'; response.score=null;
+            response.explanation='Impact uses the same published evidence generation as Search. Relevant coverage remains unknown; this is not an impact-complete or deletion-safe result.';
+            response.deploymentCautions=new List<String>{'Review dynamic and unsupported reference coverage before change.'};
+        }
 
-        MetadataLogger.info('AiAgentActionService', 'analyzeImpact completed: ' + rows.size() + ' rows for ' + request.queryText);
+        MetadataLogger.info('AiAgentActionService', 'analyzeImpact completed.');
         return response;
     }
 
@@ -207,8 +236,8 @@ public with sharing class AiAgentActionService {
             new AiMetadataCopilotModels.MetadataSearchResponse();
         empty.normalizedQueryType = 'FieldUsage';
         empty.matchedComponents = new List<AiMetadataCopilotModels.MatchedComponent>();
-        empty.score = 0;
-        empty.severity = 'Low';
+        empty.score = null;
+        empty.severity = 'Unknown';
         empty.summary = message;
         empty.explanation = 'Use Direct API Name mode with explicit field or object names for reliable results.';
         empty.recommendations = new List<String>{
@@ -246,8 +275,8 @@ public with sharing class AiAgentActionService {
         AiMetadataCopilotModels.ImpactAnalysisResponse empty =
             new AiMetadataCopilotModels.ImpactAnalysisResponse();
         empty.summary = message;
-        empty.severity = 'Low';
-        empty.score = 0;
+        empty.severity = 'Unknown';
+        empty.score = null;
         empty.explanation = 'Use Direct API Name mode with explicit field or object names for reliable results.';
         empty.impactedComponents = new List<AiMetadataCopilotModels.MatchedComponent>();
         empty.deploymentCautions = new List<String>();
@@ -308,6 +337,7 @@ public with sharing class AiAgentActionService {
             ? 'No grounded optimization findings were detected in this scan.'
             : 'Findings use legacy unverified history and freshly extracted Apex/Flow excerpts.';
         response.explanation += ' Unused candidates are unavailable until relevant verified coverage exists.';
+        if(MetadataEvidenceCapture.configured()) response.explanation+=' Other scanner findings use separate fresh extraction and are not published usage evidence.';
         if (!persistenceWarnings.isEmpty()) {
             response.explanation += ' ' + String.join(persistenceWarnings, ' ');
         }

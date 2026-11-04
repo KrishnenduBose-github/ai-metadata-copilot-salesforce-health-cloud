@@ -1,0 +1,10 @@
+{
+  "name": "salesforce-metadata-navigator",
+  "private": true,
+  "scripts": {
+    "test:lwc": "sfdx-lwc-jest -- --runInBand"
+  },
+  "devDependencies": {
+    "@salesforce/sfdx-lwc-jest": "7.9.0"
+  }
+}

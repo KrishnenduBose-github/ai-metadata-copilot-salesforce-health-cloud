@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Generation__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <label>Generation</label>
+    <referenceTo>Metadata_Evidence_Generation__c</referenceTo>
+    <relationshipLabel>Saved Evidence References</relationshipLabel>
+    <relationshipName>Saved_Evidence_References</relationshipName>
+    <required>true</required>
+    <type>Lookup</type>
+</CustomField>

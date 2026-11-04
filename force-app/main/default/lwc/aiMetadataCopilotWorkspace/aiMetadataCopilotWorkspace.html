@@ -114,12 +114,12 @@
                     </template>
 
                     <template if:true={hasSearchResults}>
-                        <lightning-datatable key-field="usageId" data={searchResponse.matchedComponents} columns={searchColumns} hide-checkbox-column></lightning-datatable>
+                        <lightning-datatable key-field="rowKey" data={searchResponse.matchedComponents} columns={searchColumns} hide-checkbox-column enable-infinite-loading={hasMoreSearchResults} onloadmore={handleLoadMoreSearch}></lightning-datatable>
                     </template>
 
                     <template if:true={searchResponse}>
                         <template if:false={hasSearchResults}>
-                            <div class="empty-state">No matching relationships. Try a different API name or refresh metadata.</div>
+                            <div class="empty-state">{searchEmptyMessage}</div>
                         </template>
                     </template>
                 </div>

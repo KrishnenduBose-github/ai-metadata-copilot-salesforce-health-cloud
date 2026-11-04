@@ -9,6 +9,9 @@ public with sharing class AiPromptGroundingService {
             AiMetadataCopilotModels.MatchedComponent component =
                 new AiMetadataCopilotModels.MatchedComponent();
             component.usageId = row.usageId;
+            component.rowKey = row.rowKey==null?String.valueOf(row.usageId):row.rowKey;
+            component.evidenceGenerationId = row.evidenceGenerationId;
+            component.confidence = row.confidence;
             component.metadataKey = row.targetKey;
             component.metadataName = row.sourceMetadataName;
             component.metadataType = row.sourceMetadataType;

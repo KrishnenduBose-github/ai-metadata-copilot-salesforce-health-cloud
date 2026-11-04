@@ -1,0 +1,721 @@
+public without sharing class MetadataEvidenceCapture {
+    public class CaptureException extends Exception {}
+    @TestVisible private static Boolean writing=false;
+    public static Boolean internalWrite() { return writing; }
+    private static final List<String> KINDS=new List<String>{'ApexClass','Flow','CustomField'};
+    private static final List<String> STAGES=new List<String>{'ENUMERATE','NORMALIZE','ANALYZE','COMPACT','VERIFYCOMPACTION','INDEX','REVALIDATE','RECOUNT','VERIFY','VERIFYINDEX','PUBLISH'};
+
+    public class State {
+        public String apiVersion=MetadataToolingApiClient.sourceApiVersion();
+        public String claimedJobId;
+        public String principalId;
+        public Integer kind=0;
+        public Integer sourceCount=0;
+        public Integer rowsUsed=0;
+        public Integer maxItems;
+        public Integer maxRows;
+        public MetadataEvidenceSource.Cursor cursor;
+        public Map<String,String> verified=new Map<String,String>();
+        public Map<String,Integer> counts=new Map<String,Integer>();
+        public Integer identities=0;
+        public Integer observations=0;
+        public Integer relationships=0;
+        public Integer ambiguities=0;
+        public Set<String> verifiedBuckets=new Set<String>();
+    }
+    private class Prepared {
+        public List<Metadata_Evidence_Part__c> rows=new List<Metadata_Evidence_Part__c>();
+        public Metadata_Evidence_Part__c primary;
+        public String expectedDigest;
+        public State enumeration;
+        public Set<String> identityKeys=new Set<String>();
+        public Integer observations=0;
+        public Integer relationships=0;
+        public Integer ambiguities=0;
+    }
+
+    public static Boolean configured() {
+        String orgId=UserInfo.getOrganizationId();
+        return [SELECT COUNT() FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId]>0;
+    }
+
+    public static Id request() {
+        MetadataEvidenceAuthorization.requireAdministrator();
+        Id visible=MetadataEvidenceAuthorization.visibleControl();
+        Metadata_Evidence_Control__c control=lockControl(visible);
+        requireEnabled(control);
+        if(control.Active_Run__c!=null) {
+            Metadata_Evidence_Run__c active=run(control.Active_Run__c);
+            if(active.Status__c=='Incomplete'||active.Status__c=='Published'||expired(control,active)||workerFailed(active)) {
+                throw new CaptureException('EVIDENCE_MANUAL_RECOVERY_REQUIRED');
+            }
+            return active.Id;
+        }
+        Map<String,Object> policy;
+        try { policy=(Map<String,Object>)JSON.deserializeUntyped(control.Policy__c); }
+        catch(JSONException invalid) { throw new CaptureException('EVIDENCE_POLICY_REQUIRED'); }
+        if(policy==null||String.isBlank(control.Policy_Version__c)||control.Scope_Version__c!=MetadataEvidenceModel.VERSION
+            || !(policy.get('maxItems') instanceof Integer)||!(policy.get('maxStagingRows') instanceof Integer)) {
+            throw new CaptureException('EVIDENCE_POLICY_REQUIRED');
+        }
+        State state=new State();
+        state.maxItems=(Integer)policy.get('maxItems');
+        state.maxRows=(Integer)policy.get('maxStagingRows');
+        if(state.maxItems<1||state.maxItems>512||state.maxRows<state.maxItems||state.maxRows>2000) {
+            throw new CaptureException('EVIDENCE_POLICY_INVALID');
+        }
+        if(!capacity(control,state.maxRows*2)) throw new CaptureException('EVIDENCE_STORAGE_BLOCKED');
+        Savepoint before=Database.setSavepoint();
+        try {
+            control.Fence__c=(control.Fence__c==null?0:control.Fence__c)+1;
+            Metadata_Evidence_Run__c evidenceRun=new Metadata_Evidence_Run__c(
+                Run_Key__c=nonce(),Org_Id__c=UserInfo.getOrganizationId(),Control__c=control.Id,
+                Status__c='Queued',Stage__c='ENUMERATE',Fence__c=control.Fence__c,
+                Worker_Token__c=nonce(),Requested_By__c=UserInfo.getUserId(),
+                Started_At__c=System.now(),Heartbeat_At__c=System.now(),
+                Correlation_Id__c=nonce(),Continuation__c=JSON.serialize(state)
+            );
+            save(evidenceRun);
+            Metadata_Evidence_Generation__c generation=new Metadata_Evidence_Generation__c(
+                Generation_Key__c=nonce(),Org_Id__c=UserInfo.getOrganizationId(),Run__c=evidenceRun.Id,
+                Status__c='Staging',Schema_Version__c=MetadataEvidenceModel.VERSION,Rule_Version__c=MetadataEvidenceModel.VERSION,
+                Capture_Started_At__c=System.now(),Declared_Scope__c=JSON.serialize(KINDS)
+            );
+            save(generation);
+            evidenceRun.Generation__c=generation.Id;
+            save(evidenceRun);
+            control.Active_Run__c=evidenceRun.Id;
+            control.Reserved_KB__c=state.maxRows*2;
+            save(control);
+            enqueue(evidenceRun);
+            return evidenceRun.Id;
+        } catch(Exception failure) {
+            Database.rollback(before);
+            throw failure;
+        }
+    }
+
+    public static void pause() {
+        MetadataEvidenceAuthorization.requireAdministrator();
+        Metadata_Evidence_Control__c control=lockControl(MetadataEvidenceAuthorization.visibleControl());
+        control.Paused__c=true;
+        if(control.Active_Run__c!=null) endIncomplete(control,run(control.Active_Run__c),'EVIDENCE_PAUSED');
+        else save(control);
+    }
+
+    public static void recover() {
+        MetadataEvidenceAuthorization.requireAdministrator();
+        Metadata_Evidence_Control__c control=lockControl(MetadataEvidenceAuthorization.visibleControl());
+        if(control.Active_Run__c==null) throw new CaptureException('EVIDENCE_NO_ACTIVE_RUN');
+        Metadata_Evidence_Run__c active=run(control.Active_Run__c);
+        if(!expired(control,active)&&!workerFailed(active)) throw new CaptureException('EVIDENCE_RUN_NOT_EXPIRED');
+        endIncomplete(control,active,'EVIDENCE_MANUAL_RECOVERY');
+    }
+
+    public static List<SObject> workItems(Id runId,String stage,String jobId) {
+        MetadataEvidenceAuthorization.requireAdministrator();
+        Metadata_Evidence_Run__c evidenceRun=run(runId);
+        assertWorker(evidenceRun,stage,jobId);
+        Metadata_Evidence_Control__c control=lockControl(evidenceRun.Control__c);
+        assertOwnership(control,evidenceRun);
+        State claimed=state(evidenceRun); claimed.claimedJobId=jobId;
+        evidenceRun.Continuation__c=serialized(claimed); evidenceRun.Heartbeat_At__c=System.now(); save(evidenceRun);
+        if(stage=='ENUMERATE'||stage=='RECOUNT'||stage=='PUBLISH') return new List<SObject>{evidenceRun};
+        if(stage=='INDEX'||stage=='VERIFYINDEX') {
+            List<SObject> buckets=new List<SObject>();
+            for(Integer index=0;index<16;index++) buckets.add(new Metadata_Evidence_Part__c(Bucket__c='0123456789abcdef'.substring(index,index+1)));
+            return buckets;
+        }
+        Id generation=evidenceRun.Generation__c;
+        String filter=stage=='VERIFY'?'Part_Kind__c != \'Work\'':'Part_Kind__c = \'Work\' AND Sequence__c = 0';
+        List<SObject> records=Database.query('SELECT Id FROM Metadata_Evidence_Part__c WHERE Generation__c = :generation AND '+filter+' ORDER BY Id LIMIT 2001');
+        if(records.size()>2000) throw new CaptureException('EVIDENCE_WORK_BUDGET');
+        return records;
+    }
+
+    public static void executeWork(Id runId,String stage,SObject item,String jobId) {
+        MetadataEvidenceAuthorization.requireAdministrator();
+        Metadata_Evidence_Run__c evidenceRun=run(runId);
+        assertWorker(evidenceRun,stage,jobId);
+        Metadata_Evidence_Generation__c generation=generation(evidenceRun.Generation__c);
+        State state=state(evidenceRun);
+        if(generation.Schema_Version__c!=MetadataEvidenceModel.VERSION||generation.Rule_Version__c!=MetadataEvidenceModel.VERSION
+            ||state.apiVersion!=MetadataToolingApiClient.sourceApiVersion()) throw new CaptureException('EVIDENCE_INCOMPATIBLE');
+        if(stage=='PUBLISH') { publish(evidenceRun,generation,state); return; }
+        String expectedContinuation=evidenceRun.Continuation__c;
+        Prepared prepared=prepare(evidenceRun,generation,state,stage,item);
+        Metadata_Evidence_Control__c control=lockControl(evidenceRun.Control__c);
+        evidenceRun=run(runId);
+        assertWorker(evidenceRun,stage,jobId);
+        assertOwnership(control,evidenceRun);
+        State current=state(evidenceRun);
+        if(prepared.primary!=null) {
+            Metadata_Evidence_Part__c latest=part(prepared.primary.Id);
+            if(latest.Payload_Digest__c!=prepared.expectedDigest) throw new CaptureException('EVIDENCE_WORK_RECEIPT_CHANGED');
+        }
+        if(prepared.enumeration!=null && evidenceRun.Continuation__c!=expectedContinuation) {
+            throw new CaptureException('EVIDENCE_ENUMERATION_RECEIPT_CHANGED');
+        }
+        Integer inserted=0;
+        for(Metadata_Evidence_Part__c row:prepared.rows) if(row.Id==null) inserted++;
+        if(current.rowsUsed+inserted>current.maxRows||!capacity(control,inserted*2)) throw new CaptureException('EVIDENCE_STORAGE_BLOCKED');
+        Savepoint before=Database.setSavepoint();
+        try {
+            if(!prepared.rows.isEmpty()) saveParts(prepared.rows);
+            if(prepared.enumeration!=null) current=prepared.enumeration;
+            evidenceRun.Retrieval_Principal__c=current.principalId;
+            current.rowsUsed+=inserted;
+            if(stage=='VERIFY') {
+                Metadata_Evidence_Part__c verified=part((Id)item.get('Id'));
+                if(current.verified.containsKey(verified.Part_Key__c)) return;
+                Set<String> identities=identityReceipt(evidenceRun);
+                for(String key:prepared.identityKeys) if(!identities.add(key)) throw new CaptureException('EVIDENCE_DUPLICATE_CAPTURED_IDENTITY');
+                List<String> ordered=new List<String>(identities); ordered.sort();
+                String encoded=ordered.isEmpty()?'':EncodingUtil.base64Encode(EncodingUtil.convertFromHex(String.join(ordered,'')));
+                evidenceRun.Counters__c=JSON.serialize(new Map<String,Object>{'identities'=>encoded});
+                if(evidenceRun.Counters__c.length()>30000) throw new CaptureException('EVIDENCE_RECEIPT_BUDGET');
+                current.identities+=prepared.identityKeys.size();
+                current.observations+=prepared.observations;
+                current.relationships+=prepared.relationships;
+                current.ambiguities+=prepared.ambiguities;
+                current.verified.put(verified.Part_Key__c,verified.Payload_Digest__c);
+            }
+            if(stage=='VERIFYINDEX') current.verifiedBuckets.add((String)item.get('Bucket__c'));
+            evidenceRun.Continuation__c=serialized(current);
+            evidenceRun.Heartbeat_At__c=System.now();
+            evidenceRun.Status__c=statusFor(stage);
+            save(evidenceRun);
+            control.Reserved_KB__c=Math.max(0,(current.maxRows-current.rowsUsed)*2);
+            save(control);
+        } catch(Exception failure) { Database.rollback(before); throw failure; }
+    }
+
+    public static void advance(Id runId,String stage,String jobId) {
+        MetadataEvidenceAuthorization.requireAdministrator();
+        Metadata_Evidence_Run__c evidenceRun=run(runId);
+        if(evidenceRun.Status__c=='Incomplete'||evidenceRun.Status__c=='Published') return;
+        assertWorker(evidenceRun,stage,jobId);
+        Metadata_Evidence_Control__c control=lockControl(evidenceRun.Control__c);
+        assertOwnership(control,evidenceRun);
+        State current=state(evidenceRun);
+        if((stage=='ENUMERATE'||stage=='RECOUNT')&&current.kind<3) { enqueue(evidenceRun); return; }
+        if(stage=='NORMALIZE'||stage=='ANALYZE'||stage=='REVALIDATE'||stage=='RECOUNT') {
+            String expected=stage=='NORMALIZE'?'normalized':stage=='ANALYZE'?'analyzed':stage=='REVALIDATE'?'revalidated':'recounted';
+            Integer sources=0;
+            for(Metadata_Evidence_Part__c row:primaryParts(evidenceRun.Generation__c,current.maxItems+100)) {
+                if(row.Metadata_Kind__c=='Object') continue;
+                if((String)header(row).get('phase')!=expected) throw new CaptureException('EVIDENCE_STAGE_INCOMPLETE');
+                sources++;
+            }
+            if(sources!=current.sourceCount) throw new CaptureException('EVIDENCE_SOURCE_COUNT_MISMATCH');
+        }
+        Integer next=STAGES.indexOf(stage)+1;
+        if(next>=STAGES.size()) return;
+        evidenceRun.Stage__c=STAGES[next];
+        if(evidenceRun.Stage__c=='RECOUNT') { current.kind=0; current.cursor=null; }
+        evidenceRun.Status__c=statusFor(evidenceRun.Stage__c);
+        evidenceRun.Continuation__c=serialized(current);
+        save(evidenceRun);
+        enqueue(evidenceRun);
+    }
+
+    public static void fail(Id runId,String jobId) {
+        fail(runId,jobId,null);
+    }
+    public static void fail(Id runId,String jobId,Exception failure) {
+        MetadataEvidenceAuthorization.requireAdministrator();
+        Metadata_Evidence_Run__c evidenceRun=run(runId);
+        if(evidenceRun.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())||evidenceRun.Requested_By__c!=UserInfo.getUserId()
+            ||evidenceRun.Job_Id__c!=jobId||evidenceRun.Status__c=='Published'||evidenceRun.Status__c=='Incomplete') return;
+        Metadata_Evidence_Control__c control=lockControl(evidenceRun.Control__c);
+        String reason='EVIDENCE_STAGE_FAILED';
+        if(failure!=null&&!String.isBlank(failure.getMessage())&&Pattern.matches('(EVIDENCE|TOOLING)_[A-Z0-9_]{1,60}',failure.getMessage())) reason=failure.getMessage();
+        if(failure instanceof DmlException) {
+            DmlException rejected=(DmlException)failure;
+            reason='EVIDENCE_PERSISTENCE_FAILED';
+            for(Integer index=0;index<rejected.getNumDml();index++) {
+                if(rejected.getDmlType(index)==StatusCode.DUPLICATE_VALUE) reason='EVIDENCE_DUPLICATE_IDENTITY';
+                if(rejected.getDmlType(index)==StatusCode.STORAGE_LIMIT_EXCEEDED) reason='EVIDENCE_STORAGE_BLOCKED';
+            }
+        }
+        if(control.Active_Run__c==runId&&control.Fence__c==evidenceRun.Fence__c) endIncomplete(control,evidenceRun,reason);
+    }
+
+    private static Prepared prepare(Metadata_Evidence_Run__c evidenceRun,Metadata_Evidence_Generation__c generation,
+        State current,String stage,SObject item) {
+        Prepared prepared=new Prepared();
+        if(stage=='ENUMERATE'||stage=='RECOUNT') {
+            MetadataEvidenceSource.SourcePage page=new MetadataEvidenceSource(current.principalId).readPage(KINDS[current.kind],current.cursor);
+            current.principalId=page.principalId;
+            if(stage=='ENUMERATE') current.counts.put(KINDS[current.kind],page.expectedTotal);
+            for(Object raw:page.records) {
+                Map<String,Object> summary=(Map<String,Object>)raw;
+                String key=workKey(generation.Generation_Key__c,KINDS[current.kind],(String)summary.get('Id'));
+                if(stage=='ENUMERATE') {
+                    if(current.sourceCount>=current.maxItems) throw new CaptureException('EVIDENCE_INVENTORY_BUDGET');
+                    Metadata_Evidence_Part__c row=MetadataEvidencePacking.part(generation.Id,generation.Generation_Key__c,'Work',key,null,0,
+                        new List<Object>{new Map<String,Object>{'summary'=>summary,'phase'=>'enumerated'}});
+                    row.Part_Key__c=key;
+                    row.Metadata_Kind__c=KINDS[current.kind];
+                    prepared.rows.add(row);
+                    current.sourceCount++;
+                } else {
+                    List<Metadata_Evidence_Part__c> found=[SELECT Id,Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c WHERE Part_Key__c=:key AND Generation__c=:generation.Id];
+                    if(found.size()!=1) throw new CaptureException('EVIDENCE_SOURCE_MEMBERSHIP_CHANGED');
+                    Map<String,Object> captured=header(found[0]);
+                    if(!MetadataEvidenceModel.canonicalJson(summary).equals(MetadataEvidenceModel.canonicalJson(captured.get('summary')))
+                        ||(String)captured.get('phase')!='revalidated') throw new CaptureException('EVIDENCE_SOURCE_CHANGED');
+                    captured.put('phase','recounted');
+                    replace(found[0],captured);
+                    prepared.rows.add(found[0]);
+                }
+            }
+            current.cursor=page.next;
+            if(page.enumerationFinished) {
+                if(stage=='RECOUNT'&&current.counts.get(KINDS[current.kind])!=page.rowsRead) throw new CaptureException('EVIDENCE_SOURCE_COUNT_MISMATCH');
+                current.kind++;
+            }
+            if(stage=='ENUMERATE'&&current.kind==3) prepared.rows.add(MetadataEvidencePacking.part(generation.Id,generation.Generation_Key__c,
+                'Coverage',null,null,0,new List<Object>{new Map<String,Object>{'counts'=>current.counts,
+                'enumeration'=>'AllDeclaredPagesRetrieved','relationships'=>'Unknown','negativeClaimsAllowed'=>false,
+                'rules'=>new List<String>{'Apex.Text','Field.ReferenceTo','Field.FormulaText','Flow.RecordObject','Flow.RecordField'}}}));
+            prepared.enumeration=current;
+            return prepared;
+        }
+        if(stage=='INDEX') { prepared.rows.addAll(indexBucket(generation,(String)item.get('Bucket__c'),current)); return prepared; }
+        if(stage=='VERIFYINDEX') {
+            String bucket=(String)item.get('Bucket__c');
+            Map<String,String> expected=new Map<String,String>();
+            for(Metadata_Evidence_Part__c row:indexBucket(generation,bucket,current)) expected.put(row.Part_Key__c,row.Payload_Digest__c);
+            List<Metadata_Evidence_Part__c> actual=[SELECT Part_Key__c,Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c
+                WHERE Generation__c=:generation.Id AND Bucket__c=:bucket AND Part_Kind__c IN ('IncomingIndex','NameIndex') LIMIT 2001];
+            if(actual.size()!=expected.size()) throw new CaptureException('EVIDENCE_INDEX_MEMBERSHIP_MISMATCH');
+            for(Metadata_Evidence_Part__c row:actual) {
+                MetadataEvidencePacking.unpack(row.Payload__c,row.Payload_Digest__c);
+                if(expected.get(row.Part_Key__c)!=row.Payload_Digest__c) throw new CaptureException('EVIDENCE_INDEX_MEMBERSHIP_MISMATCH');
+            }
+            return prepared;
+        }
+        Metadata_Evidence_Part__c source=part((Id)item.get('Id'));
+        if(stage=='VERIFY') {
+            List<Object> entries=MetadataEvidencePacking.unpack(source.Payload__c,source.Payload_Digest__c);
+            if(entries.size()!=source.Entry_Count__c||source.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())) {
+                throw new CaptureException('EVIDENCE_READBACK_MISMATCH');
+            }
+            Map<String,String> captured=new Map<String,String>();
+            for(MetadataEvidenceModel.Identity identity:catalog(generation.Id,current)) captured.put(identity.key,MetadataEvidenceModel.captured(identity));
+            for(Object raw:entries) {
+                if(!(raw instanceof Map<String,Object>)) throw new CaptureException('EVIDENCE_READBACK_MISMATCH');
+                Map<String,Object> entry=(Map<String,Object>)raw;
+                if(source.Part_Kind__c=='Item'||source.Part_Kind__c=='ObjectCatalog') {
+                    if((String)entry.get('type')=='identity') {
+                        MetadataEvidenceModel.Identity identity=(MetadataEvidenceModel.Identity)JSON.deserialize(JSON.serialize(entry.get('identity')),MetadataEvidenceModel.Identity.class);
+                        if(identity==null||!MetadataEvidenceModel.captured(identity).equals(captured.get(identity.key))||!prepared.identityKeys.add(identity.key)) {
+                            throw new CaptureException('EVIDENCE_IDENTITY_COLLISION');
+                        }
+                    } else {
+                        MetadataEvidenceModel.Observation observation=(MetadataEvidenceModel.Observation)JSON.deserialize(JSON.serialize(entry.get('observation')),MetadataEvidenceModel.Observation.class);
+                        if(observation==null||!captured.containsKey(observation.sourceKey)||observation.candidates.isEmpty()) throw new CaptureException('EVIDENCE_ORPHAN_OBSERVATION');
+                        for(String target:observation.candidates) if(!captured.containsKey(target)) throw new CaptureException('EVIDENCE_ORPHAN_OBSERVATION');
+                        prepared.observations++;
+                        if(observation.classification=='Ambiguous') prepared.ambiguities++;
+                    }
+                } else if(source.Part_Kind__c=='IncomingIndex') {
+                    if(!captured.containsKey((String)entry.get('source'))||!captured.containsKey((String)entry.get('target'))) throw new CaptureException('EVIDENCE_ORPHAN_INDEX');
+                    if((String)entry.get('confidence')!='Ambiguous') prepared.relationships++;
+                } else if(source.Part_Kind__c=='NameIndex') {
+                    MetadataEvidenceModel.Identity identity=(MetadataEvidenceModel.Identity)JSON.deserialize(JSON.serialize(entry.get('identity')),MetadataEvidenceModel.Identity.class);
+                    if(identity==null||!MetadataEvidenceModel.captured(identity).equals(captured.get(identity.key))) throw new CaptureException('EVIDENCE_ORPHAN_INDEX');
+                }
+            }
+            return prepared;
+        }
+        Map<String,Object> captured=header(source);
+        MetadataEvidenceModel.Identity identity=captured.get('identity')==null?null:
+            (MetadataEvidenceModel.Identity)JSON.deserialize(JSON.serialize(captured.get('identity')),MetadataEvidenceModel.Identity.class);
+        if(source.Metadata_Kind__c=='Object') {
+            if(stage=='COMPACT') prepared.rows.addAll(compact(generation,source.Source_Key__c,current));
+            if(stage=='VERIFYCOMPACTION') verifyCompaction(generation.Id,source.Source_Key__c,current);
+            return prepared;
+        }
+        prepared.primary=source;
+        prepared.expectedDigest=source.Payload_Digest__c;
+        Map<String,Object> summary=(Map<String,Object>)captured.get('summary');
+        if(stage=='COMPACT') {
+            if(source.Metadata_Kind__c!='CustomField') prepared.rows.addAll(compact(generation,source.Source_Key__c,current));
+            return prepared;
+        }
+        if(stage=='VERIFYCOMPACTION') {
+            if(source.Metadata_Kind__c!='CustomField') verifyCompaction(generation.Id,source.Source_Key__c,current);
+            return prepared;
+        }
+        if(String.isBlank(current.principalId)) throw new CaptureException('EVIDENCE_PRINCIPAL_REQUIRED');
+        MetadataEvidenceSource sourceReader=new MetadataEvidenceSource(current.principalId);
+        Map<String,Object> definition=sourceReader.readDefinition(source.Metadata_Kind__c,(String)summary.get('Id'));
+        if((String)definition.get('LastModifiedDate')!=(String)summary.get('LastModifiedDate')) throw new CaptureException('EVIDENCE_SOURCE_CHANGED');
+        String fingerprint=MetadataEvidenceModel.digest(MetadataEvidenceModel.canonicalJson(definition));
+        if(stage=='NORMALIZE') {
+            MetadataEvidenceModel.Identity owner;
+            if(source.Metadata_Kind__c=='CustomField') owner=sourceReader.readFieldOwner((String)summary.get('TableEnumOrId'));
+            identity=MetadataEvidenceModel.normalize(UserInfo.getOrganizationId(),source.Metadata_Kind__c,summary,definition,owner);
+            source.Source_Key__c=owner==null?identity.key:owner.key;
+            source.Canonical_Identity__c=MetadataEvidenceModel.canonical(identity);
+            source.Qualified_Name__c=identity.qualifiedName;
+            captured.put('identity',identity);
+            captured.put('fingerprint',fingerprint);
+            captured.put('phase','normalized');
+            if(owner!=null) {
+                String ownerPartKey=workKey(generation.Generation_Key__c,'Object',owner.key);
+                List<Metadata_Evidence_Part__c> owners=[SELECT Canonical_Identity__c,Metadata_Kind__c FROM Metadata_Evidence_Part__c
+                    WHERE Part_Key__c=:ownerPartKey AND Generation__c=:generation.Id];
+                if(!owners.isEmpty()&&(owners.size()!=1||owners[0].Metadata_Kind__c!='Object'
+                    ||!MetadataEvidenceModel.canonical(owner).equals(owners[0].Canonical_Identity__c))) throw new CaptureException('EVIDENCE_IDENTITY_COLLISION');
+                if(owners.isEmpty()) {
+                    Metadata_Evidence_Part__c row=MetadataEvidencePacking.part(generation.Id,generation.Generation_Key__c,'Work',owner.key,null,0,
+                        new List<Object>{new Map<String,Object>{'identity'=>owner,'phase'=>'owner'}});
+                    row.Part_Key__c=ownerPartKey;
+                    row.Metadata_Kind__c='Object';
+                    row.Canonical_Identity__c=MetadataEvidenceModel.canonical(owner);
+                    prepared.rows.add(row);
+                }
+            }
+        } else {
+            if(fingerprint!=(String)captured.get('fingerprint')) throw new CaptureException('EVIDENCE_SOURCE_CHANGED');
+            if(stage=='REVALIDATE') captured.put('phase','revalidated');
+            else if(stage=='ANALYZE') {
+                List<MetadataEvidenceModel.Identity> catalog=catalog(generation.Id,current);
+                List<MetadataEvidenceModel.Observation> observations=MetadataEvidenceModel.observe(identity,definition,MetadataEvidenceModel.aliases(catalog));
+                List<Object> entries=new List<Object>();
+                for(MetadataEvidenceModel.Observation observation:observations) entries.add(new Map<String,Object>{'type'=>'observation','observation'=>observation});
+                Integer sequence=1;
+                for(String payload:MetadataEvidencePacking.pack(entries)) {
+                    List<Object> subset=(List<Object>)JSON.deserializeUntyped(payload);
+                    Metadata_Evidence_Part__c row=MetadataEvidencePacking.part(generation.Id,generation.Generation_Key__c,'Work',source.Source_Key__c,null,sequence++,subset);
+                    row.Part_Key__c=MetadataEvidenceModel.digest(source.Part_Key__c+':observations:'+sequence);
+                    row.Metadata_Kind__c=identity.kind;
+                    prepared.rows.add(row);
+                }
+                captured.put('phase','analyzed');
+            }
+        }
+        replace(source,captured);
+        prepared.rows.add(source);
+        return prepared;
+    }
+
+    private static List<Metadata_Evidence_Part__c> compact(Metadata_Evidence_Generation__c generation,String groupKey,State current) {
+        List<Metadata_Evidence_Part__c> work=[SELECT Id,Payload__c,Payload_Digest__c,Sequence__c,Metadata_Kind__c FROM Metadata_Evidence_Part__c
+            WHERE Generation__c=:generation.Id AND Part_Kind__c='Work' AND Source_Key__c=:groupKey ORDER BY Part_Key__c LIMIT 2001];
+        if(work.size()>current.maxRows) throw new CaptureException('EVIDENCE_WORK_BUDGET');
+        List<Object> entries=new List<Object>();
+        Boolean objectCatalog=false;
+        for(Metadata_Evidence_Part__c row:work) {
+            if(row.Sequence__c==0) {
+                Map<String,Object> value=header(row);
+                entries.add(new Map<String,Object>{'type'=>'identity','identity'=>value.get('identity'),'group'=>groupKey});
+                objectCatalog=objectCatalog||row.Metadata_Kind__c=='Object';
+            } else entries.addAll(MetadataEvidencePacking.unpack(row.Payload__c,row.Payload_Digest__c));
+        }
+        List<Metadata_Evidence_Part__c> parts=new List<Metadata_Evidence_Part__c>();
+        Integer sequence=0;
+        for(String payload:MetadataEvidencePacking.pack(entries)) parts.add(MetadataEvidencePacking.part(generation.Id,generation.Generation_Key__c,
+            objectCatalog?'ObjectCatalog':'Item',groupKey,null,sequence++,(List<Object>)JSON.deserializeUntyped(payload)));
+        return parts;
+    }
+    private static void verifyCompaction(Id generationId,String groupKey,State current) {
+        Set<String> expected=new Set<String>();
+        Set<String> actual=new Set<String>();
+        for(Metadata_Evidence_Part__c row:[SELECT Sequence__c,Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c
+            WHERE Generation__c=:generationId AND Part_Kind__c='Work' AND Source_Key__c=:groupKey]) {
+            if(row.Sequence__c==0) {
+                MetadataEvidenceModel.Identity identity=(MetadataEvidenceModel.Identity)JSON.deserialize(JSON.serialize(header(row).get('identity')),MetadataEvidenceModel.Identity.class);
+                if(!expected.add('identity:'+MetadataEvidenceModel.captured(identity))) throw new CaptureException('EVIDENCE_COMPACTION_DUPLICATE');
+            } else for(Object raw:MetadataEvidencePacking.unpack(row.Payload__c,row.Payload_Digest__c)) {
+                Map<String,Object> entry=(Map<String,Object>)raw;
+                if(!expected.add('observation:'+MetadataEvidenceModel.canonicalJson(entry.get('observation')))) throw new CaptureException('EVIDENCE_COMPACTION_DUPLICATE');
+            }
+            if(Limits.getHeapSize()>9000000) throw new CaptureException('EVIDENCE_COMPACTION_BUDGET');
+        }
+        for(Metadata_Evidence_Part__c row:[SELECT Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c
+            WHERE Generation__c=:generationId AND Part_Kind__c IN ('Item','ObjectCatalog') AND Source_Key__c=:groupKey]) {
+            for(Object raw:MetadataEvidencePacking.unpack(row.Payload__c,row.Payload_Digest__c)) {
+                Map<String,Object> entry=(Map<String,Object>)raw;
+                String key;
+                if((String)entry.get('type')=='identity') {
+                    MetadataEvidenceModel.Identity identity=(MetadataEvidenceModel.Identity)JSON.deserialize(JSON.serialize(entry.get('identity')),MetadataEvidenceModel.Identity.class);
+                    key='identity:'+MetadataEvidenceModel.captured(identity);
+                } else key='observation:'+MetadataEvidenceModel.canonicalJson(entry.get('observation'));
+                if(!actual.add(key)) throw new CaptureException('EVIDENCE_COMPACTION_DUPLICATE');
+            }
+            if(Limits.getHeapSize()>9000000) throw new CaptureException('EVIDENCE_COMPACTION_BUDGET');
+        }
+        if(actual.size()!=expected.size()||!actual.containsAll(expected)) throw new CaptureException('EVIDENCE_COMPACTION_MEMBERSHIP_MISMATCH');
+    }
+
+    private static List<Metadata_Evidence_Part__c> indexBucket(Metadata_Evidence_Generation__c generation,String bucket,State current) {
+        Map<String,Object> incoming=new Map<String,Object>();
+        Map<String,Object> names=new Map<String,Object>();
+        Id afterId;
+        while(true) {
+            Id generationId=generation.Id;
+            List<Metadata_Evidence_Part__c> parts=Database.query('SELECT Id,Source_Key__c,Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c '
+                +'WHERE Generation__c=:generationId AND Part_Kind__c IN (\'Item\',\'ObjectCatalog\') '
+                +(afterId==null?'':'AND Id>:afterId ')+'ORDER BY Id LIMIT 10');
+            if(parts.isEmpty()) break;
+            for(Metadata_Evidence_Part__c part:parts) {
+                afterId=part.Id;
+                for(Object raw:MetadataEvidencePacking.unpack(part.Payload__c,part.Payload_Digest__c)) {
+                    Map<String,Object> entry=(Map<String,Object>)raw;
+                    if((String)entry.get('type')=='identity') {
+                        MetadataEvidenceModel.Identity identity=(MetadataEvidenceModel.Identity)JSON.deserialize(JSON.serialize(entry.get('identity')),MetadataEvidenceModel.Identity.class);
+                        List<String> aliases=new List<String>{identity.qualifiedName,identity.key};
+                        if(identity.kind=='Flow') aliases.add(identity.qualifiedName+'@'+identity.flowVersion);
+                        if(identity.qualifiedName.contains('.')) aliases.add(identity.qualifiedName.substringAfterLast('.'));
+                        for(String alias:aliases) if(MetadataEvidenceModel.digest(alias).startsWith(bucket)) {
+                            names.put(alias+':'+identity.key,new Map<String,Object>{'alias'=>alias,'identity'=>identity,'group'=>part.Source_Key__c});
+                        }
+                    } else {
+                        MetadataEvidenceModel.Observation observation=(MetadataEvidenceModel.Observation)JSON.deserialize(JSON.serialize(entry.get('observation')),MetadataEvidenceModel.Observation.class);
+                        for(String target:observation.candidates) if(target.startsWith(bucket)) {
+                            String key=MetadataEvidenceModel.digest(observation.sourceKey+':'+target);
+                            Map<String,Object> existing=(Map<String,Object>)incoming.get(key);
+                            String confidence=observation.classification;
+                            if(existing!=null&&((String)existing.get('confidence')=='Structural'||confidence!='Structural')) continue;
+                            incoming.put(key,new Map<String,Object>{'source'=>observation.sourceKey,'target'=>target,'group'=>part.Source_Key__c,
+                                'confidence'=>confidence,'relationship'=>key,'rule'=>observation.rule,'location'=>observation.location});
+                        }
+                    }
+                }
+                if(incoming.size()+names.size()>4000) throw new CaptureException('EVIDENCE_INDEX_BUDGET');
+            }
+        }
+        List<Metadata_Evidence_Part__c> result=new List<Metadata_Evidence_Part__c>();
+        for(String kind:new List<String>{'IncomingIndex','NameIndex'}) {
+            Integer sequence=0;
+            for(String payload:MetadataEvidencePacking.pack(kind=='IncomingIndex'?incoming.values():names.values())) {
+                result.add(MetadataEvidencePacking.part(generation.Id,generation.Generation_Key__c,kind,null,bucket,sequence++,(List<Object>)JSON.deserializeUntyped(payload)));
+            }
+        }
+        return result;
+    }
+
+    private static void publish(Metadata_Evidence_Run__c evidenceRun,Metadata_Evidence_Generation__c generation,State current) {
+        Metadata_Evidence_Control__c control=lockControl(evidenceRun.Control__c);
+        assertOwnership(control,evidenceRun);
+        List<Metadata_Evidence_Part__c> parts=[SELECT Part_Key__c,Payload_Digest__c FROM Metadata_Evidence_Part__c
+            WHERE Generation__c=:generation.Id AND Part_Kind__c!='Work' ORDER BY Part_Key__c LIMIT 2001];
+        if(parts.size()>current.maxRows||parts.size()!=current.verified.size()||current.verifiedBuckets.size()!=16) throw new CaptureException('EVIDENCE_VERIFICATION_INCOMPLETE');
+        List<Object> manifest=new List<Object>();
+        for(Metadata_Evidence_Part__c part:parts) {
+            if(current.verified.get(part.Part_Key__c)!=part.Payload_Digest__c) throw new CaptureException('EVIDENCE_VERIFICATION_INCOMPLETE');
+            manifest.add(new List<Object>{part.Part_Key__c,part.Payload_Digest__c});
+        }
+        List<Metadata_Evidence_Part__c> work=[SELECT Id FROM Metadata_Evidence_Part__c WHERE Generation__c=:generation.Id AND Part_Kind__c='Work' LIMIT 2001];
+        if(work.size()>current.maxRows) throw new CaptureException('EVIDENCE_WORK_BUDGET');
+        Integer verifiedSources=0;
+        for(Metadata_Evidence_Part__c row:primaryParts(generation.Id,current.maxItems+100)) {
+            if(row.Metadata_Kind__c!='Object'&&(String)header(row).get('phase')!='recounted') throw new CaptureException('EVIDENCE_SOURCE_NOT_REVALIDATED');
+            if(row.Metadata_Kind__c!='Object') verifiedSources++;
+        }
+        if(verifiedSources!=current.sourceCount) throw new CaptureException('EVIDENCE_SOURCE_COUNT_MISMATCH');
+        Set<String> expectedIdentities=new Set<String>();
+        for(MetadataEvidenceModel.Identity identity:catalog(generation.Id,current)) expectedIdentities.add(identity.key);
+        Set<String> verifiedIdentities=identityReceipt(evidenceRun);
+        if(verifiedIdentities.size()!=expectedIdentities.size()||!verifiedIdentities.containsAll(expectedIdentities)
+            ||current.identities!=expectedIdentities.size()) throw new CaptureException('EVIDENCE_IDENTITY_MEMBERSHIP_MISMATCH');
+        Savepoint before=Database.setSavepoint();
+        try {
+            writing=true;
+            delete work;
+            generation.Manifest_Digest__c=MetadataEvidenceModel.digest(JSON.serialize(manifest));
+            generation.Part_Count__c=parts.size();
+            generation.Item_Count__c=current.identities;
+            generation.Observation_Count__c=current.observations;
+            generation.Relationship_Count__c=current.relationships;
+            generation.Ambiguity_Count__c=current.ambiguities;
+            generation.Capture_Finished_At__c=System.now();
+            generation.Verified_At__c=System.now();
+            generation.Status__c='Verified';
+            update generation;
+            generation.Published_At__c=System.now();
+            generation.Status__c='Published';
+            update generation;
+            control.Previous_Generation__c=control.Current_Generation__c;
+            control.Current_Generation__c=generation.Id;
+            control.Active_Run__c=null;
+            control.Reserved_KB__c=0;
+            update control;
+            evidenceRun.Status__c='Published';
+            evidenceRun.Finished_At__c=System.now();
+            evidenceRun.Counters__c=JSON.serialize(new Map<String,Object>{'sourceCount'=>current.sourceCount,'parts'=>parts.size(),
+                'identities'=>current.identities,'relationships'=>current.relationships,'observations'=>current.observations,'ambiguities'=>current.ambiguities});
+            evidenceRun.Continuation__c=null;
+            update evidenceRun;
+        } catch(Exception failure) { Database.rollback(before); throw failure; }
+        finally { writing=false; }
+    }
+
+    private static List<MetadataEvidenceModel.Identity> catalog(Id generationId,State current) {
+        List<MetadataEvidenceModel.Identity> identities=new List<MetadataEvidenceModel.Identity>();
+        Set<String> keys=new Set<String>();
+        for(Metadata_Evidence_Part__c row:primaryParts(generationId,current.maxItems+100)) {
+            MetadataEvidenceModel.Identity identity=(MetadataEvidenceModel.Identity)JSON.deserialize(JSON.serialize(header(row).get('identity')),MetadataEvidenceModel.Identity.class);
+            if(identity==null||!keys.add(identity.key)||MetadataEvidenceModel.digest(MetadataEvidenceModel.canonical(identity))!=identity.key) {
+                throw new CaptureException('EVIDENCE_IDENTITY_COLLISION');
+            }
+            identities.add(identity);
+        }
+        return identities;
+    }
+
+    private static List<Metadata_Evidence_Part__c> primaryParts(Id generationId,Integer maximum) {
+        List<Metadata_Evidence_Part__c> rows=[SELECT Id,Metadata_Kind__c,Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c
+            WHERE Generation__c=:generationId AND Part_Kind__c='Work' AND Sequence__c=0 ORDER BY Id LIMIT 2001];
+        if(rows.size()>maximum) throw new CaptureException('EVIDENCE_INVENTORY_BUDGET');
+        return rows;
+    }
+    private static Map<String,Object> header(Metadata_Evidence_Part__c row) {
+        List<Object> entries=MetadataEvidencePacking.unpack(row.Payload__c,row.Payload_Digest__c);
+        if(entries.size()!=1||!(entries[0] instanceof Map<String,Object>)) throw new CaptureException('EVIDENCE_WORK_INVALID');
+        return (Map<String,Object>)entries[0];
+    }
+    private static void replace(Metadata_Evidence_Part__c row,Map<String,Object> value) {
+        List<String> packed=MetadataEvidencePacking.pack(new List<Object>{value});
+        if(packed.size()!=1) throw new CaptureException('EVIDENCE_WORK_INVALID');
+        row.Payload__c=packed[0];
+        row.Payload_Digest__c=MetadataEvidenceModel.digest(row.Payload__c);
+    }
+    private static Metadata_Evidence_Part__c part(Id id) {
+        return [SELECT Id,Part_Key__c,Generation__c,Org_Id__c,Part_Kind__c,Source_Key__c,Metadata_Kind__c,
+            Sequence__c,Entry_Count__c,Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c WHERE Id=:id];
+    }
+    private static Metadata_Evidence_Run__c run(Id id) {
+        return [SELECT Id,Org_Id__c,Control__c,Generation__c,Status__c,Stage__c,Fence__c,Worker_Token__c,Requested_By__c,
+            Job_Id__c,Heartbeat_At__c,Started_At__c,Continuation__c,Counters__c FROM Metadata_Evidence_Run__c WHERE Id=:id];
+    }
+    private static Set<String> identityReceipt(Metadata_Evidence_Run__c evidenceRun) {
+        Set<String> keys=new Set<String>();
+        if(String.isBlank(evidenceRun.Counters__c)) return keys;
+        Map<String,Object> receipt=(Map<String,Object>)JSON.deserializeUntyped(evidenceRun.Counters__c);
+        String encoded=(String)receipt.get('identities');
+        if(String.isBlank(encoded)) return keys;
+        String hex=EncodingUtil.convertToHex(EncodingUtil.base64Decode(encoded)).toLowerCase();
+        if(Math.mod(hex.length(),64)!=0) throw new CaptureException('EVIDENCE_RECEIPT_INVALID');
+        for(Integer offset=0;offset<hex.length();offset+=64) keys.add(hex.substring(offset,offset+64));
+        return keys;
+    }
+    private static Metadata_Evidence_Generation__c generation(Id id) {
+        return [SELECT Id,Generation_Key__c,Status__c,Org_Id__c,Schema_Version__c,Rule_Version__c FROM Metadata_Evidence_Generation__c WHERE Id=:id];
+    }
+    private static Metadata_Evidence_Control__c lockControl(Id id) {
+        return [SELECT Id,Org_Id__c,Scope_Version__c,Current_Generation__c,Previous_Generation__c,Active_Run__c,Fence__c,
+            Enabled__c,Paused__c,Reserved_KB__c,Storage_Reserve_KB__c,Policy_Version__c,Policy__c,
+            Heartbeat_Timeout_Seconds__c,Queue_Timeout_Seconds__c FROM Metadata_Evidence_Control__c WHERE Id=:id FOR UPDATE];
+    }
+    private static State state(Metadata_Evidence_Run__c evidenceRun) { return (State)JSON.deserialize(evidenceRun.Continuation__c,State.class); }
+    private static String serialized(State current) {
+        String value=JSON.serialize(current);
+        if(value.length()>30000) throw new CaptureException('EVIDENCE_RECEIPT_BUDGET');
+        return value;
+    }
+    private static String workKey(String generationKey,String kind,String sourceId) {
+        return MetadataEvidenceModel.digest(JSON.serialize(new List<Object>{generationKey,kind,
+            kind=='Object'?sourceId:String.valueOf((Id)sourceId)}));
+    }
+    private static String nonce() { return EncodingUtil.convertToHex(Crypto.generateAesKey(256)).toLowerCase(); }
+    private static void requireEnabled(Metadata_Evidence_Control__c control) {
+        if(control.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())||control.Scope_Version__c!=MetadataEvidenceModel.VERSION||!control.Enabled__c||control.Paused__c
+            ||control.Heartbeat_Timeout_Seconds__c==null||control.Heartbeat_Timeout_Seconds__c<=0
+            ||control.Queue_Timeout_Seconds__c==null||control.Queue_Timeout_Seconds__c<=0) {
+            throw new CaptureException('EVIDENCE_PAUSED_OR_UNCONFIGURED');
+        }
+    }
+    private static void assertWorker(Metadata_Evidence_Run__c evidenceRun,String stage,String jobId) {
+        if(MetadataEvidenceAuthorization.visibleControl()!=evidenceRun.Control__c) throw new CaptureException('EVIDENCE_SCOPE_REVOKED');
+        if(evidenceRun.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())||evidenceRun.Requested_By__c!=UserInfo.getUserId()
+            ||evidenceRun.Job_Id__c!=jobId||evidenceRun.Stage__c!=stage
+            ||evidenceRun.Status__c=='Published'||evidenceRun.Status__c=='Incomplete') throw new CaptureException('EVIDENCE_STALE_WORKER');
+    }
+    private static void assertOwnership(Metadata_Evidence_Control__c control,Metadata_Evidence_Run__c evidenceRun) {
+        requireEnabled(control);
+        if(control.Active_Run__c!=evidenceRun.Id||control.Fence__c!=evidenceRun.Fence__c) throw new CaptureException('EVIDENCE_STALE_WORKER');
+        if(expired(control,evidenceRun)) throw new CaptureException('EVIDENCE_LEASE_EXPIRED');
+    }
+    private static Boolean expired(Metadata_Evidence_Control__c control,Metadata_Evidence_Run__c evidenceRun) {
+        Boolean waiting=evidenceRun.Status__c=='Queued'||(!String.isBlank(evidenceRun.Continuation__c)&&state(evidenceRun).claimedJobId!=evidenceRun.Job_Id__c);
+        Decimal seconds=waiting?control.Queue_Timeout_Seconds__c:control.Heartbeat_Timeout_Seconds__c;
+        return seconds==null||evidenceRun.Heartbeat_At__c==null||evidenceRun.Heartbeat_At__c.addSeconds(seconds.intValue())<System.now();
+    }
+    private static Boolean capacity(Metadata_Evidence_Control__c control,Integer requestedKb) {
+        OrgLimit storage=OrgLimits.getMap().get('DataStorageMB');
+        if(storage==null||storage.getLimit()<=0||control.Storage_Reserve_KB__c==null) return false;
+        Decimal reserve=Math.max(1024,Math.max(storage.getLimit()*102.4,control.Storage_Reserve_KB__c));
+        return storage.getValue()*1024+requestedKb+reserve<=storage.getLimit()*1024;
+    }
+    private static String statusFor(String stage) {
+        if(stage=='ENUMERATE') return 'Collecting';
+        if(stage=='NORMALIZE'||stage=='ANALYZE') return 'Normalizing';
+        if(stage=='COMPACT'||stage=='INDEX') return 'Persisting';
+        return 'Verifying';
+    }
+    private static void enqueue(Metadata_Evidence_Run__c evidenceRun) {
+        evidenceRun.Job_Id__c=Database.executeBatch(new MetadataEvidenceBatch(evidenceRun.Id,evidenceRun.Stage__c),1);
+        evidenceRun.Heartbeat_At__c=System.now();
+        save(evidenceRun);
+    }
+    private static void endIncomplete(Metadata_Evidence_Control__c control,Metadata_Evidence_Run__c evidenceRun,String reason) {
+        evidenceRun.Status__c='Incomplete'; evidenceRun.Failure_Code__c=reason; evidenceRun.Finished_At__c=System.now();
+        save(evidenceRun);
+        Metadata_Evidence_Generation__c generation=generation(evidenceRun.Generation__c);
+        if(generation.Status__c=='Staging') { generation.Status__c='Incomplete'; save(generation); }
+        control.Fence__c=(control.Fence__c==null?0:control.Fence__c)+1;
+        control.Active_Run__c=null; control.Reserved_KB__c=0; save(control);
+    }
+    private static void save(SObject record) {
+        Boolean prior=writing; writing=true;
+        try { upsert record; } finally { writing=prior; }
+    }
+    private static void saveParts(List<Metadata_Evidence_Part__c> rows) {
+        Boolean prior=writing; writing=true;
+        try { upsert rows; } finally { writing=prior; }
+    }
+    public static Decimal reservedCapacityKb(Boolean lockRecord) {
+        String orgId=UserInfo.getOrganizationId();
+        List<Metadata_Evidence_Control__c> rows=lockRecord
+            ?[SELECT Reserved_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId FOR UPDATE]
+            :[SELECT Reserved_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId];
+        return rows.isEmpty()||rows[0].Reserved_KB__c==null?0:rows[0].Reserved_KB__c;
+    }
+    private static Boolean workerFailed(Metadata_Evidence_Run__c evidenceRun) {
+        List<AsyncApexJob> jobs=[SELECT Status FROM AsyncApexJob WHERE Id=:evidenceRun.Job_Id__c];
+        return !jobs.isEmpty()&&new Set<String>{'Failed','Aborted'}.contains(jobs[0].Status);
+    }
+    public static void expireUnhealthyRun() {
+        MetadataEvidenceAuthorization.requireAdministrator();
+        Metadata_Evidence_Control__c control=lockControl(MetadataEvidenceAuthorization.visibleControl());
+        if(control.Active_Run__c==null) return;
+        Metadata_Evidence_Run__c active=run(control.Active_Run__c);
+        if(expired(control,active)||workerFailed(active)) endIncomplete(control,active,'EVIDENCE_WORKER_TERMINATED_OR_EXPIRED');
+    }
+    public static void retain(Id generationId,String parentKind,Id parentId) {
+        MetadataEvidenceAuthorization.requireViewer();
+        Metadata_Evidence_Control__c control=lockControl(MetadataEvidenceAuthorization.visibleControl());
+        Metadata_Evidence_Generation__c generation=generation(generationId);
+        if(generation.Org_Id__c!=control.Org_Id__c||generation.Status__c!='Published') throw new CaptureException('EVIDENCE_REFERENCE_UNAVAILABLE');
+        Map<String,String> parents=new Map<String,String>{'ImpactAssessment'=>'Impact_Assessment__c',
+            'OptimizationFinding'=>'Optimization_Finding__c','Documentation'=>'Documentation_Request__c'};
+        if(!parents.containsKey(parentKind)||parentId==null) throw new CaptureException('EVIDENCE_REFERENCE_INVALID');
+        List<SObject> parent=Database.query('SELECT Id FROM '+parents.get(parentKind)+' WHERE Id=:parentId WITH USER_MODE');
+        if(parent.size()!=1) throw new CaptureException('EVIDENCE_REFERENCE_RESTRICTED');
+        String key=MetadataEvidenceModel.digest(JSON.serialize(new List<Object>{generationId,parentKind,parentId}));
+        List<Metadata_Evidence_Reference__c> references=[SELECT Generation__c,Parent_Kind__c,Parent_Record_Id__c FROM Metadata_Evidence_Reference__c WHERE Reference_Key__c=:key];
+        if(!references.isEmpty()) {
+            if(references.size()!=1||references[0].Generation__c!=generationId||references[0].Parent_Kind__c!=parentKind
+                ||references[0].Parent_Record_Id__c!=String.valueOf(parentId)) throw new CaptureException('EVIDENCE_REFERENCE_COLLISION');
+            return;
+        }
+        if(!MetadataRetentionService.reserveRecords(1)) throw new CaptureException('EVIDENCE_STORAGE_BLOCKED');
+        save(new Metadata_Evidence_Reference__c(Reference_Key__c=key,Org_Id__c=control.Org_Id__c,
+            Generation__c=generationId,Parent_Kind__c=parentKind,Parent_Record_Id__c=parentId,Recorded_At__c=System.now()));
+    }
+}

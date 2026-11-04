@@ -60,6 +60,25 @@ public with sharing class MetadataToolingApiClient {
         return (String) orgId;
     }
 
+    public virtual String readPrincipalId(String expectedOrgId) {
+        Object decoded;
+        try {
+            decoded = JSON.deserializeUntyped(sendGet(NAMED_CREDENTIAL + '/services/oauth2/userinfo', false).getBody());
+        } catch (System.JSONException malformed) {
+            throw new ToolingApiException('TOOLING_PRINCIPAL_UNVERIFIABLE');
+        }
+        if (!(decoded instanceof Map<String,Object>)) throw new ToolingApiException('TOOLING_PRINCIPAL_UNVERIFIABLE');
+        Map<String,Object> identity = (Map<String,Object>) decoded;
+        Object userId = identity.get('user_id');
+        Object orgId = identity.get('organization_id');
+        if (!(userId instanceof String) || !Pattern.matches('005[A-Za-z0-9]{12}([A-Za-z0-9]{3})?', (String)userId)
+            || !(orgId instanceof String) || !Pattern.matches('00D[A-Za-z0-9]{12}([A-Za-z0-9]{3})?', (String)orgId)
+            || String.valueOf((Id)(String)orgId) != expectedOrgId) {
+            throw new ToolingApiException('TOOLING_PRINCIPAL_UNVERIFIABLE');
+        }
+        return String.valueOf((Id)(String)userId);
+    }
+
     private static String queryEndpoint(String toolingSoql) {
         validateQuery(toolingSoql);
         return NAMED_CREDENTIAL + '/services/data/' + API_VERSION
@@ -67,6 +86,10 @@ public with sharing class MetadataToolingApiClient {
     }
 
     private static ToolingQueryResult sendQuery(String endpoint, Boolean bounded) {
+        return parseResponse(sendGet(endpoint, bounded));
+    }
+
+    private static HttpResponse sendGet(String endpoint, Boolean bounded) {
         HttpRequest request = new HttpRequest();
         request.setEndpoint(endpoint);
         request.setMethod('GET');
@@ -85,7 +108,11 @@ public with sharing class MetadataToolingApiClient {
             throw new ToolingApiException('TOOLING_CALLOUT_FAILED');
         }
 
-        return parseResponse(response);
+        if (response == null) throw new ToolingApiException('TOOLING_INVALID_RESPONSE');
+        if (response.getStatusCode() < 200 || response.getStatusCode() >= 300) {
+            throw new ToolingApiException('TOOLING_HTTP_' + response.getStatusCode());
+        }
+        return response;
     }
 
     private static void validateQuery(String toolingSoql) {
