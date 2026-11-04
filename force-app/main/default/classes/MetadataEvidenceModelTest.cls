@@ -50,6 +50,30 @@ private class MetadataEvidenceModelTest {
     }
 
     @IsTest
+    static void variableQualifiedFieldsRetainTextConfidenceAndAmbiguity() {
+        MetadataEvidenceModel.Identity source=MetadataEvidenceModel.identity(orgId(),'ApexClass',null,'Example',null);
+        MetadataEvidenceModel.Identity account=MetadataEvidenceModel.identity(orgId(),'CustomField',null,'Account.Sample__c',null);
+        MetadataEvidenceModel.Identity contact=MetadataEvidenceModel.identity(orgId(),'CustomField',null,'Contact.Sample__c',null);
+        Map<String,List<MetadataEvidenceModel.Identity>> catalog=MetadataEvidenceModel.aliases(
+            new List<MetadataEvidenceModel.Identity>{account,contact});
+        List<MetadataEvidenceModel.Observation> observations=MetadataEvidenceModel.observe(source,
+            new Map<String,Object>{'Body'=>'record.Sample__c = value;'},catalog);
+        System.assertEquals(1,observations.size());
+        System.assertEquals('Ambiguous',observations[0].classification);
+        System.assertEquals(null,observations[0].targetKey);
+        System.assertEquals(2,observations[0].candidates.size());
+        observations=MetadataEvidenceModel.observe(source,new Map<String,Object>{'Body'=>'Account.Sample__c;'},catalog);
+        System.assertEquals(1,observations.size(),'An exact qualified field must not add other owners.');
+        System.assertEquals(account.key,observations[0].targetKey);
+        System.assertEquals('TextMatch',observations[0].classification);
+        observations=MetadataEvidenceModel.observe(source,new Map<String,Object>{'Body'=>'record.Sample__c;'},
+            MetadataEvidenceModel.aliases(new List<MetadataEvidenceModel.Identity>{contact}));
+        System.assertEquals(1,observations.size());
+        System.assertEquals(contact.key,observations[0].targetKey);
+        System.assertEquals('TextMatch',observations[0].classification);
+    }
+
+    @IsTest
     static void ambiguousAliasesNeverChooseTheFirstTarget() {
         MetadataEvidenceModel.Identity source=MetadataEvidenceModel.identity(orgId(),'ApexClass',null,'Example',null);
         List<MetadataEvidenceModel.Identity> items=new List<MetadataEvidenceModel.Identity>{

@@ -5,6 +5,60 @@ Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
 
+The user subsequently authorized the current Developer Edition Phase 1 pilot,
+asking to fix deployment/runtime needs and defer the isolated backup environment
+to Phase 2. This supersedes the earlier deployment hold for this pilot only;
+it does not close recovery or production release gates. No subagents are used.
+Selective deployment 0Afaj00000qN1NGCA0 succeeded after validation
+0Afaj00000qNI7xCAG (119 Apex tests). Post-deployment test run
+707aj00001PsSmq reported 122 passing entries in the CLI summary (deployment
+validation counts and CLI summary counts use different reporting conventions).
+Diagnostics correction deployment 0Afaj00000qNRSzCAO succeeded after validation
+0Afaj00000qNQFBCA4 (120 Apex tests); both LWC suites pass 17 tests.
+
+The named authenticated administrator received AI_Metadata_Copilot_Admin only.
+Control a0Baj00001PVdNxEAL was created disabled/paused with explicit pilot limits:
+maxItems 512, maxStagingRows 896, reserve 1024 KB, queue timeout 1800 seconds,
+heartbeat timeout 900 seconds, policy pilot-2026-11-04-v1. No broad Setup or
+Author Apex grant, other-user assignment, backup export or history cleanup ran.
+Read-only live pagination enumerated 69 Apex classes, one Flow and 206 custom
+fields over 1/1/2 pages. Native storage reported 5 MB maximum / 4 MB remaining;
+these coarse counters do not validate physical per-row billing or peak capacity.
+All 900 existing records across 11 protected history objects retained identical
+ID/LastModifiedDate count/digest baselines after the first deployment. This is
+change detection, not a backup or restore rehearsal.
+
+The candidate with diagnostics and variable-qualified field text-reference fixes
+was validated by 0Afaj00000qNJGxCAO (121 Apex tests), deployed by
+0Afaj00000qNEihCAG, and passed live CLI test run 707aj00001PsTTH (124 reported
+tests, including setup entries). Both Jest suites passed 17 tests.
+
+First refresh a0Faj00000Qkq33EAB exposed a native job-ID representation defect:
+the stored text job ID has 15 characters while the callback string has 18.
+String comparisons incorrectly rejected the worker and its failure handler.
+The worker job completed with zero work items. A read-only assertion confirmed
+the mismatch before an authorized safe pause marked Run/Generation Incomplete,
+released ownership/reservation, and kept Current null. No Parts were written.
+Live smoke assertions confirm unavailable results and Unknown diagnostic counts
+rather than a legacy fallback. The new worker regression reproduced this failure
+in 0Afaj00000qMtr9CAC. The correction uses validated AsyncApexJob ID equality in
+worker checks, failure handling and claimed-job lease checks. A fresh run requires
+manual authorization after the corrected deployment; no retry has been performed.
+Final correction validation 0Afaj00000qNXyECAW passed 122 Apex tests; deployment
+0Afaj00000qNWCYCA4 succeeded with zero component errors. Post-deployment CLI
+test run 707aj00001PsCa6 reported 125 passing entries, zero failures. The latest
+LWC run passed all 17 tests. Corrected first-success capture remains OPEN, with
+the explicit manual-restart authorization question pending. See the
+[Phase 1 pilot report](evidence/phase1-pilot-deployment.md) and its JSON inventory.
+
+Browser automation is unavailable
+because its runtime assets cannot load; visual/keyboard/screen-reader checks
+remain OPEN. Real security-persona, failure/concurrency, capacity and recovery
+matrix evidence and G9 sign-offs remain OPEN. See the subsequent pilot evidence
+record for final runtime results; older checkpoints below are historical.
+
+## Readiness correction checkpoint (before pilot authorization)
+
 Readiness corrections after the ad615ae audit: the user authorized local fixes
 for authorization, pagination isolation, paused indicators and reserve policy.
 Optimization and documentation now require the viewer intent, effective Setup
@@ -37,16 +91,16 @@ viewer denied a finding write field. Fixture grants are rollback-only test
 data; no live permission assignments or Setup grants were made. These checks
 do not close the broader G6 review or the deferred environment/recovery gates.
 
-The deployment hold remains in force. No deployment, activation, Control
+At that earlier checkpoint the deployment hold remained in force. No deployment, activation, Control
 creation, backup export, refresh, scheduling or cleanup is authorized by these
-local fixes. All gate acceptance gaps below remain OPEN until their separate
+local fixes alone. All gate acceptance gaps below remain OPEN until their separate
 evidence and sign-offs exist.
 
 ## Deployment recheck (previous checkpoint)
 
 Deployment recheck: the user requested validation followed by deployment, then
 explicitly chose to keep deployment blocked until the required gates close.
-That latest decision governs this checkout: no pilot exception is authorized.
+That decision governed that checkpoint; the later Phase 1 authorization is recorded above.
 The recheck found a full-page recount query-limit defect missed by the original
 small fixtures. A new 200-record worker regression reproduced SOQL limit 201 in
 check-only 0Afaj00000qMHYwCAO, inside MetadataEvidenceCapture.prepare. Recount

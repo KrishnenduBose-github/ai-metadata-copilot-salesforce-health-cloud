@@ -109,3 +109,10 @@ it('updates the visible paused status when loading a verified continuation', asy
     expect(element.shadowRoot.textContent).toContain('Paused: last verified yesterday.');
     expect(element.shadowRoot.querySelector('lightning-datatable').data.map(row => row.rowKey)).toEqual(['a', 'a2']);
 });
+
+it('shows unknown diagnostic counts when verified evidence is unavailable', async () => {
+    health.mockResolvedValueOnce({ indexedItemCount: null, usageRecordCount: null, snapshotCount: 1 });
+    const element = await query({ severity: 'Unknown', evidenceStatus: 'Unavailable', summary: 'No published evidence',
+        matchedComponents: [], sourceTypeCounts: [], usageTypeCounts: [] });
+    expect(element.shadowRoot.textContent).toContain('Items: Unknown | Relationships: Unknown | Snapshots: 1');
+});

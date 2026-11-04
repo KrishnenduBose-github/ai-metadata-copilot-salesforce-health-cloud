@@ -1,0 +1,191 @@
+{
+  "date": "2026-11-04",
+  "baseCommit": "50cd7d2",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "environment": "Developer Edition, IsSandbox=false",
+  "authorization": "Current-org Phase 1 pilot authorized; isolated backup environment deferred to Phase 2; no production sign-off",
+  "subagentsUsed": 0,
+  "validation": {
+    "id": "0Afaj00000qNXyECAW",
+    "status": "Succeeded",
+    "numberTestErrors": 0,
+    "numberTestsCompleted": 122,
+    "numberComponentErrors": 0
+  },
+  "deployment": {
+    "id": "0Afaj00000qNWCYCA4",
+    "status": "Succeeded",
+    "checkOnly": false,
+    "numberComponentErrors": 0
+  },
+  "deployedTests": {
+    "outcome": "Passed",
+    "testsRan": 125,
+    "passing": 125,
+    "failing": 0,
+    "testRunId": "707aj00001PsCa6"
+  },
+  "lwcTests": {
+    "failed": 0,
+    "suites": 2,
+    "passed": 17
+  },
+  "initialRun": {
+    "outcome": "FAIL",
+    "id": "a0Faj00000Qkq33EAB",
+    "nativeMismatchAssertions": "PASS",
+    "cause": "15-character stored AsyncApexJob text compared to 18-character callback rejected worker and failure handler",
+    "containment": "Explicit safe pause; Run and Generation Incomplete; Current null; Active null; Reserved_KB zero; Parts zero",
+    "storedFailureCode": "EVIDENCE_PAUSED",
+    "retryPerformed": false
+  },
+  "currentState": "Enabled and paused; no published generation; manual fresh restart authorization pending",
+  "nativeEnumeration": {
+    "relationshipCoverage": "Unknown",
+    "counts": {
+      "ApexClass": 69,
+      "Flow": 1,
+      "CustomField": 206
+    },
+    "pages": {
+      "ApexClass": 1,
+      "Flow": 1,
+      "CustomField": 2
+    }
+  },
+  "nativeStorage": {
+    "dataStorageMB": {
+      "max": 5,
+      "remaining": 4
+    },
+    "interpretation": "Coarse counters only; no representative full capture or peak capacity proof"
+  },
+  "protectedHistory": {
+    "check": "Matching record-ID/LastModifiedDate counts and digests; not a backup or full field-content checksum",
+    "records": 900,
+    "objects": 11,
+    "baseline": {
+      "Metadata_Item__c": {
+        "count": 189,
+        "digest": "032ba0a4da8b69ad31f026cfaf7e5d5c040261bc86d25fc9eaed1302746aa6d1"
+      },
+      "Metadata_Usage__c": {
+        "count": 521,
+        "digest": "758a8aa156005750343a74680110f825db75933afbb812f45e52dae377d96851"
+      },
+      "Metadata_Component_Version__c": {
+        "count": 189,
+        "digest": "b42bc5ff90c8ce60f56e97bf422ea285fec38781f60d1c9e96381d63fb4ac0d3"
+      },
+      "Metadata_Snapshot__c": {
+        "count": 1,
+        "digest": "d40bbc68545abd23ba1ed245c45e067aa203a896289c46e82bd838b96c83a2e9"
+      },
+      "Optimization_Finding__c": {
+        "count": 0,
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "Documentation_Request__c": {
+        "count": 0,
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "Deployment_Finding__c": {
+        "count": 0,
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "Deployment_Assessment__c": {
+        "count": 0,
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "Security_Finding__c": {
+        "count": 0,
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "Security_Audit_Run__c": {
+        "count": 0,
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "Impact_Assessment__c": {
+        "count": 0,
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "finalPostDeploymentCheck": "PASS: all 11 original ID/LastModifiedDate count/digest pairs unchanged after corrective deployment, live tests and containment checks"
+  },
+  "open": [
+    "Corrected complete live refresh and published caller validation",
+    "Storage row charges, peak staging, protected generations and failure retention",
+    "Real-user security/persona matrix",
+    "Concurrency and fault matrix",
+    "Browser, keyboard and screen-reader validation",
+    "Isolated backup/restore rehearsal deferred to Phase 2",
+    "Monitor scheduling",
+    "G9 product/admin/security-data/QA-release approvals"
+  ],
+  "manualReview": {
+    "independent": false,
+    "spec": "PASS within scoped corrections; full gates OPEN",
+    "standards": "PASS within scoped corrections"
+  },
+  "changedApplicationFiles": [
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceCapture.cls",
+      "sha256": "285f3fbf4df7c9ece9b3ec8db8716704a85e08c4df37b3322cd3e797ab7bdafd"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls",
+      "sha256": "22ac20f54c6051f5a506d9c53a554711f7f5ac33994fa9f78ad9c3a28251f652"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceModel.cls",
+      "sha256": "1ae1f0b71e9e105594d68c50781b9d86f9ed7925721dafc67c8b7c87c4ca442d"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceModelTest.cls",
+      "sha256": "20d23ac3a88541125adc64d52c049bda6a0c10f9e250fe3fa6954f134ee11a8c"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceReader.cls",
+      "sha256": "8bf69445c8b5cb43e5aee5c3adc9e102d535331c51f4125f7bc3cb998d23b10e"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataHealthService.cls",
+      "sha256": "39546c19368a9e5518d6d8fd0532d422714114c8fb3163cfae07cb5c91f6cdee"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataRetentionService.cls",
+      "sha256": "240fdccda8a303662e2536ea017019f3a98398341ff766c1da14ce600e2384af"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/__tests__/aiMetadataCopilotWorkspace.test.js",
+      "sha256": "3e86181a1cabb06d1ec5f12919699f592b8f55b51e7417c42ffc42b3971f5842"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.html",
+      "sha256": "582548b470ecef0449e2f424d20870e2ed7287b1cd444c857b46d82e13f35d70"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.js",
+      "sha256": "ae3d2697036175d22e57d0387b3b73ed6c91ab0b2c784d2a16f704727a88b595"
+    }
+  ],
+  "additionalFiles": [
+    "docs/evidence-operations-runbook.md",
+    "docs/implementation-progress.md",
+    "docs/evidence/phase1-pilot-package.xml",
+    "docs/evidence/phase1-pilot-deployment.md",
+    "docs/evidence/phase1-pilot-deployment.json"
+  ],
+  "deployedPausedSmoke": {
+    "compiled": true,
+    "success": true,
+    "exceptionMessage": ""
+  },
+  "redRegressions": {
+    "diagnostics": "0Afaj00000qNKHrCAO",
+    "testRunnerChain": "0Afaj00000qNXtNCAW (fixed by explicit pause in replacement test, no production bypass)",
+    "nativeJobForms": "0Afaj00000qMtr9CAC",
+    "variableQualifiedFields": "0Afaj00000qNVpxCAG"
+  }
+}

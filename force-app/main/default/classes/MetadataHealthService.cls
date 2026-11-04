@@ -22,6 +22,7 @@ public with sharing class MetadataHealthService {
     }
 
     public static HealthStatus check() {
+        if(MetadataEvidenceCapture.configured()) return checkEvidence();
         HealthStatus status = new HealthStatus();
         status.isHealthy = true;
         status.generatedRecordCount = MetadataRetentionService.countGeneratedRecords();
@@ -73,6 +74,46 @@ public with sharing class MetadataHealthService {
 
         status.isHealthy = false;
         status.warnings.add('Legacy index is unverified. Refresh is paused pending an approved verified Evidence Generation implementation.');
+        return status;
+    }
+
+    private static HealthStatus checkEvidence() {
+        HealthStatus status=new HealthStatus();
+        status.isHealthy=false; status.storageRecoveryApplied=false;
+        status.optionalWritesDisabled=true; status.snapshotPersistenceAvailable=false;
+        status.lastSuccessfulRefreshStatus='Unavailable';
+        Boolean authorized=false;
+        try {
+            MetadataEvidenceReader.Context scope=MetadataEvidenceReader.context();
+            authorized=true;
+            status.indexedItemCount=scope.generation.Item_Count__c.intValue();
+            status.usageRecordCount=scope.generation.Relationship_Count__c.intValue();
+            status.lastRefreshLabel='Verified Metadata Evidence';
+            status.lastRefreshOn=scope.generation.Verified_At__c;
+            status.lastSuccessfulRefreshStatus='Published';
+            status.isHealthy=true;
+            status.warnings.add('Relevant dynamic and unsupported relationship coverage remains unknown.');
+            if(scope.paused) status.warnings.add('Paused: compatible verified read-only evidence remains available.');
+        } catch(MetadataEvidenceAuthorization.AccessException denied) {
+            status.lastSuccessfulRefreshStatus='Restricted';
+            status.lastPartialRefreshReason='Evidence access is restricted.';
+        } catch(MetadataEvidenceReader.ReadException unavailable) {
+            authorized=true; status.lastPartialRefreshReason=unavailable.getMessage();
+        } catch(MetadataEvidencePacking.PackingException corrupt) {
+            authorized=true; status.lastPartialRefreshReason='Evidence content failed integrity verification.';
+        }
+        if(authorized) {
+            status.generatedRecordCount=MetadataRetentionService.countGeneratedRecords();
+            if(Schema.sObjectType.Metadata_Snapshot__c.isAccessible()) status.snapshotCount=[SELECT COUNT() FROM Metadata_Snapshot__c];
+            status.optionalWritesDisabled=!MetadataRetentionService.optionalWritesAllowed();
+            status.snapshotPersistenceAvailable=!status.optionalWritesDisabled&&Schema.sObjectType.Metadata_Snapshot__c.isCreateable();
+            if(status.optionalWritesDisabled) {
+                status.isHealthy=false;
+                status.warnings.add('Optional history writes are disabled because safe storage headroom is unavailable.');
+                status.recommendations.add('Review Storage Usage; protected history will not be deleted.');
+            }
+        }
+        if(status.lastPartialRefreshReason!=null) status.warnings.add(status.lastPartialRefreshReason);
         return status;
     }
 }

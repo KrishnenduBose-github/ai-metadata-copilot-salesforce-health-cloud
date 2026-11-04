@@ -391,15 +391,15 @@
                     <template if:true={healthStatus}>
                         <div class="stats-grid">
                             <div class="stat-cell">
-                                <span class="stat-num">{healthStatus.indexedItemCount}</span>
+                                <span class="stat-num">{healthIndexedCount}</span>
                                 <span class="stat-label">Indexed</span>
                             </div>
                             <div class="stat-cell">
-                                <span class="stat-num">{healthStatus.usageRecordCount}</span>
+                                <span class="stat-num">{healthRelationshipCount}</span>
                                 <span class="stat-label">Relationships</span>
                             </div>
                             <div class="stat-cell">
-                                <span class="stat-num">{healthStatus.snapshotCount}</span>
+                                <span class="stat-num">{healthSnapshotCount}</span>
                                 <span class="stat-label">Snapshots</span>
                             </div>
                         </div>

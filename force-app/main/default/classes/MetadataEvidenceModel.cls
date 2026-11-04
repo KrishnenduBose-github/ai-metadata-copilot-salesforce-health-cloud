@@ -193,6 +193,9 @@ public class MetadataEvidenceModel {
             String token = matcher.group();
             String location = path + ':' + matcher.start();
             match(source, token, null, 'TextMatch', rule, location, catalog, observations);
+            if (token.contains('.') && !catalog.containsKey(token.toLowerCase())) {
+                match(source, token.substringAfterLast('.'), 'CustomField', 'TextMatch', rule, location, catalog, observations);
+            }
             if (token.contains('.')) match(source, token.substringBeforeLast('.'), null,
                 'TextMatch', rule, location, catalog, observations);
             if (observations.size() > 2000) throw new EvidenceException('EVIDENCE_OBSERVATION_BUDGET');

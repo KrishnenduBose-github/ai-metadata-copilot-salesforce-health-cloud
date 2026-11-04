@@ -266,9 +266,11 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
 
     get healthSummary() {
         if (!this.healthStatus) return 'Loading...';
-        const h = this.healthStatus;
-        return `Items: ${h.indexedItemCount || 0} | Relationships: ${h.usageRecordCount || 0} | Snapshots: ${h.snapshotCount || 0}`;
+        return `Items: ${this.healthIndexedCount} | Relationships: ${this.healthRelationshipCount} | Snapshots: ${this.healthSnapshotCount}`;
     }
+    get healthIndexedCount() { return this.healthStatus?.indexedItemCount ?? 'Unknown'; }
+    get healthRelationshipCount() { return this.healthStatus?.usageRecordCount ?? 'Unknown'; }
+    get healthSnapshotCount() { return this.healthStatus?.snapshotCount ?? 'Unknown'; }
 
     get refreshStatusClass() {
         if (!this.refreshResult) return 'alert alert-success';

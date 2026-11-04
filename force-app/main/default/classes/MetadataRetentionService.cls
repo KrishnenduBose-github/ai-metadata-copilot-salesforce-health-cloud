@@ -87,6 +87,11 @@ public with sharing class MetadataRetentionService {
             + [SELECT COUNT() FROM Deployment_Assessment__c]
             + [SELECT COUNT() FROM Security_Finding__c]
             + [SELECT COUNT() FROM Security_Audit_Run__c]
-            + [SELECT COUNT() FROM Impact_Assessment__c];
+            + [SELECT COUNT() FROM Impact_Assessment__c]
+            + [SELECT COUNT() FROM Metadata_Evidence_Control__c]
+            + [SELECT COUNT() FROM Metadata_Evidence_Run__c]
+            + [SELECT COUNT() FROM Metadata_Evidence_Generation__c]
+            + [SELECT COUNT() FROM Metadata_Evidence_Part__c]
+            + [SELECT COUNT() FROM Metadata_Evidence_Reference__c];
     }
 }

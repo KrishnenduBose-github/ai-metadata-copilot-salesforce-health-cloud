@@ -226,7 +226,7 @@ public without sharing class MetadataEvidenceCapture {
         MetadataEvidenceAuthorization.requireAdministrator();
         Metadata_Evidence_Run__c evidenceRun=run(runId);
         if(evidenceRun.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())||evidenceRun.Requested_By__c!=UserInfo.getUserId()
-            ||evidenceRun.Job_Id__c!=jobId||evidenceRun.Status__c=='Published'||evidenceRun.Status__c=='Incomplete') return;
+            ||!sameJob(evidenceRun.Job_Id__c,jobId)||evidenceRun.Status__c=='Published'||evidenceRun.Status__c=='Incomplete') return;
         Metadata_Evidence_Control__c control=lockControl(evidenceRun.Control__c);
         String reason='EVIDENCE_STAGE_FAILED';
         if(failure!=null&&!String.isBlank(failure.getMessage())&&Pattern.matches('(EVIDENCE|TOOLING)_[A-Z0-9_]{1,60}',failure.getMessage())) reason=failure.getMessage();
@@ -634,6 +634,13 @@ public without sharing class MetadataEvidenceCapture {
             kind=='Object'?sourceId:String.valueOf((Id)sourceId)}));
     }
     private static String nonce() { return EncodingUtil.convertToHex(Crypto.generateAesKey(256)).toLowerCase(); }
+    private static Boolean sameJob(String stored,String callback) {
+        if(String.isBlank(stored)||String.isBlank(callback)) return false;
+        try {
+            Id storedId=Id.valueOf(stored);
+            return storedId.getSObjectType()==AsyncApexJob.SObjectType&&storedId==Id.valueOf(callback);
+        } catch(StringException invalid) { return false; }
+    }
     private static void requireEnabled(Metadata_Evidence_Control__c control) {
         if(control.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())||control.Scope_Version__c!=MetadataEvidenceModel.VERSION||!control.Enabled__c||control.Paused__c
             ||control.Heartbeat_Timeout_Seconds__c==null||control.Heartbeat_Timeout_Seconds__c<=0
@@ -644,7 +651,7 @@ public without sharing class MetadataEvidenceCapture {
     private static void assertWorker(Metadata_Evidence_Run__c evidenceRun,String stage,String jobId) {
         if(MetadataEvidenceAuthorization.visibleControl()!=evidenceRun.Control__c) throw new CaptureException('EVIDENCE_SCOPE_REVOKED');
         if(evidenceRun.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())||evidenceRun.Requested_By__c!=UserInfo.getUserId()
-            ||evidenceRun.Job_Id__c!=jobId||evidenceRun.Stage__c!=stage
+            ||!sameJob(evidenceRun.Job_Id__c,jobId)||evidenceRun.Stage__c!=stage
             ||evidenceRun.Status__c=='Published'||evidenceRun.Status__c=='Incomplete') throw new CaptureException('EVIDENCE_STALE_WORKER');
     }
     private static void assertOwnership(Metadata_Evidence_Control__c control,Metadata_Evidence_Run__c evidenceRun) {
@@ -653,7 +660,7 @@ public without sharing class MetadataEvidenceCapture {
         if(expired(control,evidenceRun)) throw new CaptureException('EVIDENCE_LEASE_EXPIRED');
     }
     private static Boolean expired(Metadata_Evidence_Control__c control,Metadata_Evidence_Run__c evidenceRun) {
-        Boolean waiting=evidenceRun.Status__c=='Queued'||(!String.isBlank(evidenceRun.Continuation__c)&&state(evidenceRun).claimedJobId!=evidenceRun.Job_Id__c);
+        Boolean waiting=evidenceRun.Status__c=='Queued'||(!String.isBlank(evidenceRun.Continuation__c)&&!sameJob(evidenceRun.Job_Id__c,state(evidenceRun).claimedJobId));
         Decimal seconds=waiting?control.Queue_Timeout_Seconds__c:control.Heartbeat_Timeout_Seconds__c;
         return seconds==null||evidenceRun.Heartbeat_At__c==null||evidenceRun.Heartbeat_At__c.addSeconds(seconds.intValue())<System.now();
     }

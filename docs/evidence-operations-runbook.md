@@ -1,13 +1,21 @@
 # Evidence operations and G8 activation review
 
-Status: prepared locally; NOT deployed, activated or scheduled. Target candidate:
+Status: Phase 1 pilot code deployed; first refresh stopped safely after a job-ID
+fencing defect. Control is paused; Run/Generation Incomplete and Current null.
+No Parts were written. Corrective deployment 0Afaj00000qNWCYCA4 passed deployed
+tests (125 CLI entries); explicit manual fresh restart authorization is pending.
+Target:
 metadata-copilot-new / 00Daj00001E9TBuEAN (Developer Edition, not a sandbox).
 The separate Snapshot Lifecycle specification and its protected retention
 invariants remain binding. No gate sign-off is inferred from implementation.
 
 ## Approval boundaries
 
-The user authorized local G2-G8 implementation. Deployment, evidence role
+The user authorized local G2-G8 implementation, then authorized current-org
+pilot deployment/runtime work while deferring isolated recovery to Phase 2.
+The earlier hold is superseded only for this named Developer Edition pilot.
+Deployment and final runtime facts are recorded in implementation-progress.md
+and the Phase 1 evidence record. Beyond this pilot, evidence role
 assignment, Control creation/configuration, first refresh, monitor scheduling and
 per-Org activation require a reviewed release decision. Production requires G9
 product, administrator, security/data and QA/release sign-off. The earlier
@@ -115,7 +123,7 @@ Real profile/persona validation, including managed packages and deleted/recreate
 metadata, remains mandatory. Validate status/history and saved-assessment access
 as well as search results. Never approve solely on SysAdmin-based runAs tests.
 
-## Controlled pilot checklist (not executed)
+## Controlled pilot checklist (execution recorded separately)
 
 1. Close G0/G1 and obtain approval for a named validation environment. Preserve
    the protected baseline and every legacy/saved-assessment record. Review the

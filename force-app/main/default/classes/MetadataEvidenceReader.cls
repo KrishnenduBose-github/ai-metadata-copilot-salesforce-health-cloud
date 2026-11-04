@@ -52,7 +52,7 @@ public without sharing class MetadataEvidenceReader {
             pinned.paused=control.Paused__c; return pinned;
         }
         Context result=new Context();
-        List<Metadata_Evidence_Generation__c> generations=[SELECT Id,Generation_Key__c,Status__c,Schema_Version__c,Rule_Version__c,Org_Id__c,Item_Count__c,
+        List<Metadata_Evidence_Generation__c> generations=[SELECT Id,Generation_Key__c,Status__c,Schema_Version__c,Rule_Version__c,Org_Id__c,Item_Count__c,Relationship_Count__c,
             Manifest_Digest__c,Part_Count__c,Verified_At__c,Run__r.Worker_Token__c FROM Metadata_Evidence_Generation__c WHERE Id=:requested];
         if(generations.size()!=1) throw new ReadException('EVIDENCE_UNAVAILABLE');
         result.generation=generations[0];

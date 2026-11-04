@@ -165,6 +165,52 @@ private class MetadataEvidenceLifecycleTest {
             System.assertEquals(260,reserved,'128 staging Parts plus the Run and Generation must be admitted.');
         }
     }
+
+    @IsTest
+    static void diagnosticsUseCompatiblePublishedEvidenceAndRemainTruthfulWhilePaused() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture);
+            MetadataRetentionService.storageMaximumMb=5; MetadataRetentionService.storageUsedMb=1;
+            MetadataCopilotTestDataFactory.createFullScenario();
+            MetadataHealthService.HealthStatus unavailable=AiMetadataCopilotController.checkHealth();
+            System.assertEquals(false,unavailable.isHealthy);
+            System.assertEquals(null,unavailable.indexedItemCount);
+            System.assertEquals(null,unavailable.usageRecordCount);
+            execute(fixture,fixture.evidenceRun);
+            MetadataHealthService.HealthStatus published=AiMetadataCopilotController.checkHealth();
+            System.assertEquals(true,published.isHealthy);
+            System.assertEquals(2,published.indexedItemCount);
+            System.assertEquals(1,published.usageRecordCount);
+            System.assertEquals('Published',published.lastSuccessfulRefreshStatus);
+            MetadataUsageEvidence.pause();
+            MetadataHealthService.HealthStatus paused=AiMetadataCopilotController.checkHealth();
+            System.assertEquals(true,paused.isHealthy);
+            System.assertEquals(2,paused.indexedItemCount);
+            System.assert(String.join(paused.warnings,' ').contains('Paused'));
+        }
+    }
+    @IsTest
+    static void nativeJobIdFormsShareOwnershipAndReleaseOnFailure() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('ENUMERATE');
+            String callback=jobId();
+            System.assertEquals(18,callback.length());
+            MetadataEvidenceCapture.writing=true;
+            try { fixture.evidenceRun.Job_Id__c=callback.substring(0,15); update fixture.evidenceRun; }
+            finally { MetadataEvidenceCapture.writing=false; }
+            List<SObject> work=MetadataEvidenceCapture.workItems(fixture.evidenceRun.Id,'ENUMERATE',callback);
+            System.assertEquals(1,work.size());
+            MetadataEvidenceCapture.fail(fixture.evidenceRun.Id,callback,
+                new MetadataEvidenceCapture.CaptureException('EVIDENCE_TEST_FAILURE'));
+            Metadata_Evidence_Run__c ended=[SELECT Status__c,Failure_Code__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
+            System.assertEquals('Incomplete',ended.Status__c);
+            System.assertEquals('EVIDENCE_TEST_FAILURE',ended.Failure_Code__c);
+            Metadata_Evidence_Control__c released=[SELECT Active_Run__c,Reserved_KB__c FROM Metadata_Evidence_Control__c WHERE Id=:fixture.control.Id];
+            System.assertEquals(null,released.Active_Run__c);
+            System.assertEquals(0,released.Reserved_KB__c);
+        }
+    }
+
     private class Fixture {
         Metadata_Evidence_Control__c control;
         Metadata_Evidence_Run__c evidenceRun;
@@ -601,6 +647,11 @@ private class MetadataEvidenceLifecycleTest {
             System.assertEquals('Published',[SELECT Status__c FROM Metadata_Evidence_Generation__c WHERE Id=:previous.generation.Id].Status__c);
             Id fresh=MetadataEvidenceCapture.request();
             System.assertNotEquals(candidate.evidenceRun.Id,fresh);
+            System.assertEquals('Queued',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fresh].Status__c);
+            // Stop the replacement before Salesforce's test runner executes its multi-job chain.
+            MetadataUsageEvidence.pause();
+            System.assertEquals('Incomplete',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fresh].Status__c);
+            System.assertEquals(previous.generation.Id,[SELECT Current_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:control.Id].Current_Generation__c);
         }
     }
     @IsTest
