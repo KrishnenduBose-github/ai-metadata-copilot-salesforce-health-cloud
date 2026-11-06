@@ -873,6 +873,100 @@ private class MetadataEvidenceLifecycleTest {
             System.assertEquals('recounted',stored(source).get('phase'));
         }
     }
+    private static List<Metadata_Evidence_Part__c> addExceptions(Fixture fixture) {
+        return addExceptions(fixture,false);
+    }
+    private static List<Metadata_Evidence_Part__c> addExceptions(Fixture fixture,Boolean omitReceipt) {
+        List<Metadata_Evidence_Part__c> coverage=new List<Metadata_Evidence_Part__c>();
+        Integer ordinal=1;
+        for(String name:new List<String>{'Goal.OrigGoalId__c','Metric.OrigMetricId__c'}) {
+            MetadataEvidenceCoverage.Pin pin=new MetadataEvidenceCoverage.Pin();
+            pin.sourceId='00N00000000000'+ordinal++; pin.fullName=name;
+            pin.summaryDigest='a'.repeat(64); pin.definitionDigest='b'.repeat(64);
+            fixture.state.ownerExceptions.add(pin);
+            Metadata_Evidence_Part__c work=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'Work',null,null,ordinal,
+                new List<Object>{new Map<String,Object>{'phase'=>'recounted','ownerException'=>pin}});
+            work.Sequence__c=0; work.Metadata_Kind__c='CustomField';
+            work.Part_Key__c=MetadataEvidenceModel.digest('excluded:'+pin.sourceId);
+            Metadata_Evidence_Part__c receipt=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'Coverage',pin.sourceId,null,0,
+                new List<Object>{new Map<String,Object>{'type'=>'ownerException','policyVersion'=>MetadataEvidenceCoverage.POLICY_VERSION,
+                    'pin'=>pin,'coverage'=>'Unknown','negativeClaimsAllowed'=>false}});
+            MetadataEvidenceCapture.writing=true;
+            try { insert work; if(!omitReceipt||ordinal!=2) insert receipt; } finally { MetadataEvidenceCapture.writing=false; }
+            if(receipt.Id!=null) { coverage.add(receipt); fixture.state.verified.put(receipt.Part_Key__c,receipt.Payload_Digest__c); }
+        }
+        fixture.state.sourceCount+=2; fixture.state.counts.put('CustomField',2);
+        MetadataEvidenceCapture.writing=true;
+        try { fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun; }
+        finally { MetadataEvidenceCapture.writing=false; }
+        return coverage;
+    }
+    private class ExceptionSourceMock implements HttpCalloutMock {
+        public HttpResponse respond(HttpRequest request) {
+            String endpoint=EncodingUtil.urlDecode(request.getEndpoint(),'UTF-8');
+            if(!endpoint.contains('FROM CustomField')) return new SourceMock().respond(request);
+            HttpResponse response=new HttpResponse(); response.setStatusCode(200);
+            response.setBody(JSON.serialize(new Map<String,Object>{'totalSize'=>1,'done'=>true,'records'=>new List<Object>{exceptionDefinition()}}));
+            return response;
+        }
+    }
+    private static Map<String,Object> exceptionSummary() {
+        return new Map<String,Object>{'Id'=>'00N000000000001','DeveloperName'=>'OrigGoalId','NamespacePrefix'=>null,
+            'TableEnumOrId'=>'Goal','LastModifiedDate'=>'2026-11-04T00:00:00.000Z'};
+    }
+    private static Map<String,Object> exceptionDefinition() {
+        return new Map<String,Object>{'Id'=>'00N000000000001','FullName'=>'Goal.OrigGoalId__c',
+            'LastModifiedDate'=>'2026-11-04T00:00:00.000Z','Metadata'=>new Map<String,Object>{'label'=>'Original goal'}};
+    }
+    private static void exceptionStage(String stage,String expectedPhase) {
+        System.runAs(actor()) {
+            Fixture fixture=fixture(stage);
+            MetadataEvidenceCoverage.Pin pin=new MetadataEvidenceCoverage.Pin(); pin.sourceId='00N000000000001'; pin.fullName='Goal.OrigGoalId__c';
+            pin.summaryDigest=MetadataEvidenceModel.digest(MetadataEvidenceModel.canonicalJson(exceptionSummary()));
+            pin.definitionDigest=MetadataEvidenceModel.digest(MetadataEvidenceModel.canonicalJson(exceptionDefinition()));
+            MetadataEvidenceCoverage.Pin second=new MetadataEvidenceCoverage.Pin(); second.sourceId='00N000000000002'; second.fullName='Metric.OrigMetricId__c';
+            second.summaryDigest='a'.repeat(64); second.definitionDigest='b'.repeat(64);
+            fixture.state.ownerExceptions=new List<MetadataEvidenceCoverage.Pin>{pin,second};
+            Map<String,Object> header=new Map<String,Object>{'summary'=>exceptionSummary(),'phase'=>'enumerated'};
+            if(stage!='NORMALIZE') { header.put('ownerException',pin); header.put('fingerprint',pin.definitionDigest); }
+            Metadata_Evidence_Part__c row=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'Work',null,null,0,new List<Object>{header});
+            row.Metadata_Kind__c='CustomField';
+            MetadataEvidenceCapture.writing=true;
+            try { insert row; fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun; }
+            finally { MetadataEvidenceCapture.writing=false; }
+            Test.setMock(HttpCalloutMock.class,new ExceptionSourceMock()); execute(fixture,row);
+            Map<String,Object> result=stored(row);
+            System.assertEquals(expectedPhase,result.get('phase')); System.assertEquals(null,result.get('identity'));
+            System.assertNotEquals(null,result.get('ownerException'));
+            System.assertEquals(stage=='NORMALIZE'?1:0,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c='Coverage']);
+        }
+    }
+    @IsTest static void normalizationPreservesAnExplicitExceptionReceipt() { exceptionStage('NORMALIZE','normalized'); }
+    @IsTest static void excludedAnalysisDoesNotInventAnIdentityOrObservation() { exceptionStage('ANALYZE','analyzed'); }
+    @IsTest static void excludedDefinitionIsIndependentlyRevalidated() { exceptionStage('REVALIDATE','revalidated'); }
+    @IsTest static void publicationIncludesSealedUnknownExceptionsWithoutInventedIdentities() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture); addExceptions(fixture);
+            execute(fixture,fixture.evidenceRun);
+            System.assertEquals('Published',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id].Status__c);
+            MetadataEvidenceReader.Result included=MetadataUsageEvidence.whereUsed('Object','Metadata_Item__c',null,10,null,null);
+            System.assertEquals('VerifiedEvidence',included.status); System.assertEquals(1,included.rows.size());
+            System.assert(included.message.contains('explicitly excluded'));
+            MetadataEvidenceReader.Result excluded=MetadataUsageEvidence.whereUsed('CustomField','Goal.OrigGoalId__c',null,10,null,null);
+            System.assertEquals('CoverageUnknown',excluded.status); System.assertEquals(0,excluded.rows.size());
+            MetadataTargetPage page=MetadataNavigatorController.getMetadataTargets('Object',null,'',null,null,20);
+            System.assert(page.message.contains('coverage is Unknown'));
+            System.assertEquals(0,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c='Work']);
+        }
+    }
+    @IsTest static void missingExceptionReceiptPreventsPublication() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture); addExceptions(fixture,true);
+            Test.startTest(); System.enqueueJob(new Scope(fixture,fixture.evidenceRun,true)); Test.stopTest();
+            System.assertEquals('Incomplete',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id].Status__c);
+            System.assertEquals(null,[SELECT Current_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:fixture.control.Id].Current_Generation__c);
+        }
+    }
     @IsTest
     static void monitorExpiresLostOwnershipWithoutStartingAReplacement() {
         System.runAs(actor()) {

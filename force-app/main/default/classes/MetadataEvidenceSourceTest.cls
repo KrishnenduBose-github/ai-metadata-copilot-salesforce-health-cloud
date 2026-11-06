@@ -277,6 +277,43 @@ private class MetadataEvidenceSourceTest {
         System.assertEquals(0,Limits.getDmlStatements());
     }
 
+    private class MetadataFieldBindingMock implements HttpCalloutMock {
+        private Boolean wrongId;
+        MetadataFieldBindingMock(Boolean wrongId) { this.wrongId=wrongId; }
+        public HttpResponse respond(HttpRequest request) {
+            String endpoint=EncodingUtil.urlDecode(request.getEndpoint(),'UTF-8');
+            if(!endpoint.contains('FROM FieldDefinition')) return new SourceMock('normal','CustomField').respond(request);
+            System.assert(endpoint.contains('EntityDefinition.QualifiedApiName = \'Agent_Action_Config__mdt\''));
+            HttpResponse response=new HttpResponse(); response.setStatusCode(200);
+            response.setBody(JSON.serialize(new Map<String,Object>{'done'=>true,'totalSize'=>1,'records'=>new List<Object>{
+                new Map<String,Object>{'QualifiedApiName'=>'Action_Name__c','DurableId'=>'01I000000000001.'+(wrongId?'00N000000000002':'00N000000000001')}}}));
+            return response;
+        }
+    }
+    @IsTest static void customMetadataAliasRequiresAuthoritativeNativeFieldBinding() {
+        MetadataEvidenceModel.Identity owner=MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'Object',null,'Agent_Action_Config__mdt',null);
+        Map<String,Object> summary=new Map<String,Object>{'Id'=>'00N000000000001','NamespacePrefix'=>null};
+        Map<String,Object> definition=new Map<String,Object>{'Id'=>'00N000000000001','FullName'=>'Agent_Action_Config__c.Action_Name__c'};
+        Test.setMock(HttpCalloutMock.class,new MetadataFieldBindingMock(false));
+        Map<String,Object> canonical=new MetadataEvidenceSource().canonicalFieldDefinition(summary,definition,owner);
+        System.assertEquals('Agent_Action_Config__mdt.Action_Name__c',canonical.get('FullName'));
+        System.assertEquals('Agent_Action_Config__c.Action_Name__c',definition.get('FullName'),'Fingerprint input must remain unchanged.');
+        System.assertEquals('Agent_Action_Config__mdt.Action_Name__c',MetadataEvidenceModel.normalize(UserInfo.getOrganizationId(),'CustomField',summary,canonical,owner).qualifiedName);
+        Test.setMock(HttpCalloutMock.class,new MetadataFieldBindingMock(true));
+        Boolean denied=false;
+        try { new MetadataEvidenceSource().canonicalFieldDefinition(summary,definition,owner); }
+        catch(MetadataEvidenceSource.SourceException expected) { denied=true; }
+        System.assert(denied,'Recreated or unrelated fields cannot use a name-only alias.');
+        System.assertEquals(0,Limits.getDmlStatements());
+    }
+    @IsTest static void unrelatedOwnerNamesCannotUseTheCustomMetadataAlias() {
+        MetadataEvidenceModel.Identity owner=MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'Object',null,'Agent_Action_Config__mdt',null);
+        Integer calls=Limits.getCallouts(); Boolean denied=false;
+        try { new MetadataEvidenceSource().canonicalFieldDefinition(new Map<String,Object>{'Id'=>'00N000000000001'},
+            new Map<String,Object>{'FullName'=>'Other__c.Action_Name__c'},owner); }
+        catch(MetadataEvidenceSource.SourceException expected) { denied=true; }
+        System.assert(denied); System.assertEquals(calls,Limits.getCallouts());
+    }
     @IsTest
     static void realOwnersAreResolvedForNativeNamesAndNamespacedObjectIds() {
         Test.setMock(HttpCalloutMock.class,new SourceMock('normal','CustomField'));

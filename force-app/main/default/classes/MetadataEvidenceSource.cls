@@ -138,6 +138,30 @@ public with sharing class MetadataEvidenceSource {
         return record;
     }
 
+    // Tooling can serialize a custom metadata owner's suffix as __c. Accept that
+    // representation only when FieldDefinition binds the same native field ID.
+    public Map<String,Object> canonicalFieldDefinition(Map<String,Object> summary,Map<String,Object> definition,MetadataEvidenceModel.Identity owner) {
+        String fullName=(String)definition.get('FullName');
+        if(owner==null||String.isBlank(fullName)) throw new SourceException('EVIDENCE_FIELD_OWNER_UNRESOLVED');
+        if(fullName.startsWith(owner.qualifiedName+'.')) return definition;
+        if(!owner.qualifiedName.endsWith('__mdt')||fullName.substringBefore('.')!=owner.qualifiedName.removeEnd('__mdt')+'__c')
+            throw new SourceException('EVIDENCE_FIELD_OWNER_UNRESOLVED');
+        String orgId=verifiedOrg();
+        if(owner.orgId!=orgId) throw new SourceException('EVIDENCE_SOURCE_ORG_MISMATCH');
+        String fieldName=fullName.substringAfter('.');
+        String sourceId=requireSourceId('CustomField',summary.get('Id'));
+        MetadataToolingApiClient.ToolingQueryResult result=client.runBoundedQuery(
+            'SELECT DurableId, QualifiedApiName FROM FieldDefinition WHERE EntityDefinition.QualifiedApiName = \''
+            +String.escapeSingleQuotes(owner.qualifiedName)+'\' AND QualifiedApiName = \''+String.escapeSingleQuotes(fieldName)+'\'',null);
+        if(!result.done||result.totalSize!=1||result.records.size()!=1) throw new SourceException('EVIDENCE_FIELD_BINDING_UNVERIFIABLE');
+        Map<String,Object> field=(Map<String,Object>)result.records[0];
+        String durableId=(String)field.get('DurableId');
+        String nativeId=durableId==null?null:durableId.substringAfterLast('.');
+        if(nativeId==null||nativeId.length()<15||!nativeId.substring(0,15).equals(sourceId.substring(0,15))
+            ||(String)field.get('QualifiedApiName')!=fieldName) throw new SourceException('EVIDENCE_FIELD_BINDING_UNVERIFIABLE');
+        Map<String,Object> canonical=new Map<String,Object>(definition);
+        canonical.put('FullName',owner.qualifiedName+'.'+fieldName); return canonical;
+    }
     public MetadataEvidenceModel.Identity readFieldOwner(String tableEnumOrId) {
         if (String.isBlank(tableEnumOrId) || !Pattern.matches('[A-Za-z0-9_]{1,255}', tableEnumOrId)) {
             throw new SourceException('EVIDENCE_FIELD_OWNER_UNRESOLVED');

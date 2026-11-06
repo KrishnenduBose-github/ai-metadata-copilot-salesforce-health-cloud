@@ -32,6 +32,7 @@ public without sharing class MetadataEvidenceReader {
         public Map<String,MetadataEvidenceModel.Identity> catalog=new Map<String,MetadataEvidenceModel.Identity>();
         public Map<String,List<String>> aliases=new Map<String,List<String>>();
         public Map<String,String> groups=new Map<String,String>();
+        public Boolean hasOwnerExceptions=false;
     }
     public static MetadataTargetPage targets(String kind,String objectApiName,String queryText,Id expectedGenerationId,String cursor,Integer pageSize) {
         MetadataTargetPage page=new MetadataTargetPage();
@@ -88,6 +89,7 @@ public without sharing class MetadataEvidenceReader {
             if(start+size<keys.size()) page.nextCursor=encodeCursor(scope,queryKey,start+size);
             page.status='Available'; page.generationId=scope.generation.Id; page.lastVerified=scope.generation.Verified_At__c;
             page.message=(page.paused?'Paused: showing the last compatible verified catalog. ':'')+'Catalog membership is not evidence of usage; relevant coverage remains unknown.';
+            if(scope.hasOwnerExceptions) page.message+=MetadataEvidenceCoverage.note();
         } catch(MetadataEvidenceAuthorization.AccessException denied) {
             page=new MetadataTargetPage(); page.status='Restricted'; page.message='Catalog access is restricted. Contact your metadata administrator.';
         } catch(ReadException invalid) {
@@ -148,6 +150,22 @@ public without sharing class MetadataEvidenceReader {
             if(result.catalog.size()>612||Limits.getHeapSize()>4500000) throw new ReadException('EVIDENCE_READ_BUDGET');
         }
         if(result.catalog.size()!=result.generation.Item_Count__c) throw new ReadException('EVIDENCE_IDENTITY_MEMBERSHIP_MISMATCH');
+        List<MetadataEvidenceCoverage.Pin> exceptionPins=new List<MetadataEvidenceCoverage.Pin>();
+        for(Metadata_Evidence_Part__c coverage:[SELECT Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c
+            WHERE Generation__c=:requested AND Part_Kind__c='Coverage']) {
+            for(Object raw:MetadataEvidencePacking.unpack(coverage.Payload__c,coverage.Payload_Digest__c)) {
+                Map<String,Object> entry=(Map<String,Object>)raw;
+                if((String)entry.get('type')!='ownerException') continue;
+                if((String)entry.get('policyVersion')!=MetadataEvidenceCoverage.POLICY_VERSION||(String)entry.get('coverage')!='Unknown'
+                    ||entry.get('negativeClaimsAllowed')!=false) throw new ReadException('EVIDENCE_COVERAGE_INVALID');
+                exceptionPins.add((MetadataEvidenceCoverage.Pin)JSON.deserialize(JSON.serialize(entry.get('pin')),MetadataEvidenceCoverage.Pin.class));
+            }
+        }
+        if(!exceptionPins.isEmpty()) {
+            try { MetadataEvidenceCoverage.validate(exceptionPins); }
+            catch(MetadataEvidenceCoverage.CoverageException invalid) { throw new ReadException('EVIDENCE_COVERAGE_INVALID'); }
+            result.hasOwnerExceptions=true;
+        }
         pinned=result; pinnedUser=UserInfo.getUserId();
         return result;
     }
@@ -157,6 +175,9 @@ public without sharing class MetadataEvidenceReader {
         try {
             Context scope=context(cursor);
             List<String> matches=resolve(scope,kind,alias);
+            if(scope.hasOwnerExceptions&&new Set<String>{'goal','metric','goal.origgoalid__c','metric.origmetricid__c','origgoalid__c','origmetricid__c'}.contains(alias.toLowerCase())) {
+                result.status='CoverageUnknown'; result.message=MetadataEvidenceCoverage.note(); return result;
+            }
             if(matches.size()!=1) {
                 result.status=matches.isEmpty()?'Unresolved':'Ambiguous';
                 result.message='Choose an exact captured metadata identity; no usage conclusion is available.';
@@ -169,6 +190,7 @@ public without sharing class MetadataEvidenceReader {
             result.message=(scope.paused?'Paused: showing compatible verified read-only evidence. ':'')
                 +'Published generation '+scope.generation.Generation_Key__c+'; last verified '+scope.generation.Verified_At__c
                 +'. Relevant dynamic and unsupported relationship coverage remains unknown.';
+            if(scope.hasOwnerExceptions) result.message+=MetadataEvidenceCoverage.note();
             result.generationId=scope.generation.Id;
             result.generationKey=scope.generation.Generation_Key__c;
             result.paused=scope.paused;

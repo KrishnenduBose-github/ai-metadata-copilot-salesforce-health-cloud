@@ -1,6 +1,11 @@
 # Unavailable field owners: decision proposal
 
-Status: DRAFT for G1 scope/coverage review. Not approved or implemented. This
+Historical proposal: Path B was explicitly approved on 6 November 2026 for the
+two exact fields and one validated fresh refresh. See
+[the accepted decision](../adr/0003-bound-two-unavailable-owner-exceptions.md).
+The following text records the proposal before that approval.
+
+Original status: DRAFT for G1 scope/coverage review. Not approved or implemented. This
 document is a proposal, not authorization to change scope, restart, or clean up.
 Parked: the user selected investigation under the unchanged strict scope on
 4 November 2026. Do not implement Path B without a new explicit design approval.

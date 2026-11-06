@@ -1,9 +1,42 @@
 # Metadata Usage Evidence implementation progress
 
-Updated: 6 November 2026. Target: metadata-copilot-new,
+Updated: 7 November 2026. Target: metadata-copilot-new,
 Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
+
+The user approved the two-field owner exception and one fresh refresh for demo
+preparation. Evidence-v2 and the exact current-org pinned exception policy were
+deployed (136 passing Apex tests). That one capture, a0Faj00000QpBAXEA3, became
+Incomplete in NORMALIZE with EVIDENCE_FIELD_OWNER_UNRESOLVED; nothing was
+published and refresh is paused again. The run and its staging history remain.
+
+Read-only diagnosis found a separate Tooling representation mismatch:
+Agent_Action_Config__c.Action_Name__c versus authoritative owner
+Agent_Action_Config__mdt. The deployed fix accepts this custom-metadata spelling
+only after FieldDefinition confirms the same native field ID, preserves raw
+fingerprints, and independently revalidates the binding. Final deployment
+0Afaj00000qeRtICAU passed 138 Apex tests; all 29 LWC tests pass. All 280 sources
+(73 Apex classes, one Flow, 206 fields) passed real read-only normalization
+preflight, including exactly two approved Unknown-coverage exceptions. Live
+Security returned a finding, and Optimization returned 69 findings without UI
+errors. All original 900 history records retain their counts and ID/modified-time
+digests; new authorized audit/scan outputs are separate.
+
+The next refresh is BLOCKED by safe capacity, not another owner-resolution
+finding. Native storage reports 3 MB used / 5 MB maximum. The 898-row admission
+estimate is 1796 KB plus the unchanged 1024 KB reserve. Admission returns false.
+No second refresh, cleanup, reserve reduction or further activation occurred.
+The user selected review of a smaller staging design for this org. The
+[review proposal](proposals/packed-staging-review-2026-11-07.md) includes a zero-DML
+packing simulation: 285 failed-run receipt rows became 38 in-memory pages, with
+a maximum 5938-character payload. This is not implemented and does not yet prove
+the complete refresh or snapshot-pair footprint fits. After capacity is resolved,
+a new manual restart authorization is still
+required. Full demo readiness is OPEN; see [demo runbook](demo-runbook.md) and
+[evidence](evidence/demo-preparation-2026-11-07/README.md).
+
+## Prior UI deployment checkpoint
 
 The user subsequently authorized deployment to their existing Developer Edition.
 UI source commit 72154a2 was deployed as job 0Afaj00000qdZ7JCAU: Succeeded,

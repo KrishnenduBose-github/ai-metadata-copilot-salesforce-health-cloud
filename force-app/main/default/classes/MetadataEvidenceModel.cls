@@ -1,6 +1,6 @@
 public class MetadataEvidenceModel {
     public class EvidenceException extends Exception {}
-    public static final String VERSION = 'evidence-v1';
+    public static final String VERSION = 'evidence-v2';
 
     public class Identity {
         @AuraEnabled public String orgId;
