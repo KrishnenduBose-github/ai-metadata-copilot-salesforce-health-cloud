@@ -5,6 +5,17 @@ Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
 
+The user subsequently authorized deployment to their existing Developer Edition.
+UI source commit 72154a2 was deployed as job 0Afaj00000qdZ7JCAU: Succeeded,
+12/12 components, 128 Apex tests passed, zero test or component errors. The
+package contained only seven Apex classes and five LWC bundles. No permission
+assignments, refresh, activation or cleanup were performed. The existing
+Metadata_Copilot tab was opened through the authenticated CLI session. Live
+browser rendering/accessibility validation remains OPEN; opening a tab does not
+prove it rendered. See [deployment evidence](evidence/ui-redesign/deployment.json).
+
+## UI implementation checkpoint before deployment
+
 The guided UI redesign is implemented locally, without deployment, activation or
 subagents. Both interfaces now have object/field selection, clearer status and
 empty states, explicit cursor pagination and responsive results. The full workspace

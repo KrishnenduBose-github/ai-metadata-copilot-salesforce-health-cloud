@@ -4,6 +4,12 @@ Implemented locally on 6 November 2026. Salesforce deployment is a separate gate
 No subagents were used. Existing documentation generation remains unchanged and
 is deliberately outside the UI.
 
+The user later approved deployment to metadata-copilot-new. Source commit
+72154a2 deployed successfully with 128 passing Apex tests; see
+[deployment evidence](evidence/ui-redesign/deployment.json). The validation record
+below preserves the pre-deployment review state. Live browser/accessibility and
+evidence activation gates remain OPEN.
+
 ## User journeys
 
 The full workspace opens on Home, with six task cards and the existing Search,

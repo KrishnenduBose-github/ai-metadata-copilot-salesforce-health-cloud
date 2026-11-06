@@ -1,0 +1,56 @@
+{
+  "date": "2026-11-06T21:28:29.9725213+05:30",
+  "sourceCommit": "72154a2",
+  "targetAlias": "metadata-copilot-new",
+  "username": "krishnendu.bose.a912f0396751@agentforce.com",
+  "orgId": "00Daj00001E9TBuEAN",
+  "authorization": "User explicitly requested login and deployment to test the UI",
+  "deployment": {
+    "id": "0Afaj00000qdZ7JCAU",
+    "status": "Succeeded",
+    "checkOnly": false,
+    "numberTestsCompleted": 128,
+    "numberTestErrors": 0,
+    "numberComponentErrors": 0,
+    "numberComponentsDeployed": 12,
+    "numberComponentsTotal": 12
+  },
+  "manifest": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<Package xmlns=\"http://soap.sforce.com/2006/04/metadata\">\r\n  <types>\r\n    <members>AiMetadataCopilotController</members>\r\n    <members>MetadataEvidenceLifecycleTest</members>\r\n    <members>MetadataEvidenceReader</members>\r\n    <members>MetadataNavigatorController</members>\r\n    <members>MetadataTargetOption</members>\r\n    <members>MetadataTargetPage</members>\r\n    <members>MetadataUsageEvidence</members>\r\n    <name>ApexClass</name>\r\n  </types>\r\n  <types>\r\n    <members>aiMetadataCopilotWorkspace</members>\r\n    <members>metadataNavigator</members>\r\n    <members>metadataResultCards</members>\r\n    <members>metadataSelectionWire</members>\r\n    <members>metadataTargetPicker</members>\r\n    <name>LightningComponentBundle</name>\r\n  </types>\r\n  <version>66.0</version>\r\n</Package>\r\n",
+  "initialAttempt": {
+    "id": "0Afaj00000qe1CLCAY",
+    "status": "Failed",
+    "rollbackOnError": true,
+    "reason": "Generated manifest incorrectly included test directory; corrected for successful retry"
+  },
+  "controlObservation": {
+    "Id": "a0Baj00001PVdNxEAL",
+    "Paused__c": true,
+    "Active_Run__c": null,
+    "Current_Generation__c": null,
+    "Reserved_KB__c": 0
+  },
+  "browserOpen": {
+    "status": 0,
+    "username": "krishnendu.bose.a912f0396751@agentforce.com",
+    "orgId": "00Daj00001E9TBuEAN",
+    "browserOpened": true
+  },
+  "subagentsUsed": false,
+  "permissionAssignmentsPerformed": false,
+  "refreshPerformed": false,
+  "activationPerformed": false,
+  "cleanupPerformed": false,
+  "protectedHistoryCheck": {
+    "status": "PASS",
+    "objects": 11,
+    "records": 900,
+    "result": "Original counts, IDs and LastModifiedDate digests unchanged",
+    "limitations": "Not a backup or full-field checksum"
+  },
+  "openGates": [
+    "Live Lightning/LWS browser rendering validation: automation unavailable; tab opening only confirmed",
+    "Real keyboard/screen-reader assessment",
+    "Strict Goal/Metric owner blocker and fresh authorized verified generation",
+    "Existing security-persona, capacity, recovery and release gates"
+  ]
+}
