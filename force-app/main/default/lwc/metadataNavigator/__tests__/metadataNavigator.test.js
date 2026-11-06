@@ -1,3 +1,4 @@
+jest.mock('@salesforce/customPermission/Metadata_Copilot_Administrator', () => ({ default: true }), { virtual: true });
 import { createElement } from 'lwc';
 import MetadataNavigator from 'c/metadataNavigator';
 import search from '@salesforce/apex/MetadataNavigatorController.searchMetadata';
@@ -17,6 +18,8 @@ async function query(rows) {
     search.mockResolvedValue({ rows, summary: 'Evidence scope', impactLevel: 'Unknown', matchCount: rows.length });
     const element = createElement('c-metadata-navigator', { is: MetadataNavigator });
     document.body.appendChild(element);
+    element.shadowRoot.querySelector('lightning-radio-group').dispatchEvent(new CustomEvent('change', { detail: { value: 'manual' } }));
+    await settle();
     const input = element.shadowRoot.querySelector('[data-field="queryText"]');
     expect(input.label).toBe('API Name');
     input.value = 'Account.Sample__c';
@@ -41,10 +44,21 @@ it('renders captured evidence with a stable key without inventing a legacy Usage
     expect(table.data[0].usageId).toBeNull();
 });
 
+it('supports explicit keyboard submission in manual mode', async () => {
+    const element = await query([]); search.mockClear();
+    const input = element.shadowRoot.querySelector('[data-field="queryText"]'); input.value = 'Contact.Priority__c';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); await settle();
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenCalledWith({ queryText: 'Contact.Priority__c', queryType: 'FieldUsage' });
+});
+
 it('reports queued refresh as asynchronous rather than completed', async () => {
     refresh.mockResolvedValue({ status: 'Queued', indexedSuccessCount: 0, usageSuccessCount: 0, warningSummary: 'Refresh is asynchronous.' });
     const element = createElement('c-metadata-navigator', { is: MetadataNavigator });
     document.body.appendChild(element);
+    await settle();
+    element.shadowRoot.querySelector('c-metadata-target-picker').dispatchEvent(new CustomEvent('catalogstate', { detail: { status: 'Available', paused: false } }));
+    await settle();
     button(element, 'Refresh Metadata Index').dispatchEvent(new CustomEvent('click'));
     await settle();
     expect(element.shadowRoot.textContent).toContain('Queued');

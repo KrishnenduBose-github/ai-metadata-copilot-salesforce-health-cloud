@@ -1,4 +1,14 @@
 public without sharing class MetadataUsageEvidence {
+    public static void validateSelection(Id generationId,String identityKey,String kind,String alias) {
+        MetadataEvidenceReader.Context scope=MetadataEvidenceReader.context();
+        List<String> targets=MetadataEvidenceReader.resolve(scope,kind,alias);
+        if(generationId==null||scope.generation.Id!=generationId||targets.size()!=1||targets[0]!=identityKey) {
+            throw new AuraHandledException('The verified catalog changed. Choose your metadata again.');
+        }
+    }
+    public static MetadataTargetPage findTargets(String kind,String objectApiName,String queryText,Id expectedGenerationId,String cursor,Integer pageSize) {
+        return MetadataEvidenceReader.targets(kind,objectApiName,queryText,expectedGenerationId,cursor,pageSize);
+    }
     public class RunStatus {
         @AuraEnabled public Id runId;
         @AuraEnabled public String status;

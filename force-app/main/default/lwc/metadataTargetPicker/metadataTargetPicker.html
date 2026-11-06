@@ -1,0 +1,52 @@
+<template>
+    <section class="picker" aria-label="Choose metadata" aria-busy={loading}>
+        <lightning-radio-group label="What would you like to inspect?" options={kindOptions} value={kind} type="button" onchange={handleKind}>
+</lightning-radio-group>
+        <div class="picker-grid">
+            <div>
+                <lightning-input type="search" label="1. Find an object" placeholder="Filter the verified catalog" maxlength="80" value={objectQuery} onchange={handleObjectQuery}>
+</lightning-input>
+                <lightning-combobox label="Choose object" placeholder="Select an available object" options={objectOptions} value={objectName} onchange={handleObject} disabled={loading}>
+</lightning-combobox>
+                <template if:true={hasMoreObjects}>
+<lightning-button label="More objects" onclick={loadMoreObjects} disabled={loading}>
+</lightning-button>
+</template>
+            </div>
+            <template if:true={isField}>
+                <div>
+                    <lightning-input type="search" label="2. Find a field" placeholder="Filter fields on your object" maxlength="80" value={fieldQuery} onchange={handleFieldQuery} disabled={fieldDisabled}>
+</lightning-input>
+                    <lightning-combobox label="Choose field" placeholder="Select an available field" options={fieldOptions} value={fieldName} onchange={handleField} disabled={fieldDisabled}>
+</lightning-combobox>
+                    <template if:true={hasMoreFields}>
+<lightning-button label="More fields" onclick={loadMoreFields} disabled={loading}>
+</lightning-button>
+</template>
+                </div>
+            </template>
+        </div>
+        <template if:true={noObjects}>
+<p>No available captured objects match this filter. This is not a no-usage finding.</p>
+</template>
+        <template if:true={noFields}>
+<p>No available captured custom fields match this filter.</p>
+</template>
+        <div class="catalog-state" role="status" aria-live="polite">
+            <template if:true={loading}>
+<span>Loading available metadata...</span>
+</template>
+            <template if:false={loading}>
+<span>{message}</span>
+</template>
+            <template if:true={lastVerified}>
+<span class="verified">Last verified: {verifiedLabel}</span>
+</template>
+        </div>
+<template if:true={showDiagnostics}>
+<lightning-button label="Reload available metadata" onclick={resetSelection} disabled={loading}></lightning-button>
+<lightning-button label="View evidence diagnostics" onclick={handleDiagnostics}>
+</lightning-button>
+</template>
+    </section>
+</template>

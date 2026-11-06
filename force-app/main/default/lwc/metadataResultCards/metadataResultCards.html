@@ -1,0 +1,17 @@
+<template>
+<div class="result-cards">
+<template for:each={cards} for:item="card">
+<details key={card.key}>
+<summary>{card.title}</summary>
+<dl>
+<template for:each={card.fields} for:item="field">
+<div key={field.key}>
+<dt>{field.label}</dt>
+<dd>{field.value}</dd>
+</div>
+</template>
+</dl>
+</details>
+</template>
+</div>
+</template>

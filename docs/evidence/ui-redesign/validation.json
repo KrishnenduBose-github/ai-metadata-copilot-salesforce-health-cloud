@@ -1,0 +1,207 @@
+{
+  "date": "2026-11-06",
+  "baseCommit": "111205d",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "environment": "Developer Edition, not sandbox",
+  "scope": "Guided Metadata Navigator UI redesign",
+  "subagentsUsed": false,
+  "deploymentPerformed": false,
+  "activationPerformed": false,
+  "permissionAssignmentsPerformed": false,
+  "refreshPerformed": false,
+  "cleanupPerformed": false,
+  "catalogBrowsingCreatesRows": false,
+  "apexCheckOnly": {
+    "id": "0Afaj00000qdvzlCAA",
+    "status": "Succeeded",
+    "checkOnly": true,
+    "numberTestsCompleted": 128,
+    "numberTestErrors": 0,
+    "numberComponentErrors": 0
+  },
+  "validationManifest": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Package xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n  <types>\n    <members>*</members>\n    <name>ApexClass</name>\n  </types>\n  <types>\n    <members>*</members>\n    <name>ApexTrigger</name>\n  </types>\n  <types>\n    <members>Metadata_Evidence_Control__c</members>\n    <members>Metadata_Evidence_Run__c</members>\n    <members>Metadata_Evidence_Generation__c</members>\n    <members>Metadata_Evidence_Part__c</members>\n    <members>Metadata_Evidence_Reference__c</members>\n    <name>CustomObject</name>\n  </types>\n  <types>\n    <members>Metadata_Copilot_Administrator</members>\n    <members>View_Metadata_Evidence</members>\n    <name>CustomPermission</name>\n  </types>\n  <types>\n    <members>AI_Metadata_Copilot_Admin</members>\n    <members>AI_Metadata_Evidence_Viewer</members>\n    <name>PermissionSet</name>\n  </types>\n  <types>\n    <members>aiMetadataCopilotWorkspace</members>\n    <members>metadataNavigator</members>\n    <members>metadataTargetPicker</members>\n    <members>metadataResultCards</members>\n    <members>metadataSelectionWire</members>\n    <name>LightningComponentBundle</name>\n  </types>\n  <version>66.0</version>\n</Package>\n",
+  "lwcTests": {
+    "status": "PASS",
+    "suites": 3,
+    "passed": 29,
+    "failed": 0,
+    "command": "npm run test:lwc"
+  },
+  "localBrowser": {
+    "simulatedServices": true,
+    "simulatedLightningControls": true,
+    "actualLwcSource": true,
+    "errors": [],
+    "mobileHorizontalOverflow": false,
+    "homeKeyboardActivation": "PASS local fixture",
+    "selectorToSearchBothInterfaces": "PASS local fixture",
+    "salesforceBrowserValidation": "OPEN",
+    "screenReaderValidation": "OPEN"
+  },
+  "controlObservation": {
+    "Id": "a0Baj00001PVdNxEAL",
+    "Paused__c": true,
+    "Active_Run__c": null,
+    "Current_Generation__c": null,
+    "Reserved_KB__c": 0
+  },
+  "protectedHistory": {
+    "status": "PASS",
+    "objects": 11,
+    "records": 900,
+    "check": "Original ID and LastModifiedDate count/digest comparison",
+    "limitations": "Not a backup or full-field checksum"
+  },
+  "manualReview": {
+    "reviewer": "Implementing agent",
+    "independent": false,
+    "standards": "No remaining blocking local finding",
+    "specification": "No remaining blocking local finding",
+    "correctedFinding": "New LWC RPCs use top-level catalog DTOs or primitive/JSON selected-action transport instead of unsupported direct Apex inner classes"
+  },
+  "unchanged": [
+    "Legacy public Apex signatures",
+    "Object and field schema",
+    "Permission-set definitions",
+    "Metadata capture and retention paths",
+    "Documentation generation"
+  ],
+  "openGates": [
+    "Salesforce UI deployment and activation approval",
+    "Live Lightning/LWS transport and browser validation, including retained legacy DTO endpoints",
+    "Real keyboard and screen-reader assessment",
+    "Available-generation end-to-end browser flow",
+    "Strict Goal/Metric authoritative-owner blocker",
+    "Measured capacity and wider security-persona/concurrency/performance validation",
+    "Backup/restore deferred to Phase 2",
+    "Existing G0-G9 release sign-offs"
+  ],
+  "sourceHashFormat": "SHA256 of working-file bytes before Git line-ending normalization",
+  "changedApplicationFiles": [
+    {
+      "path": "force-app/main/default/classes/AiMetadataCopilotController.cls",
+      "sha256": "3ad39cbce6cd6cc827b987330795418aba9d5390a5abf71729067dfbb60e98f5"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls",
+      "sha256": "dc47de2fc92521b1d1995c5650ed34e2a9c701e92a4773b969c14af153d133fd"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceReader.cls",
+      "sha256": "8ec5ebc02ef4954ba2c27f5514b1e1a03359b62b928c918ac7fca99108977788"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataNavigatorController.cls",
+      "sha256": "a68fe6d58707a16f1166860490b23586e61fedf647620ce47df2a2d962617e11"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataTargetOption.cls",
+      "sha256": "fb2005af873600b0ca7027ea66a27e986de1555513c10a7dba5ce8b31aa442e1"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataTargetOption.cls-meta.xml",
+      "sha256": "6e7e3ea4968d9baea543af6e7732d975c9e968c47ed5132fd136108646187c02"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataTargetPage.cls",
+      "sha256": "d1e883c0a9cdb0afbd5499fc540ebb622cb7718c3d846da9160ba5b0699284ff"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataTargetPage.cls-meta.xml",
+      "sha256": "6e7e3ea4968d9baea543af6e7732d975c9e968c47ed5132fd136108646187c02"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataUsageEvidence.cls",
+      "sha256": "3255fc3523a1863c36472743e3c50c0abcd5341afc1826397994585db4be2150"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/__tests__/aiMetadataCopilotWorkspace.test.js",
+      "sha256": "d3db91c9a878ab4e6a54ed924a001a33b47a295e37dc924d2b436735729a0c3b"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.css",
+      "sha256": "c57384f4d12a864c06811fe31105ba222ba0ac87092719eaae91e1b2635b54cb"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.html",
+      "sha256": "a9b72d00d5406a84e3785b01ddd5e54114d6340e7ff2e72b424d8a14ba6b1440"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.js",
+      "sha256": "acda09cf83f2f9a0853748f8f1e274f5e810721432737c1c0b2419b3ac8c307e"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataNavigator/__tests__/metadataNavigator.test.js",
+      "sha256": "08ba3f6432f5f562599a8dc20bd33bf133248419b39d82e18dbe943a3edbb5cb"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataNavigator/metadataNavigator.css",
+      "sha256": "3330a0f2e58c0894a52829dd1b0b20f68bf35d18d6a4f2ea095064cc86044721"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataNavigator/metadataNavigator.html",
+      "sha256": "433d80ea3cd96252454752330cf5475a015d86574a22c99f7e0c32e14fcd3a79"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataNavigator/metadataNavigator.js",
+      "sha256": "8efac3963c1dc7ad50b9f7641e0a4272c54ac97cbf9081ebca2b1b5259f80556"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataResultCards/metadataResultCards.css",
+      "sha256": "17ffe1bbffdee636109c5fe2e1dc8c27efb9744ce01623bf7f750073e508387b"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataResultCards/metadataResultCards.html",
+      "sha256": "7b6b87d27f728fc4840e44596f7354aca3a304916c104cd451938f0eac1117f7"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataResultCards/metadataResultCards.js",
+      "sha256": "5f8334d5b30b6eb4d695c7e09fd2cab97a820c8bb50d0cd52a7daa5a36d77e60"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataResultCards/metadataResultCards.js-meta.xml",
+      "sha256": "eaf2a72aa8554730a450621fc2d9ce02f93be72c720e3409f6c8f94e9067626f"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataSelectionWire/metadataSelectionWire.js",
+      "sha256": "2f3d565ad3ab4b5a950628fe68fa8db6e0279b0c93d9747ab31b3195902e586e"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataSelectionWire/metadataSelectionWire.js-meta.xml",
+      "sha256": "eaf2a72aa8554730a450621fc2d9ce02f93be72c720e3409f6c8f94e9067626f"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataTargetPicker/__tests__/metadataTargetPicker.test.js",
+      "sha256": "720cd68caea338fda1985108ca11362003c54c0d445c59b7f0b80c9b02bd7d44"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataTargetPicker/metadataTargetPicker.css",
+      "sha256": "968ad3fcf19473d28aa81df2013f77c64f05dd61ca4b40f6000c25a34d0533e0"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataTargetPicker/metadataTargetPicker.html",
+      "sha256": "9d1c40fe481996440b42b0d577792e0cc0981c8a8e2aa44b9f135a7ffe936a0c"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataTargetPicker/metadataTargetPicker.js",
+      "sha256": "fe368b2ded69f0f8a306b00999b66d95dcac4b377c2d0b867dfd13495220f919"
+    },
+    {
+      "path": "force-app/main/default/lwc/metadataTargetPicker/metadataTargetPicker.js-meta.xml",
+      "sha256": "eaf2a72aa8554730a450621fc2d9ce02f93be72c720e3409f6c8f94e9067626f"
+    }
+  ],
+  "supportingFiles": [
+    "docs/ui-redesign.md",
+    "docs/implementation-progress.md",
+    "scripts/ui-preview.mjs",
+    "docs/evidence/ui-redesign/README.md",
+    "docs/evidence/ui-redesign/validation.json",
+    "docs/evidence/ui-redesign/local-browser-check.json",
+    "docs/evidence/ui-redesign/home-desktop.png",
+    "docs/evidence/ui-redesign/search-desktop.png",
+    "docs/evidence/ui-redesign/search-mobile.png",
+    "docs/evidence/ui-redesign/navigator-desktop.png"
+  ]
+}

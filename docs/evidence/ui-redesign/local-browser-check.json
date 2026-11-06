@@ -1,0 +1,11 @@
+{
+  "simulatedServices": true,
+  "simulatedLightningControls": true,
+  "actualLwcSource": true,
+  "errors": [],
+  "mobileHorizontalOverflow": false,
+  "homeKeyboardActivation": "PASS local fixture",
+  "selectorToSearchBothInterfaces": "PASS local fixture",
+  "salesforceBrowserValidation": "OPEN",
+  "screenReaderValidation": "OPEN"
+}

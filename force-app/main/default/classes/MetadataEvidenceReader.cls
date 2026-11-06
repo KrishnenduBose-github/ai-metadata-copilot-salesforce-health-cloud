@@ -33,6 +33,71 @@ public without sharing class MetadataEvidenceReader {
         public Map<String,List<String>> aliases=new Map<String,List<String>>();
         public Map<String,String> groups=new Map<String,String>();
     }
+    public static MetadataTargetPage targets(String kind,String objectApiName,String queryText,Id expectedGenerationId,String cursor,Integer pageSize) {
+        MetadataTargetPage page=new MetadataTargetPage();
+        try {
+            Id visible=MetadataEvidenceAuthorization.visibleControl();
+            Metadata_Evidence_Control__c control=[SELECT Current_Generation__c,Paused__c FROM Metadata_Evidence_Control__c WHERE Id=:visible];
+            page.paused=control.Paused__c;
+            String query=String.isBlank(queryText)?'':queryText.trim().toLowerCase();
+            Integer size = pageSize == null ? 20 : pageSize;
+            if((kind!='Object'&&kind!='CustomField')||(queryText!=null&&queryText.length()>80)||size<1||size>50
+                ||(kind=='CustomField'&&String.isBlank(objectApiName))||(cursor!=null&&expectedGenerationId==null)) {
+                page.status='InvalidRequest'; page.message='Choose an object or field and a valid catalog page.'; return page;
+            }
+            if(control.Current_Generation__c==null) {
+                page.status='Unavailable'; page.message='Verified catalog unavailable. Review evidence diagnostics with a metadata administrator.'; return page;
+            }
+            if(expectedGenerationId!=null&&expectedGenerationId!=control.Current_Generation__c) {
+                page.status='GenerationChanged'; page.message='The verified catalog changed. Choose your metadata again.'; return page;
+            }
+            Context scope=context();
+            if(scope.generation.Id!=control.Current_Generation__c) {
+                page.status='GenerationChanged'; page.message='The verified catalog changed. Choose your metadata again.'; return page;
+            }
+            String ownerKey;
+            if(kind=='CustomField') {
+                List<String> owners=resolve(scope,'Object',objectApiName);
+                if(owners.size()!=1) { page.status='InvalidRequest'; page.message='Choose an available object first.'; return page; }
+                ownerKey=owners[0];
+            }
+            Map<String,MetadataEvidenceModel.Identity> ordered=new Map<String,MetadataEvidenceModel.Identity>();
+            Map<String,String> labels=new Map<String,String>();
+            Map<String,Schema.SObjectType> objectTypes=kind=='Object'?Schema.getGlobalDescribe():null;
+            for(MetadataEvidenceModel.Identity item:scope.catalog.values()) {
+                if(item.kind!=kind||(kind=='CustomField'&&item.ownerKey!=ownerKey)) continue;
+                if(!MetadataEvidenceAuthorization.canInspect(item)) continue;
+                String label=kind=='Object'?objectTypes.get(item.qualifiedName).getDescribe().getLabel():item.label;
+                if(!item.qualifiedName.toLowerCase().contains(query)&&(label==null||!label.toLowerCase().contains(query))) continue;
+                labels.put(item.key,String.isBlank(label)?item.qualifiedName:label);
+                ordered.put(item.qualifiedName.toLowerCase()+':'+item.key,item);
+            }
+            List<String> keys=new List<String>(ordered.keySet()); keys.sort();
+            // Visible membership binds pagination to current authorization without exposing hidden totals.
+            String queryKey=MetadataEvidenceModel.digest(JSON.serialize(new List<Object>{'target-catalog-v1',UserInfo.getOrganizationId(),
+                UserInfo.getUserId(),kind,objectApiName==null?null:objectApiName.toLowerCase(),query,keys}));
+            Integer start=decodeCursor(scope,cursor,queryKey);
+            if(start>keys.size()) throw new ReadException('EVIDENCE_CURSOR_INVALID');
+            for(Integer index=start;index<Math.min(start+size,keys.size());index++) {
+                MetadataEvidenceModel.Identity item=ordered.get(keys[index]);
+                MetadataTargetOption option=new MetadataTargetOption(); option.key=item.key; option.kind=item.kind;
+                option.label=labels.get(item.key); option.qualifiedName=item.qualifiedName;
+                option.ownerName=item.kind=='CustomField'?scope.catalog.get(ownerKey).qualifiedName:null;
+                page.options.add(option);
+            }
+            if(start+size<keys.size()) page.nextCursor=encodeCursor(scope,queryKey,start+size);
+            page.status='Available'; page.generationId=scope.generation.Id; page.lastVerified=scope.generation.Verified_At__c;
+            page.message=(page.paused?'Paused: showing the last compatible verified catalog. ':'')+'Catalog membership is not evidence of usage; relevant coverage remains unknown.';
+        } catch(MetadataEvidenceAuthorization.AccessException denied) {
+            page=new MetadataTargetPage(); page.status='Restricted'; page.message='Catalog access is restricted. Contact your metadata administrator.';
+        } catch(ReadException invalid) {
+            page.options.clear(); page.nextCursor=null;
+            page.status='Unavailable'; page.message='The catalog is unavailable or the page expired. Choose metadata again or review diagnostics.';
+        } catch(MetadataEvidencePacking.PackingException corrupt) {
+            page=new MetadataTargetPage(); page.status='Unavailable'; page.message='The verified catalog failed integrity checks. Contact your metadata administrator.';
+        }
+        return page;
+    }
     public static Context context() {
         return context(null);
     }

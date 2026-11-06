@@ -1,0 +1,6 @@
+:host { display: none; }
+details { border: 1px solid #d9e5eb; border-radius: 10px; margin: .6rem 0; background: white; }
+summary { padding: 1rem; color: #16324f; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+dl { padding: 0 1rem 1rem; margin: 0; } dt { color: #526776; font-size: .8rem; margin-top: .6rem; } dd { margin: .2rem 0; overflow-wrap: anywhere; }
+summary:focus-visible { outline: 3px solid #087e8b; outline-offset: 2px; }
+@media (max-width: 760px) { :host { display: block; } }

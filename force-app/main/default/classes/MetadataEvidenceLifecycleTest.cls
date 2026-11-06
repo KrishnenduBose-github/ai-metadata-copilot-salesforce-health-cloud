@@ -9,6 +9,12 @@ private class MetadataEvidenceLifecycleTest {
         insert actor;
         insert new PermissionSetAssignment(AssigneeId=actor.Id,PermissionSetId=
             [SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Copilot_Admin'].Id);
+        PermissionSet catalogFieldReader=new PermissionSet(Name='EvidenceTestCatalogReader',Label='Evidence Test Catalog Reader');
+        insert catalogFieldReader;
+        insert new ObjectPermissions(ParentId=catalogFieldReader.Id,SObjectType='Metadata_Item__c',PermissionsRead=true);
+        insert new FieldPermissions(ParentId=catalogFieldReader.Id,SObjectType='Metadata_Item__c',Field='Metadata_Item__c.Metadata_Key__c',PermissionsRead=true);
+        insert new FieldPermissions(ParentId=catalogFieldReader.Id,SObjectType='Metadata_Item__c',Field='Metadata_Item__c.Api_Name__c',PermissionsRead=true);
+        insert new PermissionSetAssignment(AssigneeId=actor.Id,PermissionSetId=catalogFieldReader.Id);
         User viewer=actor.clone(false,false,false,false); viewer.Username=EncodingUtil.convertToHex(Crypto.generateAesKey(128))+'@viewer.example.invalid';
         viewer.LastName='EvidenceTestViewer'; insert viewer;
         insert new PermissionSetAssignment(AssigneeId=viewer.Id,PermissionSetId=[SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Evidence_Viewer'].Id);
@@ -373,6 +379,9 @@ private class MetadataEvidenceLifecycleTest {
         Test.startTest(); System.enqueueJob(new Scope(fixture,row,false)); Test.stopTest();
     }
     private static void golden(Fixture fixture) {
+        golden(fixture,new List<MetadataEvidenceModel.Identity>());
+    }
+    private static void golden(Fixture fixture,List<MetadataEvidenceModel.Identity> extra) {
         work(fixture,'recounted'); owner(fixture);
         MetadataEvidenceModel.Observation observation=MetadataEvidenceModel.observe(fixture.source,definition(),
             MetadataEvidenceModel.aliases(new List<MetadataEvidenceModel.Identity>{fixture.target}))[0];
@@ -387,8 +396,21 @@ private class MetadataEvidenceLifecycleTest {
                     'confidence'=>'TextMatch','relationship'=>MetadataEvidenceModel.digest(fixture.source.key+':'+fixture.target.key),
                     'rule'=>'Apex.Text','location'=>'body:0'}})
         };
+        List<MetadataEvidenceModel.Identity> members=new List<MetadataEvidenceModel.Identity>{fixture.source,fixture.target};
+        for(MetadataEvidenceModel.Identity identity:extra) {
+            members.add(identity);
+            Metadata_Evidence_Part__c receipt=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,
+                'Work',identity.key,null,0,new List<Object>{new Map<String,Object>{'identity'=>identity,'phase'=>'recounted'}});
+            receipt.Metadata_Kind__c=identity.kind;
+            MetadataEvidenceCapture.writing=true;
+            try { insert receipt; } finally { MetadataEvidenceCapture.writing=false; }
+            parts.add(MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,
+                identity.kind=='Object'?'ObjectCatalog':'Item',identity.key,null,0,
+                new List<Object>{new Map<String,Object>{'type'=>'identity','identity'=>identity,'group'=>identity.key}}));
+            if(identity.kind!='Object') fixture.state.sourceCount++;
+        }
         Map<String,List<Object>> names=new Map<String,List<Object>>();
-        for(MetadataEvidenceModel.Identity identity:new List<MetadataEvidenceModel.Identity>{fixture.source,fixture.target}) {
+        for(MetadataEvidenceModel.Identity identity:members) {
             for(String alias:new List<String>{identity.qualifiedName,identity.key}) {
                 String bucket=MetadataEvidenceModel.digest(alias).substring(0,1);
                 if(!names.containsKey(bucket)) names.put(bucket,new List<Object>());
@@ -397,16 +419,138 @@ private class MetadataEvidenceLifecycleTest {
         }
         for(String bucket:names.keySet()) parts.add(MetadataEvidencePacking.part(fixture.generation.Id,
             fixture.generation.Generation_Key__c,'NameIndex',null,bucket,0,names.get(bucket)));
-        fixture.state.identities=2; fixture.state.observations=1; fixture.state.relationships=1;
+        fixture.state.identities=members.size(); fixture.state.observations=1; fixture.state.relationships=1;
         fixture.state.kind=3;
         for(Integer index=0;index<16;index++) fixture.state.verifiedBuckets.add('0123456789abcdef'.substring(index,index+1));
         for(Metadata_Evidence_Part__c row:parts) fixture.state.verified.put(row.Part_Key__c,row.Payload_Digest__c);
-        List<String> identities=new List<String>{fixture.source.key,fixture.target.key}; identities.sort();
+        List<String> identities=new List<String>(); for(MetadataEvidenceModel.Identity member:members) identities.add(member.key); identities.sort();
         fixture.evidenceRun.Counters__c=JSON.serialize(new Map<String,Object>{'identities'=>EncodingUtil.base64Encode(EncodingUtil.convertFromHex(String.join(identities,'')))});
         fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state);
         MetadataEvidenceCapture.writing=true;
         try { insert parts; update fixture.evidenceRun; }
         finally { MetadataEvidenceCapture.writing=false; }
+    }
+
+    @IsTest
+    static void catalogPagesAreAuthorizedScopedAndDoNotWrite() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH');
+            MetadataEvidenceModel.Identity field=MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'CustomField',null,'Metadata_Item__c.Metadata_Key__c',null);
+            field.ownerKey=fixture.target.key;
+            field.sourceId=[SELECT DurableId FROM FieldDefinition WHERE EntityDefinition.QualifiedApiName='Metadata_Item__c'
+                AND QualifiedApiName='Metadata_Key__c' LIMIT 1].DurableId.substringAfterLast('.');
+            field.label='Metadata key';
+            golden(fixture,new List<MetadataEvidenceModel.Identity>{
+                MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'Object',null,'Account',null),
+                MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'Object',null,'Contact',null),field});
+            execute(fixture,fixture.evidenceRun);
+            Integer writes=Limits.getDmlStatements();
+            MetadataTargetPage first=MetadataNavigatorController.getMetadataTargets('Object',null,'',null,null,1);
+            System.assertEquals('Available',first.status); System.assertEquals('Account',first.options[0].qualifiedName);
+            System.assertEquals(Account.SObjectType.getDescribe().getLabel(),first.options[0].label);
+            System.assertNotEquals(null,first.nextCursor);
+            MetadataTargetPage second=MetadataNavigatorController.getMetadataTargets('Object',null,'',first.generationId,first.nextCursor,1);
+            System.assertEquals('Contact',second.options[0].qualifiedName);
+            MetadataTargetPage last=MetadataNavigatorController.getMetadataTargets('Object',null,'',first.generationId,second.nextCursor,1);
+            System.assertEquals('Metadata_Item__c',last.options[0].qualifiedName); System.assertEquals(null,last.nextCursor);
+            System.assertEquals(Metadata_Item__c.SObjectType.getDescribe().getLabel(),last.options[0].label);
+            Integer queries=Limits.getQueries();
+            MetadataTargetPage fields=MetadataNavigatorController.getMetadataTargets('CustomField','Metadata_Item__c','metadata key',first.generationId,null,20);
+            System.assertEquals('Available',fields.status); System.assertEquals(1,fields.options.size());
+            System.assertEquals(field.qualifiedName,fields.options[0].qualifiedName); System.assertEquals('Metadata_Item__c',fields.options[0].ownerName);
+            System.assert(Limits.getQueries()-queries<20); System.assertEquals(writes,Limits.getDmlStatements());
+            MetadataTargetPage changed=MetadataNavigatorController.getMetadataTargets('Object',null,'',fixture.evidenceRun.Id,null,20);
+            System.assertEquals('GenerationChanged',changed.status); System.assertEquals(0,changed.options.size());
+            MetadataTargetPage wrongFilter=MetadataNavigatorController.getMetadataTargets('Object',null,'contact',first.generationId,first.nextCursor,1);
+            System.assertNotEquals('Available',wrongFilter.status); System.assertEquals(0,wrongFilter.options.size());
+        }
+    }
+
+    @IsTest
+    static void catalogUnavailableAndRestrictedNeverFallBackToLegacy() {
+        System.runAs(actor()) {
+            control(); MetadataUsageEvidence.pause();
+            MetadataTargetPage page=MetadataNavigatorController.getMetadataTargets('Object',null,'',null,null,20);
+            System.assertEquals('Unavailable',page.status); System.assert(page.paused); System.assertEquals(0,page.options.size());
+            System.assertEquals('InvalidRequest',MetadataNavigatorController.getMetadataTargets('ApexClass',null,'',null,null,20).status);
+        }
+        User outsider=[SELECT Id FROM User WHERE LastName='EvidenceTestOutsider' LIMIT 1];
+        System.runAs(outsider) {
+            MetadataTargetPage page=MetadataNavigatorController.getMetadataTargets('Object',null,'',null,null,20);
+            System.assertEquals('Restricted',page.status); System.assertEquals(0,page.options.size()); System.assertEquals(null,page.generationId);
+        }
+    }
+
+    @IsTest
+    static void catalogHidesDeniedAndRecreatedFieldsAndRejectsTamperedSelections() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH');
+            MetadataEvidenceModel.Identity hidden=MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'CustomField',null,'Metadata_Item__c.Status__c',null);
+            hidden.ownerKey=fixture.target.key;
+            hidden.sourceId=[SELECT DurableId FROM FieldDefinition WHERE EntityDefinition.QualifiedApiName='Metadata_Item__c'
+                AND QualifiedApiName='Status__c' LIMIT 1].DurableId.substringAfterLast('.');
+            MetadataEvidenceModel.Identity replaced=MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'CustomField',null,'Metadata_Item__c.Api_Name__c',null);
+            replaced.ownerKey=fixture.target.key; replaced.sourceId='00N000000000001';
+            golden(fixture,new List<MetadataEvidenceModel.Identity>{hidden,replaced,
+                MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'Object',null,'Account',null)});
+            execute(fixture,fixture.evidenceRun);
+            MetadataTargetPage fields=MetadataNavigatorController.getMetadataTargets('CustomField','Metadata_Item__c','',null,null,20);
+            System.assertEquals('Available',fields.status); System.assertEquals(0,fields.options.size());
+            MetadataTargetPage objects=MetadataNavigatorController.getMetadataTargets('Object',null,'',null,null,1);
+            System.assertNotEquals(null,objects.nextCursor);
+            MetadataTargetPage tampered=MetadataNavigatorController.getMetadataTargets('Object',null,'',objects.generationId,objects.nextCursor+'0',1);
+            System.assertNotEquals('Available',tampered.status); System.assertEquals(0,tampered.options.size());
+            Integer writes=Limits.getDmlStatements(); Boolean denied=false;
+            try { MetadataNavigatorController.searchSelectedMetadata('Metadata_Item__c','ObjectUsage',fixture.evidenceRun.Id,fixture.target.key); }
+            catch(AuraHandledException expected) { denied=true; }
+            System.assert(denied); System.assertEquals(writes,Limits.getDmlStatements());
+            MetadataUsageEvidence.pause();
+            MetadataTargetPage paused=MetadataNavigatorController.getMetadataTargets('Object',null,'',null,null,20);
+            System.assertEquals('Available',paused.status); System.assert(paused.paused); System.assertNotEquals(null,paused.lastVerified);
+        }
+    }
+
+    @IsTest
+    static void selectedActionsUseTheValidatedCatalogIdentityWithoutChangingLegacySignatures() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture); execute(fixture,fixture.evidenceRun);
+            MetadataNavigatorController.SearchResponse selected=(MetadataNavigatorController.SearchResponse)JSON.deserialize(
+                MetadataNavigatorController.searchSelectedMetadata('Metadata_Item__c','ObjectUsage',fixture.generation.Id,fixture.target.key),
+                MetadataNavigatorController.SearchResponse.class);
+            System.assertEquals(fixture.generation.Id,selected.evidenceGenerationId);
+            System.assertEquals('VerifiedEvidence',selected.evidenceStatus); System.assertEquals(1,selected.rows.size());
+            AiMetadataCopilotModels.MetadataSearchResponse search=(AiMetadataCopilotModels.MetadataSearchResponse)JSON.deserialize(
+                AiMetadataCopilotController.searchMetadataSelected('Metadata_Item__c','ObjectUsage',fixture.generation.Id,fixture.target.key,null,null),
+                AiMetadataCopilotModels.MetadataSearchResponse.class);
+            System.assertEquals(fixture.generation.Id,search.evidenceGenerationId);
+            AiMetadataCopilotModels.ImpactAnalysisResponse result=(AiMetadataCopilotModels.ImpactAnalysisResponse)JSON.deserialize(
+                AiMetadataCopilotController.analyzeImpactSelected('Metadata_Item__c','ObjectUsage',fixture.generation.Id,fixture.target.key),
+                AiMetadataCopilotModels.ImpactAnalysisResponse.class);
+            System.assertEquals('Unknown',result.severity); System.assertEquals(false,result.dependencyGraph.complete);
+        }
+    }
+
+    @IsTest
+    static void catalogCursorCannotMoveBetweenAuthorizedUsers() {
+        String cursor; Id generation;
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH');
+            golden(fixture,new List<MetadataEvidenceModel.Identity>{MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'Object',null,'Account',null)});
+            execute(fixture,fixture.evidenceRun);
+            MetadataTargetPage page=MetadataNavigatorController.getMetadataTargets('Object',null,'',null,null,1);
+            cursor=page.nextCursor; generation=page.generationId;
+            System.assertNotEquals(null,cursor);
+        }
+        User viewer=[SELECT Id FROM User WHERE LastName='EvidenceTestViewer' LIMIT 1];
+        System.runAs(viewer) {
+            MetadataTargetPage replay=MetadataNavigatorController.getMetadataTargets('Object',null,'',generation,cursor,1);
+            System.assertNotEquals('Available',replay.status); System.assertEquals(0,replay.options.size());
+            MetadataTargetPage own=MetadataNavigatorController.getMetadataTargets('Object',null,'',null,null,1);
+            System.assertEquals('Available',own.status);
+            String serialized=JSON.serialize(own);
+            System.assert(!serialized.contains('"sourceId":')); System.assert(!serialized.contains('"cursorKey":'));
+            System.assert(!serialized.contains('a'.repeat(64)));
+        }
     }
 
     @IsTest

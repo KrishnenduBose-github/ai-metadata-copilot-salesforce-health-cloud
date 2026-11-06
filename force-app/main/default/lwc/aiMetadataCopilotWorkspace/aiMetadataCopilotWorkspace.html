@@ -8,12 +8,13 @@
                 </template>
             </div>
             <div class="header-actions">
-                <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh" variant="bare" onclick={loadHealthStatus}></lightning-button-icon>
+                <lightning-button-icon icon-name="utility:refresh" alternative-text="Check evidence status" variant="bare" onclick={handleCheckStatus}>
+</lightning-button-icon>
             </div>
         </header>
 
         <template if:true={errorMessage}>
-            <div class="alert alert-error">{errorMessage}</div>
+            <div class="alert alert-error" role="alert">{errorMessage}</div>
         </template>
 
         <template if:true={refreshResult}>
@@ -25,15 +26,62 @@
             </div>
         </template>
 
+        <section class="evidence-banner" aria-label="Evidence availability">
+            <div>
+<span class="eyebrow">Your evidence workspace</span>
+<h2>{evidenceTitle}</h2>
+<p>{evidenceDescription}</p>
+</div>
+            <div class="evidence-meta">
+<span>Last verified</span>
+<strong>{evidenceVerifiedLabel}</strong>
+<lightning-button label="View diagnostics" onclick={handleDiagnostics}>
+</lightning-button>
+</div>
+        </section>
+        <template if:true={isLoading}>
+<div class="operation-status" role="status" aria-live="polite">{busyMessage}</div>
+</template>
         <lightning-tabset active-tab-value={activeTab} onactive={handleTabChange}>
+            <lightning-tab label="Home" value="home">
+                <section class="panel home-panel">
+<div class="home-intro">
+<span class="eyebrow">Start with a question</span>
+<h1 data-heading="home" tabindex="-1">What would you like to understand?</h1>
+<p>Choose a task. We will guide you through the scope, the evidence and what to inspect next.</p>
+</div>
+                    <div class="task-grid">
+<template for:each={tasks} for:item="task">
+<button key={task.value} class="task-card" data-tab={task.value} onclick={handleNavigate}>
+<span class="task-top">
+<lightning-icon icon-name={task.icon} size="small" alternative-text="">
+</lightning-icon>
+<span>{task.number}</span>
+</span>
+<strong>{task.title}</strong>
+<span>{task.description}</span>
+<span class="task-link">Open workspace &rarr;</span>
+</button>
+</template>
+</div>
+                    <p class="help-text">Start a task explicitly. Opening a screen never starts a scan, captures a snapshot or refreshes metadata.</p>
+                </section>
+            </lightning-tab>
             <lightning-tab label="Search" value="search">
                 <div class="panel">
-                    <p class="panel-desc">Find where fields, objects, flows, or Apex are used across metadata.</p>
-                    <div class="feature-guide">
-                        <lightning-icon icon-name="utility:search" size="x-small" alternative-text="Search"></lightning-icon>
-                        <span><strong>Find references.</strong> Search shows the direct places this item is used.</span>
-                        <lightning-helptext content="Search returns direct indexed references. Impact expands the connections between them."></lightning-helptext>
+<h2 class="section-title" data-heading="search" tabindex="-1">Find where metadata is referenced</h2>
+                    <p class="panel-desc">Find references to an object or captured custom field across code, automation and metadata.</p>
+                    <details class="reference-help">
+<summary>How to read reference evidence</summary>
+<div class="feature-guide">
+                        <lightning-icon icon-name="utility:search" size="x-small" alternative-text="Search">
+</lightning-icon>
+                        <span>
+<strong>Review observed references.</strong> Confidence and coverage determine what the results establish.</span>
+                        <lightning-helptext content="Search returns direct indexed references. Impact expands the connections between them.">
+</lightning-helptext>
                     </div>
+</details>
 
                     <lightning-radio-group
                         label="Search Mode"
@@ -41,8 +89,17 @@
                         value={searchMode}
                         type="button"
                         onchange={handleSearchModeChange}
-                    ></lightning-radio-group>
+                    >
+</lightning-radio-group>
 
+                    <template if:true={isSearchPicker}>
+<template if:true={isSearchTab}>
+<c-metadata-target-picker data-picker="search" value={searchTarget} draft={searchPickerDraft} ontargetchange={handleSearchTarget} ondraftchange={handleSearchDraft} ondiagnostics={handleDiagnostics}>
+</c-metadata-target-picker>
+</template>
+<lightning-button label="Search" variant="brand" onclick={handleSearch} disabled={searchPickerDisabled}>
+</lightning-button>
+</template>
                     <template if:true={isSearchSimple}>
                         <div class="input-row">
                             <lightning-combobox
@@ -51,19 +108,24 @@
                                 value={searchQueryType}
                                 options={queryTypeOptions}
                                 onchange={handleSearchQueryTypeChange}
-                            ></lightning-combobox>
+                            >
+</lightning-combobox>
                             <lightning-input
                                 label="API Name"
-                                data-field="searchQueryText"
+                                data-tool="search" onkeydown={handleDirectKey} data-field="searchQueryText"
                                 value={searchQueryText}
                                 onchange={handleSearchQueryTextChange}
                                 placeholder="Account.CustomerPriority__c"
-                            ></lightning-input>
-                            <lightning-button label="Search" variant="brand" onclick={handleSearch} disabled={isLoading} class="btn-action"></lightning-button>
+                            >
+</lightning-input>
+                            <lightning-button label="Search" variant="brand" onclick={handleSearch} disabled={isLoading} class="btn-action">
+</lightning-button>
                         </div>
                     </template>
 
-                    <div class="filter-panel">
+                    <details class="advanced">
+<summary>Filter references and review coverage</summary>
+<div class="filter-panel">
                         <div>
                             <span class="filter-label">Source type</span>
                             <lightning-checkbox-group
@@ -71,7 +133,8 @@
                                 options={searchSourceFilterOptions}
                                 value={searchSourceMetadataTypes}
                                 onchange={handleSearchSourceTypeChange}
-                            ></lightning-checkbox-group>
+                            >
+</lightning-checkbox-group>
                         </div>
                         <div>
                             <span class="filter-label">Relationship</span>
@@ -80,16 +143,18 @@
                                 options={searchUsageFilterOptions}
                                 value={searchUsageTypes}
                                 onchange={handleSearchUsageTypeChange}
-                            ></lightning-checkbox-group>
+                            >
+</lightning-checkbox-group>
                         </div>
                         <div class="coverage-note">
-                            <strong>Indexed coverage</strong>
+                            <strong>Initial evidence scope</strong>
                             <span>{indexedCoverageText}</span>
-                            <small>Filters appear only for metadata currently in the catalog.</small>
+                            <small>Filters apply to returned references. Relevant coverage may remain unknown.</small>
                         </div>
                     </div>
 
-                    <template if:false={isSearchSimple}>
+                    </details>
+                    <template if:true={isSearchNatural}>
                         <div class="input-row">
                             <lightning-textarea
                                 label="Ask a question"
@@ -97,8 +162,10 @@
                                 value={searchPrompt}
                                 onchange={handleSearchPromptChange}
                                 placeholder="Where is Patient_Status__c used?"
-                            ></lightning-textarea>
-                            <lightning-button label="Search" variant="brand" onclick={handleSearch} disabled={isLoading} class="btn-action"></lightning-button>
+                            >
+</lightning-textarea>
+                            <lightning-button label="Search" variant="brand" onclick={handleSearch} disabled={isLoading} class="btn-action">
+</lightning-button>
                         </div>
                     </template>
 
@@ -113,10 +180,24 @@
                         <div class="interpretation-banner">{searchInterpretationText}</div>
                     </template>
 
+                    <template if:true={canExploreSearchTarget}>
+<div class="next-action">
+<span>Continue with {searchTargetLabel}</span>
+<lightning-button label="Explore impact for this target" onclick={handleExploreSearchTarget}>
+</lightning-button>
+</div>
+</template>
                     <template if:true={hasSearchResults}>
-                        <lightning-datatable key-field="rowKey" data={searchResponse.matchedComponents} columns={searchColumns} hide-checkbox-column enable-infinite-loading={hasMoreSearchResults} onloadmore={handleLoadMoreSearch}></lightning-datatable>
+                        <lightning-datatable key-field="rowKey" data={searchResponse.matchedComponents} columns={searchColumns} hide-checkbox-column enable-infinite-loading={hasMoreSearchResults} onloadmore={handleLoadMoreSearch}>
+</lightning-datatable>
+<c-metadata-result-cards rows={searchResponse.matchedComponents} columns={searchColumns}>
+</c-metadata-result-cards>
                     </template>
 
+                    <template if:true={hasMoreSearchResults}>
+<lightning-button label="Load more references" onclick={handleLoadMoreSearch} disabled={loadingSearchPage}>
+</lightning-button>
+</template>
                     <template if:true={searchResponse}>
                         <template if:false={hasSearchResults}>
                             <div class="empty-state">{searchEmptyMessage}</div>
@@ -127,12 +208,19 @@
 
             <lightning-tab label="Impact" value="impact">
                 <div class="panel">
-                    <p class="panel-desc">Understand what breaks before changing metadata.</p>
-                    <div class="feature-guide feature-guide-impact">
-                        <lightning-icon icon-name="utility:hierarchy" size="x-small" alternative-text="Dependency graph"></lightning-icon>
-                        <span><strong>Explore connections.</strong> Impact starts at your target and expands the dependency chain.</span>
-                        <lightning-helptext content="Solid relationships are indexed evidence. Use the graph to inspect connected automation, code, and security items."></lightning-helptext>
+<h2 class="section-title" data-heading="impact" tabindex="-1">Review potential change impact</h2>
+                    <p class="panel-desc">Review connected metadata and evidence limitations before planning a change.</p>
+                    <details class="reference-help">
+<summary>How to read impact evidence</summary>
+<div class="feature-guide feature-guide-impact">
+                        <lightning-icon icon-name="utility:hierarchy" size="x-small" alternative-text="Dependency graph">
+</lightning-icon>
+                        <span>
+<strong>Explore connections.</strong> Impact starts at your target and expands the dependency chain.</span>
+                        <lightning-helptext content="Structural evidence, text matches and inference have different confidence. Graph limits and unknown coverage prevent impact-complete conclusions.">
+</lightning-helptext>
                     </div>
+</details>
 
                     <lightning-radio-group
                         label="Impact Mode"
@@ -140,8 +228,17 @@
                         value={impactMode}
                         type="button"
                         onchange={handleImpactModeChange}
-                    ></lightning-radio-group>
+                    >
+</lightning-radio-group>
 
+                    <template if:true={isImpactPicker}>
+<template if:true={isImpactTab}>
+<c-metadata-target-picker data-picker="impact" value={impactTarget} draft={impactPickerDraft} ontargetchange={handleImpactTarget} ondraftchange={handleImpactDraft} ondiagnostics={handleDiagnostics}>
+</c-metadata-target-picker>
+</template>
+<lightning-button data-action="analyze" label="Analyze" variant="brand" onclick={handleImpact} disabled={impactPickerDisabled}>
+</lightning-button>
+</template>
                     <template if:true={isImpactSimple}>
                         <div class="input-row">
                             <lightning-combobox
@@ -150,27 +247,38 @@
                                 value={impactQueryType}
                                 options={queryTypeOptions}
                                 onchange={handleImpactQueryTypeChange}
-                            ></lightning-combobox>
+                            >
+</lightning-combobox>
                             <lightning-input
                                 label="API Name"
-                                data-field="impactQueryText"
+                                data-tool="impact" onkeydown={handleDirectKey} data-field="impactQueryText"
                                 value={impactQueryText}
                                 onchange={handleImpactQueryTextChange}
                                 placeholder="Account.CustomerPriority__c"
-                            ></lightning-input>
-                            <lightning-button label="Analyze" variant="brand" onclick={handleImpact} disabled={isLoading} class="btn-action"></lightning-button>
+                            >
+</lightning-input>
+                            <lightning-button data-action="analyze" label="Analyze" variant="brand" onclick={handleImpact} disabled={isLoading} class="btn-action">
+</lightning-button>
                         </div>
                     </template>
 
-                    <div class="graph-controls">
-                        <lightning-combobox label="Depth" value={impactDepth} options={impactDepthOptions} onchange={handleImpactDepthChange}></lightning-combobox>
-                        <lightning-combobox label="Direction" value={impactDirection} options={impactDirectionOptions} onchange={handleImpactDirectionChange}></lightning-combobox>
-                        <lightning-checkbox-group label="Metadata types" options={indexedMetadataTypes} value={impactMetadataTypes} onchange={handleImpactMetadataTypeChange}></lightning-checkbox-group>
-                        <lightning-input type="checkbox" label="Hide text matches" checked={hideLowConfidence} onchange={handleHideLowConfidenceChange}></lightning-input>
-                        <lightning-button label="Apply graph view" variant="neutral" onclick={handleApplyGraphSettings} disabled={isLoading}></lightning-button>
+                    <details class="advanced">
+<summary>Adjust graph depth, direction and evidence filters</summary>
+<div class="graph-controls">
+                        <lightning-combobox label="Depth" value={impactDepth} options={impactDepthOptions} onchange={handleImpactDepthChange}>
+</lightning-combobox>
+                        <lightning-combobox label="Direction" value={impactDirection} options={impactDirectionOptions} onchange={handleImpactDirectionChange}>
+</lightning-combobox>
+                        <lightning-checkbox-group label="Metadata types" options={indexedMetadataTypes} value={impactMetadataTypes} onchange={handleImpactMetadataTypeChange}>
+</lightning-checkbox-group>
+                        <lightning-input type="checkbox" label="Hide text matches" checked={hideLowConfidence} onchange={handleHideLowConfidenceChange}>
+</lightning-input>
+                        <lightning-button label="Apply graph view" variant="neutral" onclick={handleApplyGraphSettings} disabled={graphViewDisabled}>
+</lightning-button>
                     </div>
 
-                    <template if:false={isImpactSimple}>
+                    </details>
+                    <template if:true={isImpactNatural}>
                         <div class="input-row">
                             <lightning-textarea
                                 label="Ask a question"
@@ -178,8 +286,10 @@
                                 value={impactPrompt}
                                 onchange={handleImpactPromptChange}
                                 placeholder="If I rename Contact.Email what breaks?"
-                            ></lightning-textarea>
-                            <lightning-button label="Analyze" variant="brand" onclick={handleImpact} disabled={isLoading} class="btn-action"></lightning-button>
+                            >
+</lightning-textarea>
+                            <lightning-button data-action="analyze" label="Analyze" variant="brand" onclick={handleImpact} disabled={isLoading} class="btn-action">
+</lightning-button>
                         </div>
                     </template>
 
@@ -196,14 +306,23 @@
 
                     <template if:true={hasImpactGraph}>
                         <div class="graph-summary">
-                            <span><strong>{impactGraph.directDependencyCount}</strong> direct</span>
-                            <span><strong>{impactGraph.transitiveDependencyCount}</strong> transitive</span>
-                            <span><strong>{impactGraph.edges.length}</strong> relationships</span>
+                            <span>
+<strong>{impactGraph.directDependencyCount}</strong> direct</span>
+                            <span>
+<strong>{impactGraph.transitiveDependencyCount}</strong> transitive</span>
+                            <span>
+<strong>{impactGraph.edges.length}</strong> relationships</span>
                         </div>
                         <div class="graph-legend" aria-label="Graph legend">
-                            <span><i class="legend-line legend-solid"></i> Structured dependency</span>
-                            <span><i class="legend-line legend-dashed"></i> Indexed text match</span>
-                            <span><i class="legend-line legend-dotted"></i> Inferred</span>
+                            <span>
+<i class="legend-line legend-solid">
+</i> Structural evidence</span>
+                            <span>
+<i class="legend-line legend-dashed">
+</i> Text match</span>
+                            <span>
+<i class="legend-line legend-dotted">
+</i> Inferred</span>
                         </div>
                         <div class="graph-board">
                             <template for:each={graphLevels} for:item="level">
@@ -238,19 +357,40 @@
                                         <span class="eyebrow">Selected dependency</span>
                                         <h3>{selectedGraphNode.label}</h3>
                                     </div>
-                                    <lightning-button-icon icon-name="utility:close" alternative-text="Close details" title="Close details" onclick={handleGraphNodeClick}></lightning-button-icon>
+                                    <lightning-button-icon icon-name="utility:close" alternative-text="Close details" title="Close details" onclick={handleGraphNodeClick}>
+</lightning-button-icon>
                                 </div>
                                 <dl class="node-detail-list">
-                                    <div><dt>API name</dt><dd>{selectedGraphNode.apiName}</dd></div>
-                                    <div><dt>Type</dt><dd>{selectedGraphNode.metadataType}</dd></div>
-                                    <div><dt>Category</dt><dd>{selectedGraphNode.category}</dd></div>
-                                    <div><dt>Direction</dt><dd>{selectedGraphNodeDirection}</dd></div>
-                                    <div><dt>Confidence</dt><dd>{selectedGraphNode.confidence}</dd></div>
-                                    <div><dt>Evidence</dt><dd>{selectedGraphNode.evidence}</dd></div>
+                                    <div>
+<dt>API name</dt>
+<dd>{selectedGraphNode.apiName}</dd>
+</div>
+                                    <div>
+<dt>Type</dt>
+<dd>{selectedGraphNode.metadataType}</dd>
+</div>
+                                    <div>
+<dt>Category</dt>
+<dd>{selectedGraphNode.category}</dd>
+</div>
+                                    <div>
+<dt>Direction</dt>
+<dd>{selectedGraphNodeDirection}</dd>
+</div>
+                                    <div>
+<dt>Confidence</dt>
+<dd>{selectedGraphNode.confidence}</dd>
+</div>
+                                    <div>
+<dt>Evidence</dt>
+<dd>{selectedGraphNode.evidence}</dd>
+</div>
                                 </dl>
                                 <div class="node-details-actions">
-                                    <lightning-button label="Open in Search" variant="neutral" onclick={handleOpenGraphNodeInSearch}></lightning-button>
-                                    <lightning-button label="Expand from here" variant="brand" onclick={handleExpandGraphNode}></lightning-button>
+                                    <lightning-button label="Open in Search" disabled={cannotSearchSelected} variant="neutral" onclick={handleOpenGraphNodeInSearch}>
+</lightning-button>
+                                    <lightning-button label="Expand from here" variant="brand" onclick={handleExpandGraphNode}>
+</lightning-button>
                                 </div>
                             </aside>
                         </template>
@@ -261,7 +401,7 @@
 
                     <template if:true={impactResponse}>
                         <template if:false={hasImpactResults}>
-                            <div class="empty-state">No dependencies found. Refresh metadata for current results.</div>
+                            <div class="empty-state">{impactEmptyMessage}</div>
                         </template>
                     </template>
                 </div>
@@ -269,6 +409,7 @@
 
             <lightning-tab label="Security" value="security">
                 <div class="panel">
+<h2 class="section-title" data-heading="security" tabindex="-1">Review field exposure</h2>
                     <p class="panel-desc">Check field and object access across profiles and permission sets.</p>
 
                     <div class="input-row">
@@ -278,8 +419,10 @@
                             value={securityPrompt}
                             onchange={handleSecurityPromptChange}
                             placeholder="Patient_Status__c  /  Who can access Contact.Email?  /  Account.CustomerPriority__c"
-                        ></lightning-textarea>
-                        <lightning-button label="Audit" variant="brand" onclick={handleSecurity} disabled={isLoading} class="btn-action"></lightning-button>
+                        >
+</lightning-textarea>
+                        <lightning-button label="Audit" variant="brand" onclick={handleSecurity} disabled={isLoading} class="btn-action">
+</lightning-button>
                     </div>
 
                     <p class="help-text">Enter a field name (e.g. <code>Patient_Status__c</code>), an object (e.g. <code>Account</code>), Object.Field syntax, or a natural language question.</p>
@@ -292,12 +435,15 @@
                     </template>
 
                     <template if:true={hasSecurityResults}>
-                        <lightning-datatable key-field="summary" data={securityResponse.findings} columns={securityColumns} hide-checkbox-column></lightning-datatable>
+                        <lightning-datatable key-field="summary" data={securityResponse.findings} columns={securityColumns} hide-checkbox-column>
+</lightning-datatable>
+<c-metadata-result-cards rows={securityResponse.findings} columns={securityColumns}>
+</c-metadata-result-cards>
                     </template>
 
                     <template if:true={securityResponse}>
                         <template if:false={hasSecurityResults}>
-                            <div class="empty-state">No access findings for this scope. The field may not be classified as sensitive.</div>
+                            <div class="empty-state">No findings were returned for this scope. Check classification and coverage before drawing a safety conclusion.</div>
                         </template>
                     </template>
                 </div>
@@ -308,24 +454,31 @@
                     <div class="deploy-intro full">
                         <div>
                             <p class="eyebrow">Release readiness</p>
-                            <h2>Compare a known baseline with the current org state</h2>
+                            <h2 data-heading="deployment" tabindex="-1">Compare a baseline with the current org state</h2>
                             <p class="panel-desc">Set a baseline once, make your metadata changes, then capture and compare the current state.</p>
                         </div>
                         <div class="deploy-status">{deploymentStateMessage}</div>
                     </div>
 
-                    <lightning-input label="Baseline label" value={baselineLabel} onchange={handleBaselineLabelChange}></lightning-input>
-                    <lightning-input label="Current snapshot label" value={currentSnapshotLabel} onchange={handleCurrentSnapshotLabelChange}></lightning-input>
+                    <lightning-input label="Baseline label" value={baselineLabel} onchange={handleBaselineLabelChange}>
+</lightning-input>
+                    <lightning-input label="Current snapshot label" value={currentSnapshotLabel} onchange={handleCurrentSnapshotLabelChange}>
+</lightning-input>
                     <div class="deploy-actions full">
-                        <lightning-button label="Set baseline" variant="brand" onclick={handleSetBaseline} disabled={isLoading}></lightning-button>
-                        <lightning-button label="Capture current + compare" variant="brand-outline" onclick={handleCaptureCurrentAndCompare} disabled={isLoading}></lightning-button>
+                        <lightning-button label="1. Capture baseline" variant="brand" onclick={handleSetBaseline} disabled={isLoading}>
+</lightning-button>
+                        <lightning-button label="2. Capture current + compare" variant="brand-outline" onclick={handleCaptureCurrentAndCompare} disabled={captureCurrentDisabled}>
+</lightning-button>
                     </div>
 
                     <template if:true={hasDeploymentSnapshots}>
                         <div class="snapshot-picker">
-                            <lightning-combobox label="Baseline snapshot" value={selectedBaselineKey} options={deploymentSnapshotOptions} onchange={handleBaselineChange}></lightning-combobox>
-                            <lightning-combobox label="Current snapshot" value={selectedTargetKey} options={deploymentSnapshotOptions} onchange={handleTargetSnapshotChange}></lightning-combobox>
-                            <lightning-button label="Compare selected" variant="neutral" onclick={handleDeploymentCompare} disabled={isLoading} class="btn-action"></lightning-button>
+                            <lightning-combobox label="Baseline snapshot" value={selectedBaselineKey} options={deploymentSnapshotOptions} onchange={handleBaselineChange}>
+</lightning-combobox>
+                            <lightning-combobox label="Current snapshot" value={selectedTargetKey} options={deploymentSnapshotOptions} onchange={handleTargetSnapshotChange}>
+</lightning-combobox>
+                            <lightning-button label="3. Compare selected" variant="neutral" onclick={handleDeploymentCompare} disabled={compareDisabled} class="btn-action">
+</lightning-button>
                         </div>
                     </template>
 
@@ -333,7 +486,8 @@
                         <div class="release-timeline full">
                             <template for:each={deploymentSnapshots} for:item="snapshot">
                                 <div class="timeline-item" key={snapshot.snapshotKey}>
-                                    <span class="timeline-dot"></span>
+                                    <span class="timeline-dot">
+</span>
                                     <div>
                                         <strong>{snapshot.label}</strong>
                                         <span>{snapshot.componentCount} indexed components</span>
@@ -347,24 +501,33 @@
                     <template if:true={deploymentResponse}>
                         <div class="card full">
                             <span class="badge">{deploymentResponse.severity}</span>
-                            <span>Readiness: <strong>{deploymentResponse.readinessScore}</strong></span>
-                            <span>Added: <strong>{deploymentResponse.addedCount}</strong></span>
-                            <span>Removed: <strong>{deploymentResponse.removedCount}</strong></span>
-                            <span>Changed: <strong>{deploymentResponse.changedCount}</strong></span>
+                            <span>Readiness: <strong>{deploymentResponse.readinessScore}</strong>
+</span>
+                            <span>Added: <strong>{deploymentResponse.addedCount}</strong>
+</span>
+                            <span>Removed: <strong>{deploymentResponse.removedCount}</strong>
+</span>
+                            <span>Changed: <strong>{deploymentResponse.changedCount}</strong>
+</span>
                             <span class="card-summary">{deploymentResponse.summary}</span>
                         </div>
                     </template>
 
                     <template if:true={hasDeploymentResults}>
-                        <lightning-datatable key-field="metadataKey" data={deploymentResponse.findings} columns={deploymentColumns} hide-checkbox-column class="full"></lightning-datatable>
+                        <lightning-datatable key-field="metadataKey" data={deploymentResponse.findings} columns={deploymentColumns} hide-checkbox-column class="full">
+</lightning-datatable>
+<c-metadata-result-cards rows={deploymentResponse.findings} columns={deploymentColumns}>
+</c-metadata-result-cards>
                     </template>
                 </div>
             </lightning-tab>
 
             <lightning-tab label="Optimize" value="optimization">
                 <div class="panel">
-                    <p class="panel-desc">Scan for unused fields, duplicate flows, hardcoded IDs, and risky triggers.</p>
-                    <lightning-button label="Run Scan" variant="brand" onclick={handleOptimization} disabled={isLoading}></lightning-button>
+<h2 class="section-title" data-heading="optimization" tabindex="-1">Review optimization findings</h2>
+                    <p class="panel-desc">Review duplicate flows, hardcoded IDs and trigger findings. Unused candidates remain unavailable while relevant coverage is unknown.</p>
+                    <lightning-button label="Run Scan" variant="brand" onclick={handleOptimization} disabled={isLoading}>
+</lightning-button>
 
                     <template if:true={optimizationResponse}>
                         <div class="card">
@@ -374,20 +537,39 @@
                     </template>
 
                     <template if:true={hasOptimizationResults}>
-                        <lightning-datatable key-field="metadataKey" data={optimizationResponse.findings} columns={optimizationColumns} hide-checkbox-column></lightning-datatable>
+                        <lightning-datatable key-field="metadataKey" data={optimizationResponse.findings} columns={optimizationColumns} hide-checkbox-column>
+</lightning-datatable>
+<c-metadata-result-cards rows={optimizationResponse.findings} columns={optimizationColumns}>
+</c-metadata-result-cards>
                     </template>
                 </div>
             </lightning-tab>
 
             <lightning-tab label="Admin" value="admin">
                 <div class="panel">
+<h2 class="section-title" data-heading="admin" tabindex="-1">Evidence diagnostics</h2>
                     <p class="panel-desc">System diagnostics, refresh, and setup.</p>
 
                     <div class="admin-row">
-                        <lightning-button label="Refresh Metadata" variant="brand" onclick={handleRefresh} disabled={isLoading}></lightning-button>
-                        <lightning-button label="Check Health" variant="neutral" onclick={loadHealthStatus}></lightning-button>
+                        <template if:true={isAdministrator}>
+<lightning-button label="Refresh Metadata" variant="brand" onclick={handleRefresh} disabled={refreshDisabled}>
+</lightning-button>
+</template>
+                        <lightning-button label="Check status and health" variant="neutral" onclick={handleCheckStatus}>
+</lightning-button>
                     </div>
 
+<template if:true={lastRunMessage}><p class="help-text">{lastRunMessage}</p></template>
+<template if:true={hasActiveEvidenceRun}>
+<div class="run-history" role="status"><strong>{evidenceState.status}</strong><span>{evidenceState.stage}</span><span>New results appear only after verification and publication.</span></div>
+</template>
+<template for:each={evidenceHistory} for:item="run">
+<div class="run-history" key={run.runId}>
+<strong>{run.status}</strong>
+<span>{run.stage}</span>
+<span>{run.failureCode}</span>
+</div>
+</template>
                     <template if:true={healthStatus}>
                         <div class="stats-grid">
                             <div class="stat-cell">
@@ -419,15 +601,18 @@
                         </template>
                     </template>
 
-                    <div class="setup-box">
+                    <template if:true={isAdministrator}>
+<div class="setup-box">
                         <strong>Setup checklist</strong>
                         <ul class="setup-list">
-                            <li>Configure Named Credential <code>SalesforceTooling</code></li>
+                            <li>Configure Named Credential <code>SalesforceTooling</code>
+</li>
                             <li>Verify <code>Agent_Action_Config__mdt</code> records</li>
                             <li>Add <code>Sensitive_Field_Rule__mdt</code> for PHI fields</li>
                             <li>Check <code>Environment_Connection__mdt</code> for compare targets</li>
                         </ul>
                     </div>
+</template>
                 </div>
             </lightning-tab>
         </lightning-tabset>

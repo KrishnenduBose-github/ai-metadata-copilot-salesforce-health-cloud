@@ -1,72 +1,72 @@
 <template>
-    <lightning-card title="Metadata Navigator" icon-name="utility:search">
-        <div class="wrapper">
-            <div class="actions">
-                <lightning-button
-                    label="Refresh Metadata Index"
-                    variant="brand"
-                    onclick={handleRefresh}
-                    disabled={isLoading}
-                ></lightning-button>
-            </div>
-
-            <template if:true={refreshMessage}>
-                <div class={refreshMessageClass}>{refreshMessage}</div>
-            </template>
-
+    <section class="navigator-shell" aria-label="Metadata Navigator">
+        <header class="navigator-heading">
+<div>
+<span class="eyebrow">Metadata Navigator</span>
+<h1>Find the references behind your next change.</h1>
+<p>Choose an object or field. Review the evidence before deciding what to do next.</p>
+</div>
+<template if:true={isAdministrator}>
+<lightning-button label="Refresh Metadata Index" variant="neutral" onclick={handleRefresh} disabled={refreshDisabled}>
+</lightning-button>
+</template>
+</header>
+        <div class="navigator-body">
             <template if:true={errorMessage}>
-                <div class="message error-message">{errorMessage}</div>
-            </template>
-
+<div class="message error-message" role="alert">{errorMessage}</div>
+</template>
+            <template if:true={refreshMessage}>
+<div class={refreshMessageClass} role="status">{refreshMessage}</div>
+</template>
             <template if:true={warningMessage}>
-                <div class="message warning-message">{warningMessage}</div>
-            </template>
-
-            <div class="search-form">
-                <lightning-combobox
-                    name="queryType"
-                    data-field="queryType"
-                    label="Search Type"
-                    value={queryType}
-                    options={queryTypeOptions}
-                    onchange={handleQueryTypeChange}
-                ></lightning-combobox>
-
-                <lightning-input
-                    name="queryText"
-                    data-field="queryText"
-                    label="API Name"
-                    value={queryText}
-                    onchange={handleQueryTextChange}
-                    placeholder="Example: Account.Industry or Account"
-                ></lightning-input>
-
-                <lightning-button
-                    label="Run Search"
-                    variant="brand-outline"
-                    onclick={handleSearch}
-                    disabled={isLoading}
-                ></lightning-button>
-            </div>
-
+<div class="message warning-message">{warningMessage}</div>
+</template>
+            <lightning-radio-group label="How would you like to choose?" options={modeOptions} value={mode} type="button" onchange={handleMode}>
+</lightning-radio-group>
+            <template if:true={isPicker}>
+<c-metadata-target-picker value={target} draft={pickerDraft} ontargetchange={handleTarget} ondraftchange={handleDraft} oncatalogstate={handleCatalogState} ondiagnostics={handleDiagnostics}>
+</c-metadata-target-picker>
+</template>
+            <template if:false={isPicker}>
+<div class="search-form">
+<lightning-combobox name="queryType" data-field="queryType" label="Search Type" value={queryType} options={queryTypeOptions} onchange={handleQueryTypeChange}>
+</lightning-combobox>
+<lightning-input name="queryText" onkeydown={handleQueryKey} data-field="queryText" label="API Name" value={queryText} onchange={handleQueryTextChange} placeholder="Example: Account.Industry or Account">
+</lightning-input>
+</div>
+</template>
+            <lightning-button label="Run Search" variant="brand" onclick={handleSearch} disabled={searchDisabled}>
+</lightning-button>
+            <template if:true={isLoading}>
+<p role="status" aria-live="polite">Working on your request...</p>
+</template>
+            <template if:true={diagnosticsVisible}>
+<section class="diagnostics" aria-label="Evidence diagnostics">
+<h2>Evidence availability</h2>
+<p>{catalogMessage}</p>
+<p>Refresh is an administrator action. Existing historical results do not establish verified coverage.</p>
+</section>
+</template>
             <template if:true={hasSummary}>
-                <div class="summary-box">
-                    <p><strong>Impact Level:</strong> {impactLevel}</p>
-                    <p><strong>Matches:</strong> {matchCountLabel}</p>
-                    <p><strong>Summary:</strong> {summary}</p>
-                </div>
-            </template>
-
+<section class="summary-box" aria-label="Search summary">
+<h2>References returned</h2>
+<p>
+<strong>Reported impact level:</strong> {impactLevel}</p>
+<p>
+<strong>Loaded matches:</strong> {matchCountLabel}</p>
+<p>{summary}</p>
+</section>
+</template>
             <template if:true={hasRows}>
-                <lightning-datatable
-                    key-field="rowKey"
-                    data={rows}
-                    columns={columns}
-                    hide-checkbox-column
-                    enable-infinite-loading={hasMoreRows}
-                    onloadmore={handleLoadMore}
-                ></lightning-datatable>
-            </template>
+<lightning-datatable key-field="rowKey" data={rows} columns={columns} hide-checkbox-column enable-infinite-loading={hasMoreRows} onloadmore={handleLoadMore}>
+</lightning-datatable>
+<c-metadata-result-cards rows={rows} columns={columns}>
+</c-metadata-result-cards>
+</template>
+            <template if:true={hasMoreRows}>
+<lightning-button label="Load more references" onclick={handleLoadMore} disabled={loadingPage}>
+</lightning-button>
+</template>
         </div>
-    </lightning-card>
+    </section>
 </template>

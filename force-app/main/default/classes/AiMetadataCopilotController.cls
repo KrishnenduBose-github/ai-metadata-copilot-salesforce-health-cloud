@@ -1,4 +1,17 @@
 public with sharing class AiMetadataCopilotController {
+    // Primitive parameters/results keep the new LWC transport compatible with LWS;
+    // existing public DTO signatures remain available to their original callers.
+    @AuraEnabled
+    public static String searchMetadataSelected(String queryText,String queryType,Id expectedGenerationId,String expectedIdentityKey,
+        List<String> sourceMetadataTypes,List<String> usageTypes) {
+        MetadataUsageEvidence.validateSelection(expectedGenerationId,expectedIdentityKey,queryType=='ObjectUsage'?'Object':'CustomField',queryText);
+        return JSON.serialize(searchMetadataDirectFiltered(queryText,queryType,sourceMetadataTypes,usageTypes));
+    }
+    @AuraEnabled
+    public static String analyzeImpactSelected(String queryText,String queryType,Id expectedGenerationId,String expectedIdentityKey) {
+        MetadataUsageEvidence.validateSelection(expectedGenerationId,expectedIdentityKey,queryType=='ObjectUsage'?'Object':'CustomField',queryText);
+        return JSON.serialize(analyzeImpactDirect(queryText,queryType));
+    }
     @AuraEnabled
     public static AiMetadataCopilotModels.MetadataSearchResponse getEvidenceSearchPage(String kind,String alias,String cursor,
         List<String> sourceTypes,List<String> usageTypes) {

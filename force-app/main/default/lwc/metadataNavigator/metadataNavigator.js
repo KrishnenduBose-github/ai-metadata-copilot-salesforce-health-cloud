@@ -1,9 +1,33 @@
 import { LightningElement } from 'lwc';
+import isMetadataAdmin from '@salesforce/customPermission/Metadata_Copilot_Administrator';
 import refreshMetadataIndex from '@salesforce/apex/MetadataNavigatorController.refreshMetadataIndex';
 import searchMetadata from '@salesforce/apex/MetadataNavigatorController.searchMetadata';
+import searchSelectedMetadata from '@salesforce/apex/MetadataNavigatorController.searchSelectedMetadata';
+import { readSelectionResult } from 'c/metadataSelectionWire';
 import getEvidenceSearchPage from '@salesforce/apex/MetadataNavigatorController.getEvidenceSearchPage';
 
 export default class MetadataNavigator extends LightningElement {
+    mode = 'picker';
+    target;
+    pickerDraft;
+    catalogState;
+    diagnosticsVisible = false;
+    modeOptions = [{ label: 'Choose metadata', value: 'picker' }, { label: 'Enter API name', value: 'manual' }];
+    get isPicker() { return this.mode === 'picker'; }
+    get searchDisabled() { return this.isLoading || (this.isPicker && !this.target); }
+    get isAdministrator() { return Boolean(isMetadataAdmin); }
+    get canRefresh() { return Boolean(isMetadataAdmin && this.catalogState?.paused === false && this.catalogState?.status !== 'Restricted'); }
+    get refreshDisabled() { return this.isLoading || !this.canRefresh; }
+    get catalogMessage() { return this.catalogState?.status === 'Available' ? 'A compatible verified catalog is available. Relevant relationship coverage remains unknown.' : 'Verified catalog unavailable or restricted. Contact your metadata administrator. No refresh is started automatically.'; }
+    handleMode(event) { this.mode = event.detail.value; }
+    handleTarget(event) { this.target = event.detail; }
+    handleDraft(event) { this.pickerDraft = event.detail; }
+    handleCatalogState(event) { this.catalogState = event.detail; }
+    handleDiagnostics() { this.diagnosticsVisible = true; }
+    handleQueryKey(event) {
+        if (event.key === 'Enter' && !this.isLoading) { event.preventDefault(); this.handleSearch(); }
+    }
+    disconnectedCallback() { this.searchRequestId++; }
     queryType = 'FieldUsage';
     queryText = '';
     summary = '';
@@ -35,6 +59,7 @@ export default class MetadataNavigator extends LightningElement {
         { label: 'Usage Type', fieldName: 'usageType' },
         { label: 'Matched Text', fieldName: 'matchText' },
         { label: 'Target Key', fieldName: 'targetKey' },
+        { label: 'Evidence confidence', fieldName: 'confidence' },
         { label: 'Context', fieldName: 'contextSnippet' }
     ];
 
@@ -71,6 +96,7 @@ export default class MetadataNavigator extends LightningElement {
     }
 
     async handleRefresh() {
+        if (!this.canRefresh || this.isLoading) return;
         this.isLoading = true;
         this.errorMessage = '';
         this.refreshMessage = '';
@@ -79,12 +105,7 @@ export default class MetadataNavigator extends LightningElement {
         try {
             const result = await refreshMetadataIndex();
             this.refreshStatus = result.status || 'Unavailable';
-            this.refreshMessage =
-                `${this.refreshStatus}: indexed `
-                + result.indexedSuccessCount
-                + ' item(s), stored '
-                + result.usageSuccessCount
-                + ' usage relationship(s).';
+            this.refreshMessage = `${this.refreshStatus}: evidence becomes available only after verification and publication.`;
 
             if (result.warningSummary) {
                 this.warningMessage = result.warningSummary;
@@ -112,16 +133,17 @@ export default class MetadataNavigator extends LightningElement {
 
         try {
             this.syncCurrentInputs();
-            const queryText = this.queryText ? this.queryText.trim() : '';
-            const result = await searchMetadata({
-                queryText,
-                queryType: this.queryType
-            });
+            const queryText = this.isPicker ? this.target?.qualifiedName : (this.queryText ? this.queryText.trim() : '');
+            const queryType = this.isPicker ? (this.target?.kind === 'Object' ? 'ObjectUsage' : 'FieldUsage') : this.queryType;
+            if (!queryText) throw new Error('Choose metadata or enter an API name.');
+            const result = this.isPicker
+                ? readSelectionResult(await searchSelectedMetadata({ queryText, queryType, expectedGenerationId: this.target.generationId, expectedIdentityKey: this.target.key }))
+                : await searchMetadata({ queryText, queryType });
             if (requestId !== this.searchRequestId) return;
             this.evidenceStatus = result.evidenceStatus;
             this.nextCursor = result.nextCursor;
             this.evidenceGenerationId = result.evidenceGenerationId;
-            this.queryScope = { alias: queryText, kind: (result.queryType || this.queryType) === 'ObjectUsage' ? 'Object' : 'CustomField' };
+            this.queryScope = { alias: queryText, kind: (result.queryType || queryType) === 'ObjectUsage' ? 'Object' : 'CustomField' };
 
             this.summary = result.summary || '';
             this.impactLevel = result.impactLevel || '';
@@ -134,16 +156,20 @@ export default class MetadataNavigator extends LightningElement {
             this.matchCount = 0;
             this.rows = [];
             this.errorMessage = this.reduceError(error);
+            if (this.isPicker) {
+                this.target = null; this.pickerDraft = null;
+                this.template.querySelector('c-metadata-target-picker')?.resetSelection();
+            }
         } finally {
             if (requestId === this.searchRequestId) this.isLoading = false;
         }
     }
     async handleLoadMore(event) {
         if (this.loadingPage || !this.nextCursor || !this.queryScope) return;
-        const table = event.target;
+        const table = this.template.querySelector('lightning-datatable');
         const requestId = this.searchRequestId;
         this.loadingPage = true;
-        table.isLoading = true;
+        if (table) table.isLoading = true;
         try {
             const page = await getEvidenceSearchPage({ ...this.queryScope, cursor: this.nextCursor });
             if (requestId !== this.searchRequestId) return;
@@ -157,7 +183,7 @@ export default class MetadataNavigator extends LightningElement {
             this.rows = [...rows.values()]; this.matchCount = this.rows.length; this.nextCursor = page.nextCursor;
             this.summary = page.summary ?? this.summary;
         } catch (error) { if (requestId === this.searchRequestId) this.errorMessage = this.reduceError(error); }
-        finally { if (requestId === this.searchRequestId) { this.loadingPage = false; table.isLoading = false; } }
+        finally { if (requestId === this.searchRequestId) { this.loadingPage = false; if (table) table.isLoading = false; } }
     }
 
     reduceError(error) {

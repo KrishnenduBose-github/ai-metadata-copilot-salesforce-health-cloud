@@ -1,9 +1,34 @@
 # Metadata Usage Evidence implementation progress
 
-Updated: 4 November 2026. Target: metadata-copilot-new,
+Updated: 6 November 2026. Target: metadata-copilot-new,
 Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
+
+The guided UI redesign is implemented locally, without deployment, activation or
+subagents. Both interfaces now have object/field selection, clearer status and
+empty states, explicit cursor pagination and responsive results. The full workspace
+adds guided Home tasks, Search-to-Impact handoff, progressive disclosure and lazy
+snapshot-state loading. Existing documentation generation is retained unchanged
+and is outside the UI, following the user's final clarification.
+
+Catalog browsing uses a compatible published current generation, the existing
+viewer/Setup/Control authorization, current CRUD/FLS and native field-ID checks.
+No schema, permission-set definitions, capture paths, storage rows or persisted
+recent-history feature were added. New top-level catalog DTOs and primitive
+selected-action RPC boundaries preserve existing public signatures while checking
+identity and generation before analyses. Two DTO classes become metadata inventory
+only after a future deployment; activation capacity must still be measured.
+
+See [UI implementation details](ui-redesign.md), [visual review artifacts](evidence/ui-redesign/README.md)
+and their final validation/source inventory. Salesforce check-only tests and local
+Jest/preview checks do not establish live Lightning/LWS or screen-reader behavior.
+Those checks, deployment approval and the existing release gates remain OPEN.
+The live Control was observed paused with no current generation, no active run
+and zero reservation. The original 900 history records across 11 objects still
+match their ID/LastModifiedDate digests. No refresh or cleanup was executed.
+
+## Prior runtime checkpoint
 
 One fresh refresh was explicitly authorized and executed after c54e854. Run
 a0Faj00000Qkr0jEAB enumerated 276 sources, then stopped in NORMALIZE with

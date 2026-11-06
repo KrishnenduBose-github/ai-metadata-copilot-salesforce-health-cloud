@@ -1,9 +1,17 @@
+jest.mock('@salesforce/customPermission/Metadata_Copilot_Administrator', () => ({ default: true }), { virtual: true });
 import { createElement } from 'lwc';
 import Workspace from 'c/aiMetadataCopilotWorkspace';
 import search from '@salesforce/apex/AiMetadataCopilotController.searchMetadataDirectFiltered';
 import health from '@salesforce/apex/AiMetadataCopilotController.checkHealth';
 import deployment from '@salesforce/apex/AiMetadataCopilotController.getDeploymentWorkspaceState';
 import nextPage from '@salesforce/apex/AiMetadataCopilotController.getEvidenceSearchPage';
+import selectedSearch from '@salesforce/apex/AiMetadataCopilotController.searchMetadataSelected';
+import impact from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactSelected';
+jest.mock('@salesforce/apex/AiMetadataCopilotController.searchMetadataSelected', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/AiMetadataCopilotController.analyzeImpactSelected', () => ({ default: jest.fn() }), { virtual: true });
+import refresh from '@salesforce/apex/AiMetadataCopilotController.refreshMetadataIndex';
+import targets from '@salesforce/apex/MetadataNavigatorController.getMetadataTargets';
+jest.mock('@salesforce/apex/MetadataNavigatorController.getMetadataTargets', () => ({ default: jest.fn() }), { virtual: true });
 
 jest.mock('@salesforce/apex/AiMetadataCopilotController.refreshMetadataIndex', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.searchMetadata', () => ({ default: jest.fn() }), { virtual: true });
@@ -31,11 +39,69 @@ async function query(response) {
     const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
     document.body.appendChild(element);
     await settle();
+    element.shadowRoot.querySelector('[data-tab="search"]').click();
+    await settle();
+    element.shadowRoot.querySelector('lightning-radio-group').dispatchEvent(new CustomEvent('change', { detail: { value: 'simple' } }));
+    await settle();
     element.shadowRoot.querySelector('[data-field="searchQueryText"]').value = 'Account.Sample__c';
     [...element.shadowRoot.querySelectorAll('lightning-button')].find(item => item.label === 'Search').dispatchEvent(new CustomEvent('click'));
     await settle();
     return element;
 }
+
+it('starts on the guided Home screen and never runs work when navigating', async () => {
+    health.mockResolvedValue({});
+    const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
+    document.body.appendChild(element); await settle();
+    expect(element.shadowRoot.querySelector('lightning-tabset').activeTabValue).toBe('home');
+    expect(element.shadowRoot.querySelectorAll('.task-card')).toHaveLength(6);
+    expect(deployment).not.toHaveBeenCalled();
+    element.shadowRoot.querySelector('[data-tab="impact"]').click(); await settle();
+    expect(element.shadowRoot.querySelector('lightning-tabset').activeTabValue).toBe('impact');
+    expect(impact).not.toHaveBeenCalled(); expect(refresh).not.toHaveBeenCalled(); expect(search).not.toHaveBeenCalled();
+});
+
+it('hands the completed selected target to Impact without running it or using a later draft', async () => {
+    health.mockResolvedValue({});
+    targets.mockImplementation(({ kind }) => Promise.resolve({ status: 'Available', generationId: 'generation-1', paused: false,
+        options: kind === 'Object' ? [{ key: 'object-1', kind, label: 'Account', qualifiedName: 'Account' }]
+            : [{ key: 'field-1', kind, label: 'Priority', qualifiedName: 'Account.Priority__c', ownerName: 'Account' }] }));
+    selectedSearch.mockResolvedValue(JSON.stringify({ evidenceStatus: 'VerifiedEvidence', evidenceGenerationId: 'generation-1',
+        normalizedQueryText: 'Account.Priority__c', normalizedQueryType: 'FieldUsage', matchedComponents: [], sourceTypeCounts: [], usageTypeCounts: [] }));
+    const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
+    document.body.appendChild(element); await settle();
+    element.shadowRoot.querySelector('[data-tab="search"]').click(); await settle();
+    const picker = element.shadowRoot.querySelector('c-metadata-target-picker');
+    const target = { key: 'field-1', kind: 'CustomField', qualifiedName: 'Account.Priority__c', ownerName: 'Account', generationId: 'generation-1' };
+    picker.dispatchEvent(new CustomEvent('targetchange', { detail: target })); await settle();
+    [...element.shadowRoot.querySelectorAll('lightning-button')].find(item => item.label === 'Search').click(); await settle();
+    expect(selectedSearch).toHaveBeenCalledWith({ queryText: target.qualifiedName, queryType: 'FieldUsage', sourceMetadataTypes: [], usageTypes: [], expectedGenerationId: 'generation-1', expectedIdentityKey: 'field-1' });
+    picker.dispatchEvent(new CustomEvent('targetchange', { detail: { ...target, qualifiedName: 'Contact.Other__c' } }));
+    [...element.shadowRoot.querySelectorAll('lightning-button')].find(item => item.label === 'Explore impact for this target').click(); await settle();
+    expect(element.shadowRoot.querySelector('c-metadata-target-picker').value).toEqual(target);
+    expect(impact).not.toHaveBeenCalled();
+});
+
+it('keeps failed health checks unknown instead of inventing zero counts', async () => {
+    health.mockRejectedValue(new Error('Health unavailable'));
+    const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
+    document.body.appendChild(element); await settle();
+    expect(element.shadowRoot.querySelector('.header-health').textContent).toContain('Items: Unknown');
+    expect(element.shadowRoot.querySelector('.header-health').textContent).not.toContain('Items: 0');
+});
+
+it('coalesces deployment navigation reads while preserving explicit capture actions', async () => {
+    health.mockResolvedValue({}); let finish;
+    deployment.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
+    document.body.appendChild(element); await settle();
+    element.shadowRoot.querySelector('[data-tab="deployment"]').click();
+    const tabs = element.shadowRoot.querySelector('lightning-tabset');
+    tabs.value = 'deployment'; tabs.dispatchEvent(new CustomEvent('active')); await settle();
+    expect(deployment).toHaveBeenCalledTimes(1);
+    finish({ snapshots: [], setupMessage: 'Choose an eligible baseline.' }); await settle();
+    expect(element.shadowRoot.querySelector('.deploy-status').textContent).toContain('eligible baseline');
+});
 
 it('uses captured relationship keys for evidence rows while retaining existing result columns', async () => {
     const element = await query({ severity: 'Unknown', summary: 'Published evidence', matchedComponents: [{ rowKey: 'evidence-key', usageId: null }], sourceTypeCounts: [], usageTypeCounts: [] });
@@ -54,6 +120,12 @@ it('does not describe restricted evidence as a zero-usage result', async () => {
 it('labels empty verified pages with unknown relevant coverage', async () => {
     const element = await query({ severity: 'Unknown', evidenceStatus: 'VerifiedEvidence', summary: 'Published evidence', matchedComponents: [], sourceTypeCounts: [], usageTypeCounts: [] });
     expect(element.shadowRoot.querySelector('.empty-state').textContent).toContain('coverage remains unknown');
+});
+
+it('never treats an empty legacy result as verified absence of usage', async () => {
+    const element = await query({ severity: 'Unknown', summary: 'Historical query', matchedComponents: [], sourceTypeCounts: [], usageTypeCounts: [] });
+    expect(element.shadowRoot.querySelector('.empty-state').textContent).toContain('Historical coverage is unverified');
+    expect(element.shadowRoot.querySelector('.empty-state').textContent).toContain('does not establish absence');
 });
 
 it('appends a continuation only from the pinned generation and query scope', async () => {

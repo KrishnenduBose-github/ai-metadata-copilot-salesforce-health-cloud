@@ -1,5 +1,14 @@
 public with sharing class MetadataNavigatorController {
     @AuraEnabled
+    public static String searchSelectedMetadata(String queryText,String queryType,Id expectedGenerationId,String expectedIdentityKey) {
+        MetadataUsageEvidence.validateSelection(expectedGenerationId,expectedIdentityKey,queryType=='ObjectUsage'?'Object':'CustomField',queryText);
+        return JSON.serialize(searchMetadata(queryText,queryType));
+    }
+    @AuraEnabled
+    public static MetadataTargetPage getMetadataTargets(String kind,String objectApiName,String queryText,Id expectedGenerationId,String cursor,Integer pageSize) {
+        return MetadataUsageEvidence.findTargets(kind,objectApiName,queryText,expectedGenerationId,cursor,pageSize);
+    }
+    @AuraEnabled
     public static SearchResponse getEvidenceSearchPage(String kind,String alias,String cursor) {
         MetadataSearchService.SearchFilterResult result=MetadataSearchService.evidencePage(kind,alias,cursor,null,null);
         SearchResponse response=new SearchResponse(); response.queryText=alias; response.queryType=kind=='Object'?'ObjectUsage':'FieldUsage';

@@ -1,4 +1,10 @@
 import { LightningElement } from 'lwc';
+import isMetadataAdmin from '@salesforce/customPermission/Metadata_Copilot_Administrator';
+import getEvidenceStatus from '@salesforce/apex/AiMetadataCopilotController.getEvidenceStatus';
+import getEvidenceHistory from '@salesforce/apex/AiMetadataCopilotController.getEvidenceHistory';
+import searchMetadataSelected from '@salesforce/apex/AiMetadataCopilotController.searchMetadataSelected';
+import analyzeImpactSelected from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactSelected';
+import { readSelectionResult } from 'c/metadataSelectionWire';
 import refreshMetadataIndex from '@salesforce/apex/AiMetadataCopilotController.refreshMetadataIndex';
 import searchMetadata from '@salesforce/apex/AiMetadataCopilotController.searchMetadata';
 import searchMetadataDirect from '@salesforce/apex/AiMetadataCopilotController.searchMetadataDirect';
@@ -17,12 +23,12 @@ import runOptimizationScan from '@salesforce/apex/AiMetadataCopilotController.ru
 import checkHealth from '@salesforce/apex/AiMetadataCopilotController.checkHealth';
 
 export default class AiMetadataCopilotWorkspace extends LightningElement {
-    activeTab = 'search';
+    activeTab = 'home';
     isLoading = false;
     errorMessage = '';
 
-    searchMode = 'simple';
-    impactMode = 'simple';
+    searchMode = 'picker';
+    impactMode = 'picker';
     searchPrompt = '';
     impactPrompt = '';
     searchQueryText = '';
@@ -52,9 +58,9 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     get hasMoreSearchResults() { return Boolean(this.searchResponse?.nextCursor); }
     async handleLoadMoreSearch(event) {
         if (this.loadingSearchPage || !this.hasMoreSearchResults || !this.searchResultScope) return;
-        const table = event.target;
+        const table = this.template.querySelector('lightning-datatable');
         const requestId = this.searchRequestId;
-        this.loadingSearchPage = true; table.isLoading = true;
+        this.loadingSearchPage = true; if (table) table.isLoading = true;
         try {
             const page = await getEvidenceSearchPage({ ...this.searchResultScope, cursor: this.searchResponse.nextCursor });
             if (requestId !== this.searchRequestId) return;
@@ -64,7 +70,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
             for (const row of page.matchedComponents) rows.set(row.rowKey, row);
             this.searchResponse = { ...this.searchResponse, ...page, nextCursor: page.nextCursor, matchedComponents: [...rows.values()] };
         } catch (error) { if (requestId === this.searchRequestId) this.errorMessage = this.reduceError(error); }
-        finally { if (requestId === this.searchRequestId) { this.loadingSearchPage = false; table.isLoading = false; } }
+        finally { if (requestId === this.searchRequestId) { this.loadingSearchPage = false; if (table) table.isLoading = false; } }
     }
     impactResponse;
     securityResponse;
@@ -80,8 +86,9 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     ];
 
     modeOptions = [
-        { label: 'Direct API Name', value: 'simple' },
-        { label: 'Natural Language', value: 'natural' }
+        { label: 'Pick metadata', value: 'picker' },
+        { label: 'API name', value: 'simple' },
+        { label: 'Ask a question', value: 'natural' }
     ];
 
     searchColumns = [
@@ -89,6 +96,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
         { label: 'Metadata Type', fieldName: 'metadataType' },
         { label: 'Usage Type', fieldName: 'usageType' },
         { label: 'Target', fieldName: 'metadataKey' },
+        { label: 'Evidence confidence', fieldName: 'confidence' },
         { label: 'Context', fieldName: 'context' }
     ];
 
@@ -280,7 +288,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     get refreshSummary() {
         if (!this.refreshResult) return '';
         const status = this.refreshResult.status || 'Unavailable';
-        return `${status}: ${this.refreshResult.indexedItems || 0} indexed, ${this.refreshResult.usageRelationships || 0} relationships`;
+        return `${status}: evidence becomes available only after verification and publication. Check diagnostics for the latest run.`;
     }
 
     get refreshWarning() {
@@ -294,15 +302,120 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
                 ? 'No matches observed on this page. Relevant relationship coverage remains unknown.'
                 : this.searchResponse.summary;
         }
-        return 'No matching relationships. Try a different API name or refresh metadata.';
+        return 'No references were returned for this query. Historical coverage is unverified; this does not establish absence of usage.';
     }
     get isImpactSimple() { return this.impactMode === 'simple'; }
 
-    connectedCallback() {
-        this.loadHealthStatus();
-        this.loadDeploymentState();
+    connectedCallback() { this.loadHealthStatus(); this.loadEvidenceStatus(); }
+    disconnectedCallback() { this.statusRequestId++; this.healthRequestId++; this.deploymentRequestId++; this.searchRequestId++; }
+    renderedCallback() {
+        if (!this.focusAfterRender) return;
+        const target = this.template.querySelector(this.focusAfterRender);
+        if (target) { target.focus(); this.focusAfterRender = null; }
     }
 
+    searchTarget;
+    completedSearchTarget;
+    impactTarget;
+    searchPickerDraft;
+    impactPickerDraft;
+    evidenceState;
+    evidenceHistory = [];
+    statusRequestId = 0;
+    healthRequestId = 0;
+    deploymentRequestId = 0;
+    deploymentLoading = false;
+    statusLoading = true;
+    busyFeature;
+    focusAfterRender;
+    tasks = [
+        { value: 'search', number: '01', title: 'Find references', description: 'Choose an object or field and see where it is referenced.', icon: 'utility:search' },
+        { value: 'impact', number: '02', title: 'Explore impact', description: 'Follow connected metadata before planning a change.', icon: 'utility:hierarchy' },
+        { value: 'security', number: '03', title: 'Check field exposure', description: 'Review field access and the scope of security findings.', icon: 'utility:shield' },
+        { value: 'deployment', number: '04', title: 'Compare snapshots', description: 'Choose a baseline and review changes for a release.', icon: 'utility:compare' },
+        { value: 'optimization', number: '05', title: 'Review optimization', description: 'Inspect code and automation findings with their limitations.', icon: 'utility:settings' },
+        { value: 'admin', number: '06', title: 'Evidence diagnostics', description: 'Understand availability, verification and refresh status.', icon: 'utility:info' }
+    ];
+    get isSearchTab() { return this.activeTab === 'search'; }
+    get isImpactTab() { return this.activeTab === 'impact'; }
+    get isSearchPicker() { return this.searchMode === 'picker'; }
+    get isImpactPicker() { return this.impactMode === 'picker'; }
+    get isSearchNatural() { return this.searchMode === 'natural'; }
+    get isImpactNatural() { return this.impactMode === 'natural'; }
+    get searchPickerDisabled() { return this.isLoading || !this.searchTarget; }
+    get impactPickerDisabled() { return this.isLoading || !this.impactTarget; }
+    get canRequestRefresh() { return Boolean(isMetadataAdmin && this.evidenceState && this.evidenceState.paused === false && !this.evidenceState.runId && this.evidenceState.status !== 'Restricted'); }
+    get refreshDisabled() { return this.isLoading || !this.canRequestRefresh; }
+    get isAdministrator() { return Boolean(isMetadataAdmin); }
+    get hasActiveEvidenceRun() { return Boolean(this.evidenceState?.runId); }
+    get evidenceTitle() {
+        if (this.statusLoading) return 'Checking evidence availability...';
+        if (!this.evidenceState) return 'Evidence status unavailable';
+        if (this.evidenceState.paused) return 'Evidence refresh is paused';
+        return this.hasCompatibleEvidence ? 'Verified evidence is available' : 'Verified evidence is not available yet';
+    }
+    get hasCompatibleEvidence() { return Boolean(this.evidenceState?.currentGenerationId && this.healthStatus?.lastSuccessfulRefreshStatus === 'Published'); }
+    get evidenceDescription() {
+        if (this.statusLoading) return 'Checking status only. No capture or scan is started.';
+        if (!this.evidenceState) return 'Check diagnostics or contact a metadata administrator. Availability could not be established.';
+        if (this.evidenceState.runId) return 'A refresh is in progress. New evidence appears only after verification and publication.';
+        return this.hasCompatibleEvidence
+            ? 'Use the last compatible verified generation. Relevant relationship coverage remains unknown.'
+            : 'Metadata selection needs a published generation. Review diagnostics with a metadata administrator; no legacy catalog is substituted.';
+    }
+    get evidenceVerifiedLabel() { return this.evidenceState?.lastVerified ? this.formatDate(this.evidenceState.lastVerified) : 'Not available'; }
+    get busyMessage() { return 'Working in ' + (this.tasks.find(task => task.value === this.busyFeature)?.title || 'your workspace') + '. You can continue navigating.'; }
+    get canExploreSearchTarget() { return this.searchResponse?.evidenceStatus === 'VerifiedEvidence' && Boolean(this.searchResultScope?.alias); }
+    get searchTargetLabel() { return this.searchResultScope?.alias || ''; }
+    get cannotSearchSelected() { return !['Object', 'CustomField'].includes(this.selectedGraphNode?.metadataType); }
+    get graphViewDisabled() { return this.isLoading || !this.hasImpactGraph; }
+    get compareDisabled() { return this.isLoading || !this.hasDeploymentPair; }
+    get captureCurrentDisabled() { return this.isLoading || !this.selectedBaselineKey; }
+    get lastRunMessage() {
+        const code = this.evidenceHistory[0]?.failureCode;
+        if (code === 'EVIDENCE_FIELD_OWNER_UNRESOLVED') return 'The last refresh stopped because a metadata owner could not be verified. Review org metadata availability before authorizing a new run.';
+        if (code === 'EVIDENCE_STORAGE_BLOCKED') return 'The last refresh stopped because safe storage headroom was unavailable. Protected history is retained; no automatic cleanup or retry will run.';
+        if (code) return 'The last refresh did not publish a replacement. Review its recorded reason before authorizing a fresh run.';
+        return '';
+    }
+    get impactEmptyMessage() { return this.impactResponse?.explanation || this.impactResponse?.summary || 'No relationships were returned. Check scope and coverage before drawing conclusions.'; }
+    handleNavigate(event) { this.navigate(event.currentTarget.dataset.tab); }
+    navigate(tab) { this.activeTab = tab; this.focusAfterRender = '[data-heading="' + tab + '"]'; if (tab === 'deployment') this.loadDeploymentState(); }
+    handleDiagnostics() { this.navigate('admin'); }
+    handleSearchTarget(event) { this.searchTarget = event.detail; }
+    handleImpactTarget(event) { this.impactTarget = event.detail; }
+    handleSearchDraft(event) { this.searchPickerDraft = event.detail; }
+    handleImpactDraft(event) { this.impactPickerDraft = event.detail; }
+    handleExploreSearchTarget() {
+        if (!this.canExploreSearchTarget) return;
+        this.impactMode = this.completedSearchTarget ? 'picker' : 'simple';
+        this.impactTarget = this.completedSearchTarget;
+        this.impactPickerDraft = null;
+        this.impactQueryText = this.searchResultScope.alias;
+        this.impactQueryType = this.searchResultScope.kind === 'Object' ? 'ObjectUsage' : 'FieldUsage';
+        this.navigate('impact'); this.focusAfterRender = '[data-action="analyze"]';
+    }
+    async loadEvidenceStatus() {
+        const id = ++this.statusRequestId;
+        this.statusLoading = true;
+        try {
+            const state = await getEvidenceStatus();
+            if (id !== this.statusRequestId) return;
+            this.evidenceState = state;
+            if (!state?.runId) {
+                const history = await getEvidenceHistory();
+                if (id === this.statusRequestId) this.evidenceHistory = history || [];
+            }
+        } catch (error) { if (id === this.statusRequestId) { this.evidenceState = null; this.evidenceHistory = []; } }
+        finally { if (id === this.statusRequestId) this.statusLoading = false; }
+    }
+    handleDirectKey(event) {
+        if (event.key !== 'Enter' || this.isLoading) return;
+        event.preventDefault();
+        if (event.currentTarget.dataset.tool === 'impact') this.handleImpact(); else this.handleSearch();
+    }
+
+    handleCheckStatus() { this.loadHealthStatus(); this.loadEvidenceStatus(); }
     handleTabChange(event) {
         this.activeTab = event.target.value;
         if (this.activeTab === 'deployment') this.loadDeploymentState();
@@ -356,16 +469,23 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     }
 
     async loadHealthStatus() {
+        const id = ++this.healthRequestId;
         try {
-            this.healthStatus = await checkHealth();
+            const status = await checkHealth();
+            if (id === this.healthRequestId) this.healthStatus = status;
         } catch (error) {
-            this.healthStatus = { isHealthy: false, indexedItemCount: 0, usageRecordCount: 0, warnings: [this.reduceError(error)], recommendations: [] };
+            if (id === this.healthRequestId) this.healthStatus = { isHealthy: false, indexedItemCount: null, usageRecordCount: null, snapshotCount: null, warnings: [this.reduceError(error)], recommendations: [] };
         }
     }
 
-    async loadDeploymentState() {
+    async loadDeploymentState(force = false) {
+        if (this.deploymentLoading && !force) return;
+        this.deploymentLoading = true;
+        const id = ++this.deploymentRequestId;
         try {
-            this.deploymentState = await getDeploymentWorkspaceState();
+            const state = await getDeploymentWorkspaceState();
+            if (id !== this.deploymentRequestId) return;
+            this.deploymentState = state;
             const snapshots = this.deploymentSnapshots;
             if (!this.selectedBaselineKey && snapshots.length > 0) {
                 this.selectedBaselineKey = snapshots[0].snapshotKey;
@@ -374,20 +494,23 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
                 this.selectedTargetKey = snapshots[1].snapshotKey;
             }
         } catch (error) {
+            if (id !== this.deploymentRequestId) return;
             this.deploymentState = {
                 snapshotStorageReady: false,
                 setupMessage: this.reduceError(error),
                 snapshots: []
             };
-        }
+        } finally { if (id === this.deploymentRequestId) this.deploymentLoading = false; }
     }
 
     async handleRefresh() {
+        if (!this.canRequestRefresh || this.isLoading) return;
         this.refreshResult = null;
         await this.runOp(async () => {
             this.refreshResult = await refreshMetadataIndex();
         });
         await this.loadHealthStatus();
+        await this.loadEvidenceStatus();
     }
 
     async handleSearch() {
@@ -401,17 +524,22 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
             const sourceTypes = [...this.searchSourceMetadataTypes];
             const usageTypes = [...this.searchUsageTypes];
             let response;
-            if (this.isSearchSimple) {
-                const queryText = this.searchQueryText ? this.searchQueryText.trim() : '';
+            const selection = this.isSearchPicker ? { ...this.searchTarget } : null;
+            if (this.isSearchSimple || this.isSearchPicker) {
+                const queryText = this.isSearchPicker ? this.searchTarget?.qualifiedName : (this.searchQueryText ? this.searchQueryText.trim() : '');
+                const queryType = this.isSearchPicker ? (this.searchTarget?.kind === 'Object' ? 'ObjectUsage' : 'FieldUsage') : this.searchQueryType;
                 if (!queryText) {
                     throw new Error('Enter a field or object API name.');
                 }
-                response = await searchMetadataDirectFiltered({
+                const parameters = {
                     queryText,
-                    queryType: this.searchQueryType,
+                    queryType,
                     sourceMetadataTypes: sourceTypes,
                     usageTypes
-                });
+                };
+                response = selection ? readSelectionResult(await searchMetadataSelected({ ...parameters,
+                    expectedGenerationId: selection.generationId, expectedIdentityKey: selection.key }))
+                    : await searchMetadataDirectFiltered(parameters);
             } else {
                 const userPrompt = this.searchPrompt ? this.searchPrompt.trim() : '';
                 if (!userPrompt) {
@@ -427,27 +555,34 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
             }
             if (requestId !== this.searchRequestId) return;
             this.searchResponse = response;
+            this.completedSearchTarget = selection;
             this.searchResultScope = {
                 kind: this.searchResponse.normalizedQueryType === 'ObjectUsage' ? 'Object' : 'CustomField',
                 alias: this.searchResponse.normalizedQueryText,
                 sourceTypes,
                 usageTypes
             };
-        }, () => { this.searchResponse = null; }, () => requestId === this.searchRequestId);
+        }, () => {
+            this.searchResponse = null;
+            if (this.isSearchPicker) {
+                this.searchTarget = null; this.searchPickerDraft = null;
+                this.template.querySelector('[data-picker="search"]')?.resetSelection();
+            }
+        }, () => requestId === this.searchRequestId, true);
     }
 
     async handleImpact() {
         await this.runOp(async () => {
             this.syncCurrentInputs();
-            if (this.isImpactSimple) {
-                const queryText = this.impactQueryText ? this.impactQueryText.trim() : '';
+            if (this.isImpactSimple || this.isImpactPicker) {
+                const queryText = this.isImpactPicker ? this.impactTarget?.qualifiedName : (this.impactQueryText ? this.impactQueryText.trim() : '');
+                const queryType = this.isImpactPicker ? (this.impactTarget?.kind === 'Object' ? 'ObjectUsage' : 'FieldUsage') : this.impactQueryType;
                 if (!queryText) {
                     throw new Error('Enter a field or object API name.');
                 }
-                this.impactResponse = await analyzeImpactDirect({
-                    queryText,
-                    queryType: this.impactQueryType
-                });
+                this.impactResponse = this.isImpactPicker
+                    ? readSelectionResult(await analyzeImpactSelected({ queryText, queryType, expectedGenerationId: this.impactTarget.generationId, expectedIdentityKey: this.impactTarget.key }))
+                    : await analyzeImpactDirect({ queryText, queryType });
             } else {
                 const userPrompt = this.impactPrompt ? this.impactPrompt.trim() : '';
                 if (!userPrompt) {
@@ -460,7 +595,13 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
             this.selectedGraphNode = this.impactGraph && this.impactGraph.nodes
                 ? this.impactGraph.nodes.find((node) => node.depth === 0)
                 : null;
-        }, () => { this.impactResponse = null; });
+        }, () => {
+            this.impactResponse = null;
+            if (this.isImpactPicker) {
+                this.impactTarget = null; this.impactPickerDraft = null;
+                this.template.querySelector('[data-picker="impact"]')?.resetSelection();
+            }
+        });
     }
 
     async handleGraphNodeClick(event) {
@@ -499,7 +640,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     }
 
     handleOpenGraphNodeInSearch() {
-        if (!this.selectedGraphNode) return;
+        if (this.cannotSearchSelected) return;
         this.activeTab = 'search';
         this.searchMode = 'simple';
         this.searchQueryText = this.selectedGraphNode.apiName || this.selectedGraphNode.label;
@@ -549,7 +690,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
             if (!label) throw new Error('Enter a baseline label.');
             const response = await captureDeploymentSnapshot({ label });
             if (!response.saved) throw new Error(response.message || 'Baseline snapshot could not be saved.');
-            await this.loadDeploymentState();
+            await this.loadDeploymentState(true);
             this.selectedBaselineKey = response.snapshot.snapshotKey;
             this.selectedTargetKey = '';
             this.deploymentResponse = null;
@@ -569,7 +710,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
             if (!response.saved) throw new Error(response.message || 'Current snapshot could not be saved.');
             this.deploymentResponse = response.comparison;
             this.selectedTargetKey = response.snapshot.snapshotKey;
-            await this.loadDeploymentState();
+            await this.loadDeploymentState(true);
         }, () => { this.deploymentResponse = null; });
     }
 
@@ -587,7 +728,9 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
         }, () => { this.optimizationResponse = null; });
     }
 
-    async runOp(operation, onError, isCurrent = () => true) {
+    async runOp(operation, onError, isCurrent = () => true, allowSearchSupersede = false) {
+        if (this.isLoading && (!allowSearchSupersede || this.busyFeature !== 'search' || this.activeTab !== 'search')) return;
+        this.busyFeature = this.activeTab;
         this.isLoading = true;
         this.errorMessage = '';
         try {
