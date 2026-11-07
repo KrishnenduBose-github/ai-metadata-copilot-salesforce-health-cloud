@@ -28,7 +28,8 @@ public without sharing class MetadataEvidenceGraph {
                 if(direction!='DependsOn') neighbors.addAll(inbound(scope,source));
                 if(direction!='ReferencedBy') neighbors.addAll(outbound(scope,source));
                 for(Map<String,Object> entry:neighbors) {
-                    MetadataEvidenceReader.Hit hit=MetadataEvidenceReader.hit(scope,entry);
+                    MetadataEvidenceReader.Hit hit=MetadataEvidenceReader.visibleHit(scope,entry);
+                    if(hit==null) continue;
                     String target=hit.source.key==source?hit.target.key:hit.source.key;
                     MetadataEvidenceModel.Identity neighbor=scope.catalog.get(target);
                     if((!selected.isEmpty()&&!selected.contains(neighbor.kind))||(hideLowConfidence==true&&hit.confidence!='Structural')) continue;

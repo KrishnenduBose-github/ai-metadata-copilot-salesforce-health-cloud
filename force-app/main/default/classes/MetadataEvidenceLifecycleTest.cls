@@ -1076,6 +1076,49 @@ private class MetadataEvidenceLifecycleTest {
         }
     }
     @IsTest
+    static void graphKeepsVisibleConnectionsWhenAnExpandedNeighborIsPrivate() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH');
+            MetadataEvidenceModel.Identity owner=MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'Object',null,'Metadata_Evidence_Run__c',null);
+            MetadataEvidenceModel.Identity hidden=MetadataEvidenceModel.identity(UserInfo.getOrganizationId(),'CustomField',null,'Metadata_Evidence_Run__c.Continuation__c',null);
+            hidden.ownerKey=owner.key;
+            hidden.sourceId=[SELECT DurableId FROM FieldDefinition WHERE EntityDefinition.QualifiedApiName='Metadata_Evidence_Run__c'
+                AND QualifiedApiName='Continuation__c' LIMIT 1].DurableId.substringAfterLast('.');
+            System.assertEquals(false,MetadataEvidenceAuthorization.canInspect(hidden));
+            golden(fixture,new List<MetadataEvidenceModel.Identity>{owner,hidden},false);
+            MetadataEvidenceModel.Observation observation=MetadataEvidenceModel.observe(fixture.source,
+                new Map<String,Object>{'Body'=>'Metadata_Evidence_Run__c.Continuation__c'},MetadataEvidenceModel.aliases(new List<MetadataEvidenceModel.Identity>{hidden}))[0];
+            Metadata_Evidence_Part__c item=[SELECT Id,Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c
+                WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c='Item' AND Source_Key__c=:fixture.source.key];
+            List<Object> content=MetadataEvidencePacking.unpack(item.Payload__c,item.Payload_Digest__c);
+            content.add(new Map<String,Object>{'type'=>'observation','observation'=>observation});
+            Metadata_Evidence_Part__c updated=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'Item',fixture.source.key,null,0,content);
+            updated.Id=item.Id;
+            String bucket=hidden.key.substring(0,1);
+            List<Metadata_Evidence_Part__c> existing=[SELECT Id,Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c
+                WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c='IncomingIndex' AND Bucket__c=:bucket AND Sequence__c=0];
+            List<Object> incoming=existing.isEmpty()?new List<Object>():MetadataEvidencePacking.unpack(existing[0].Payload__c,existing[0].Payload_Digest__c);
+            incoming.add(new Map<String,Object>{'source'=>fixture.source.key,'target'=>hidden.key,'group'=>fixture.source.key,
+                'confidence'=>observation.classification,'relationship'=>MetadataEvidenceModel.digest(fixture.source.key+':'+hidden.key),
+                'rule'=>observation.rule,'location'=>observation.location});
+            Metadata_Evidence_Part__c index=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'IncomingIndex',null,bucket,0,incoming);
+            if(!existing.isEmpty()) index.Id=existing[0].Id;
+            fixture.state.observations++; fixture.state.relationships++;
+            fixture.state.verified.put(updated.Part_Key__c,updated.Payload_Digest__c); fixture.state.verified.put(index.Part_Key__c,index.Payload_Digest__c);
+            MetadataEvidenceCapture.writing=true;
+            try { upsert new List<Metadata_Evidence_Part__c>{updated,index}; } finally { MetadataEvidenceCapture.writing=false; }
+            sealSourceProof(fixture); execute(fixture,fixture.evidenceRun);
+            AiMetadataCopilotModels.DependencyGraphResponse graph=new DependencyGraphService().build('Object:Metadata_Item__c',2,'Both',null,false);
+            System.assertEquals(2,graph.nodes.size()); System.assertEquals(1,graph.edges.size()); System.assertEquals(false,graph.complete);
+            System.assertEquals(false,JSON.serialize(graph).contains('Continuation__c'));
+            System.assertEquals(false,String.join(graph.warnings,' ').contains('access is restricted'));
+            Boolean corruptRejected=false;
+            try { MetadataEvidenceReader.visibleHit(MetadataEvidenceReader.context(),new Map<String,Object>{'source'=>fixture.source.key,'target'=>'f'.repeat(64)}); }
+            catch(MetadataEvidenceReader.ReadException invalid) { corruptRejected=true; System.assertEquals('EVIDENCE_ORPHAN_INDEX',invalid.getMessage()); }
+            System.assert(corruptRejected,'Filtering must not hide a corrupt identity reference.');
+        }
+    }
+    @IsTest
     static void incompatibleSourceVersionCannotContinueAnAdmittedRun() {
         System.runAs(actor()) {
             Fixture fixture=fixture('NORMALIZE'); Metadata_Evidence_Part__c source=work(fixture,'enumerated');

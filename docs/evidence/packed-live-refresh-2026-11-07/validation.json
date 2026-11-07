@@ -1,0 +1,362 @@
+{
+  "date": "2026-11-07",
+  "orgAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "scope": "Authorized one-run publication, deployed corrections and live validation",
+  "subagentsUsed": false,
+  "productionApproved": false,
+  "deployments": [
+    {
+      "id": "0Afaj00000qicLOCAY",
+      "status": "Succeeded",
+      "checkOnly": false,
+      "tests": 148,
+      "testErrors": 0,
+      "componentErrors": 0,
+      "components": 1,
+      "completed": "2026-11-07T06:54:34Z"
+    },
+    {
+      "id": "0Afaj00000qibCQCAY",
+      "status": "Succeeded",
+      "checkOnly": false,
+      "tests": 148,
+      "testErrors": 0,
+      "componentErrors": 0,
+      "components": 1,
+      "completed": "2026-11-07T07:15:01Z"
+    },
+    {
+      "id": "0Afaj00000qiOBzCAM",
+      "status": "Succeeded",
+      "checkOnly": false,
+      "tests": 149,
+      "testErrors": 0,
+      "componentErrors": 0,
+      "components": 3,
+      "completed": "2026-11-07T07:29:28Z"
+    },
+    {
+      "id": "0Afaj00000qil5JCAQ",
+      "status": "Succeeded",
+      "checkOnly": true,
+      "tests": 149,
+      "testErrors": 0,
+      "componentErrors": 0,
+      "components": 3,
+      "completed": "2026-11-07T07:24:59Z"
+    }
+  ],
+  "tests": {
+    "apex": 149,
+    "lwc": 30,
+    "planner": 8,
+    "allPassing": true
+  },
+  "publicationAudit": {
+    "dml": 0,
+    "finished": "2026-11-07T06:43:59Z",
+    "started": "2026-11-07T06:25:44Z",
+    "dailyApiMaximum": 15000,
+    "dailyApiUsed": 10526,
+    "snapshotPairAdmitted": false,
+    "snapshotPairEstimatedKB": 1132,
+    "snapshotPairRows": 566,
+    "maximumMB": 5,
+    "usedMB": 3,
+    "reserveKB": 1024,
+    "reservedKB": 0,
+    "paused": false,
+    "policyVersion": "pilot-2026-11-07-packed-work-v1",
+    "olderRetainedParts": 571,
+    "partKinds": {
+      "NameIndex": 16,
+      "IncomingIndex": 16,
+      "ObjectCatalog": 26,
+      "Item": 93,
+      "Coverage": 5
+    },
+    "incomingIndexConfidenceCounts": {
+      "Ambiguous": 553,
+      "TextMatch": 652,
+      "Structural": 10
+    },
+    "counters": {
+      "sourceCount": 282,
+      "parts": 156,
+      "identities": 306,
+      "relationships": 662,
+      "observations": 3986,
+      "ambiguities": 612,
+      "captureRule": "evidence-v2-packed-work-v1",
+      "stagingLayout": "packed-work-v1",
+      "admittedRows": 272,
+      "cumulativePartInserts": 246,
+      "plannedInventoryRoot": "b54ac21daf568887503d7ea723a982beb276e3f3a0d1a20260d4d62556bdbed1",
+      "plannedDefinitionRoot": "545d37e0585d689438149d27ce316108be898c149d52d5ab878f57f543aa49f6",
+      "plannedCatalogRoot": "0d168f37ae66ae327e9ad711c3b911a78c46c3555e137bf6043f0e26b1d4a140"
+    },
+    "generation": {
+      "attributes": {
+        "type": "Metadata_Evidence_Generation__c",
+        "url": "/services/data/v68.0/sobjects/Metadata_Evidence_Generation__c/a0Caj00002wCA1aEAG"
+      },
+      "Id": "a0Caj00002wCA1aEAG",
+      "Status__c": "Published",
+      "Schema_Version__c": "evidence-v2",
+      "Rule_Version__c": "evidence-v2-packed-work-v1",
+      "Part_Count__c": 156,
+      "Item_Count__c": 306,
+      "Observation_Count__c": 3986,
+      "Relationship_Count__c": 662,
+      "Ambiguity_Count__c": 612,
+      "Verified_At__c": "2026-11-07T12:13:59+05:30",
+      "Published_At__c": "2026-11-07T12:13:59+05:30"
+    },
+    "runId": "a0Faj00000Qq9h3EAB",
+    "status": "PASS"
+  },
+  "backendRead": {
+    "dml": 0,
+    "heapBytes": 209757,
+    "cpuMs": 1583,
+    "queries": 45,
+    "unusedStatus": "CoverageUnknown",
+    "excludedStatus": "CoverageUnknown",
+    "coverage": "Unknown",
+    "graphComplete": false,
+    "graphEdges": 8,
+    "graphNodes": 9,
+    "crossScopeCursorStatus": "Unavailable",
+    "secondPageRows": 3,
+    "firstPageRows": 5,
+    "selectedSearchRows": 8,
+    "selectedQuery": "Metadata_Item__c.Api_Name__c",
+    "generationId": "a0Caj00002wCA1aEAG",
+    "actualSalesforce": true,
+    "status": "PASS"
+  },
+  "selectedImpact": {
+    "warnings": [
+      "Verified generation a479aef95494cec808146427f7c5c73f743b8a7cb3cc714a9c750f7418764b61; last verified 2026-11-07 06:43:59. Relevant relationship coverage remains unknown.",
+      "Paused: showing compatible verified read-only evidence.",
+      "Display limit reached; explore a narrower root or depth. This is not impact-complete."
+    ],
+    "dml": 1,
+    "cpu": 5271,
+    "queries": 60,
+    "assessmentId": "a03aj00002ZtkrRAAR",
+    "edges": 118,
+    "nodes": 100,
+    "severity": "Unknown"
+  },
+  "browser": {
+    "actualSalesforce": true,
+    "status": "PASS",
+    "browserErrors": 0,
+    "noRefreshOrSnapshots": true,
+    "normalImpactAssessmentPersistenceMayOccur": true,
+    "expectedPaused": true,
+    "step": "Completed",
+    "pickerSelection": "Metadata_Item__c.Api_Name__c",
+    "searchButtonCount": 2,
+    "workspaceSearchButtonCount": 1,
+    "searchSummary": [
+      "Paused: showing compatible verified read-only evidence. Published generation a479aef95494cec808146427f7c5c73f743b8a7cb3cc714a9c750f7418764b61; last verified 2026-11-07 06:43:59. Relevant dynamic and unsupported relationship coverage remains unknown. Goal.OrigGoalId__c and Metric.OrigMetricId__c are explicitly excluded by approved policy; their coverage is Unknown."
+    ],
+    "searchTableRows": 8,
+    "paginationControlPresent": false,
+    "impactSummary": [
+      "Paused: showing compatible verified read-only evidence. Published generation a479aef95494cec808146427f7c5c73f743b8a7cb3cc714a9c750f7418764b61; last verified 2026-11-07 06:43:59. Relevant dynamic and unsupported relationship coverage remains unknown. Goal.OrigGoalId__c and Metric.OrigMetricId__c are explicitly excluded by approved policy; their coverage is Unknown. Generation a479aef95494cec808146427f7c5c73f743b8a7cb3cc714a9c750f7418764b61; 8 relationship(s) on this page. Relevant coverage remains unknown."
+    ],
+    "graphNodes": 100,
+    "graphEdges": 118,
+    "nodeDetailsVisible": true,
+    "alerts": [],
+    "refreshEnabled": false,
+    "mobileCards": 8,
+    "mobileWorkspaceOverflow": false
+  },
+  "tabRepro": {
+    "before": {
+      "headerSearchPickers": 0,
+      "homeTaskSearchPickers": 1,
+      "events": [],
+      "status": "REPRODUCED_TAB_ROUTING_FAILURE"
+    },
+    "after": {
+      "headerSearchPickers": 1,
+      "homeTaskSearchPickers": 1,
+      "events": [],
+      "status": "PASS"
+    }
+  },
+  "finalState": {
+    "dml": 1,
+    "generations": 4,
+    "runs": 4,
+    "refreshStarted": false,
+    "reserveKB": 1024,
+    "estimatedKB": 544,
+    "admittedRows": 272,
+    "policyVersion": "pilot-2026-11-07-packed-work-v2",
+    "status": {
+      "status": "Published",
+      "stage": null,
+      "runId": null,
+      "paused": false,
+      "lastVerified": "2026-11-07T06:43:59Z",
+      "failureCode": null,
+      "currentGenerationId": "a0Caj00002wCA1aEAG"
+    }
+  },
+  "protectedOriginalHistory": {
+    "status": "PASS",
+    "records": 900,
+    "objects": 4,
+    "check": "Original nonempty history counts and ID/LastModifiedDate digests unchanged",
+    "newAuthorizedAuditAndScanRecords": "Separate from the original history set; preserved"
+  },
+  "manualReview": {
+    "standards": "PASS within this correction scope",
+    "spec": "PASS within this correction scope; release gates below remain OPEN/FAIL",
+    "independent": false
+  },
+  "openGates": [
+    "Fresh operator action required for any subsequent refresh; none started automatically",
+    "Source-window/API/storage checks still apply to each refresh",
+    "Snapshot-pair admission FAIL in current org",
+    "Backup/restore",
+    "Real security personas",
+    "Live concurrency/load",
+    "Full accessibility validation",
+    "Production release sign-offs"
+  ],
+  "localSourceFiles": [
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceReader.cls",
+      "sha256": "10ad92c953176348ca115a7359d3640a155ae1f53f16531f6b40d4ae0b48ba5e"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceGraph.cls",
+      "sha256": "8528d9e5ba2999255397aa0c1ac4e22196016bd4622ac446543f6a67bca499f7"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls",
+      "sha256": "44be596c16c0ba39b7df625cdfd422d6bfc729a361c6987f1cc9367f63885141"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.html",
+      "sha256": "ccf3765f722f9c8a0fab81e02defa81e4dc04c067d0b913cc1b7e1137e47c42d"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.js",
+      "sha256": "f57bef44576e02a6859790d33121412b0e5c39a5fc77e3c2936367a1019e473d"
+    },
+    {
+      "path": "force-app/main/default/lwc/aiMetadataCopilotWorkspace/__tests__/aiMetadataCopilotWorkspace.test.js",
+      "sha256": "c9223071df3f1e1d5f0b275993e5f965c1d2df3befa8ae9567439c8eef68a700"
+    },
+    {
+      "path": "force-app/main/default/objects/Impact_Assessment__c/fields/Impact_Level__c.field-meta.xml",
+      "sha256": "7e05bfb9f83660f4526676f4cf894e4a86dc719c8a44cd453faddd27434bc04c"
+    },
+    {
+      "path": "scripts/lib/packed-evidence-plan.mjs",
+      "sha256": "13fe058da1425b3b75e9aa11e80c66182243a6658331872bc819f8a5c7d421c9"
+    },
+    {
+      "path": "scripts/lib/packed-evidence-plan.test.mjs",
+      "sha256": "ceb317f5a0d46cf41418ab4e64b910ccbd57721167417a248d6a08ce1cf8f466"
+    }
+  ],
+  "updatedPlanner": {
+    "status": "COMPLETE_READ_ONLY_PLAN",
+    "chunks": 36,
+    "sourceCount": 282,
+    "dml": 0.0,
+    "maxCallouts": 79.0,
+    "maxCpuMs": 2207.0,
+    "maxHeapBytes": 474488.0,
+    "maxQueries": 4.0,
+    "plan": "updated-plan.json",
+    "nativeAdmission": {
+      "dml": 0,
+      "dailyApiMaximum": 15000,
+      "dailyApiUsed": 3438,
+      "retainedParts": 727,
+      "generations": 4,
+      "runs": 4,
+      "policyVersion": "pilot-2026-11-07-packed-work-v1",
+      "policyDigest": "39d19f6c8f2e9638b0a968fbc7b8e7c3b5c503134092f8170cd018e0fd45dd4f",
+      "previousGeneration": null,
+      "currentGeneration": "a0Caj00002wCA1aEAG",
+      "activeRun": null,
+      "paused": true,
+      "maximumMB": 5,
+      "usedMB": 3,
+      "reservedKB": 0,
+      "reserveKB": 1024,
+      "estimatedKB": 544,
+      "admittedRows": 272,
+      "admitted": true
+    }
+  },
+  "pausedReadCheckpoint": {
+    "dml": 0,
+    "dailyApiMaximum": 15000,
+    "dailyApiUsed": 2,
+    "retainedOlderParts": 571,
+    "generations": 4,
+    "runs": 4,
+    "impactLevels": [
+      "Unknown",
+      "Low",
+      "Medium",
+      "High"
+    ],
+    "coverage": "Unknown",
+    "searchRows": 8,
+    "lastVerified": "2026-11-07T06:43:59Z",
+    "generationId": "a0Caj00002wCA1aEAG",
+    "paused": true,
+    "status": "PASS"
+  },
+  "restoredBrowser": {
+    "actualSalesforce": true,
+    "readOnlyNavigation": true,
+    "browserErrors": 0,
+    "checks": [
+      {
+        "screen": "Home",
+        "status": "PASS"
+      },
+      {
+        "screen": "Search",
+        "status": "navigation PASS"
+      },
+      {
+        "screen": "Impact",
+        "status": "navigation PASS"
+      },
+      {
+        "screen": "Security",
+        "status": "navigation PASS"
+      },
+      {
+        "screen": "Deploy",
+        "status": "navigation PASS"
+      },
+      {
+        "screen": "Optimize",
+        "status": "navigation PASS"
+      },
+      {
+        "screen": "Admin",
+        "status": "navigation PASS"
+      }
+    ],
+    "refreshDisabled": false,
+    "status": "PASS read-only navigation"
+  }
+}

@@ -42,8 +42,8 @@
         <template if:true={isLoading}>
 <div class="operation-status" role="status" aria-live="polite">{busyMessage}</div>
 </template>
-        <lightning-tabset active-tab-value={activeTab} onactive={handleTabChange}>
-            <lightning-tab label="Home" value="home">
+        <lightning-tabset active-tab-value={activeTab}>
+            <lightning-tab label="Home" value="home" onactive={handleTabChange}>
                 <section class="panel home-panel">
 <div class="home-intro">
 <span class="eyebrow">Start with a question</span>
@@ -67,7 +67,7 @@
                     <p class="help-text">Start a task explicitly. Opening a screen never starts a scan, captures a snapshot or refreshes metadata.</p>
                 </section>
             </lightning-tab>
-            <lightning-tab label="Search" value="search">
+            <lightning-tab label="Search" value="search" onactive={handleTabChange}>
                 <div class="panel">
 <h2 class="section-title" data-heading="search" tabindex="-1">Find where metadata is referenced</h2>
                     <p class="panel-desc">Find references to an object or captured custom field across code, automation and metadata.</p>
@@ -206,7 +206,7 @@
                 </div>
             </lightning-tab>
 
-            <lightning-tab label="Impact" value="impact">
+            <lightning-tab label="Impact" value="impact" onactive={handleTabChange}>
                 <div class="panel">
 <h2 class="section-title" data-heading="impact" tabindex="-1">Review potential change impact</h2>
                     <p class="panel-desc">Review connected metadata and evidence limitations before planning a change.</p>
@@ -407,7 +407,7 @@
                 </div>
             </lightning-tab>
 
-            <lightning-tab label="Security" value="security">
+            <lightning-tab label="Security" value="security" onactive={handleTabChange}>
                 <div class="panel">
 <h2 class="section-title" data-heading="security" tabindex="-1">Review field exposure</h2>
                     <p class="panel-desc">Check field and object access across profiles and permission sets.</p>
@@ -449,7 +449,7 @@
                 </div>
             </lightning-tab>
 
-            <lightning-tab label="Deploy" value="deployment">
+            <lightning-tab label="Deploy" value="deployment" onactive={handleTabChange}>
                 <div class="panel panel-cols">
                     <div class="deploy-intro full">
                         <div>
@@ -522,7 +522,7 @@
                 </div>
             </lightning-tab>
 
-            <lightning-tab label="Optimize" value="optimization">
+            <lightning-tab label="Optimize" value="optimization" onactive={handleTabChange}>
                 <div class="panel">
 <h2 class="section-title" data-heading="optimization" tabindex="-1">Review optimization findings</h2>
                     <p class="panel-desc">Review duplicate flows, hardcoded IDs and trigger findings. Unused candidates remain unavailable while relevant coverage is unknown.</p>
@@ -545,7 +545,7 @@
                 </div>
             </lightning-tab>
 
-            <lightning-tab label="Admin" value="admin">
+            <lightning-tab label="Admin" value="admin" onactive={handleTabChange}>
                 <div class="panel">
 <h2 class="section-title" data-heading="admin" tabindex="-1">Evidence diagnostics</h2>
                     <p class="panel-desc">System diagnostics, refresh, and setup.</p>

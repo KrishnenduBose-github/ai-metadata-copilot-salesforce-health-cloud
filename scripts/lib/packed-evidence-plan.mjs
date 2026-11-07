@@ -71,7 +71,7 @@ export function buildPackedPlan(reports, { rowCap = 400, extraRows = 20 } = {}) 
         group(finalGroups, owner.key, 'identity:' + owner.key, owner.identityLength);
         addNames(owner.names);
     }
-    let excluded = 0, observationCount = 0, relationshipCount = 0;
+    let excluded = 0, observationCount = 0, relationshipCount = 0, incomingIndexEntries = 0, ambiguousCandidateEdges = 0;
     const ordinals = new Map(), observedCounts = {};
     const verificationLengths = [];
     for (const [, source] of [...sources].sort(([a], [b]) => a - b)) {
@@ -98,8 +98,11 @@ export function buildPackedPlan(reports, { rowCap = 400, extraRows = 20 } = {}) 
             group(finalGroups, source.group, 'observation:' + observation.key, observation.finalLength); observationCount++;
         }
         for (const edge of source.edges) {
-            requireCondition(isDigest(edge.key) && /^[a-f0-9]$/.test(edge.bucket), 'Invalid relationship receipt.');
-            group(incoming, edge.bucket, edge.key, edge.length); relationshipCount++;
+            requireCondition(isDigest(edge.key) && /^[a-f0-9]$/.test(edge.bucket)
+                && ['Structural', 'TextMatch', 'Inferred', 'Ambiguous'].includes(edge.confidence), 'Invalid relationship receipt.');
+            group(incoming, edge.bucket, edge.key, edge.length); incomingIndexEntries++;
+            if (edge.confidence === 'Ambiguous') ambiguousCandidateEdges++;
+            else relationshipCount++;
         }
     }
     for (const kind of ['ApexClass', 'Flow', 'CustomField']) requireCondition((observedCounts[kind] || 0) === baseline.counts[kind], 'Per-kind coverage mismatch.');
@@ -122,7 +125,7 @@ export function buildPackedPlan(reports, { rowCap = 400, extraRows = 20 } = {}) 
     return {
         status: 'COMPLETE_READ_ONLY_PLAN', model: baseline.model, identityVersion: baseline.identityVersion,
         sourceCount: baseline.sourceCount, counts: baseline.counts, identities: identities.size,
-        excluded, observations: observationCount, relationships: relationshipCount,
+        excluded, observations: observationCount, relationships: relationshipCount, incomingIndexEntries, ambiguousCandidateEdges,
         inventoryRoot: baseline.inventoryRoot, catalogRoot: baseline.catalogRoot, policyDigest: baseline.policyDigest,
         controlPolicyDigest: baseline.controlPolicyDigest,
         definitionRoot: createHash('sha256').update(JSON.stringify([...sources.values()].map(source => `${source.source}:${source.definitionDigest}`).sort(compare))).digest('hex'),

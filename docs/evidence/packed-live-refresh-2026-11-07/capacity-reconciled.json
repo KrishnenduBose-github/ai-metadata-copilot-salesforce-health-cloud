@@ -1,0 +1,49 @@
+{
+  "status": "COMPLETE_READ_ONLY_PLAN",
+  "model": "packed-staging-proposal-v1",
+  "identityVersion": "evidence-v2",
+  "sourceCount": 282,
+  "counts": {
+    "CustomField": 206,
+    "Flow": 1,
+    "ApexClass": 75
+  },
+  "identities": 306,
+  "excluded": 2,
+  "observations": 3986,
+  "relationships": 662,
+  "incomingIndexEntries": 1215,
+  "ambiguousCandidateEdges": 553,
+  "inventoryRoot": "b54ac21daf568887503d7ea723a982beb276e3f3a0d1a20260d4d62556bdbed1",
+  "catalogRoot": "0d168f37ae66ae327e9ad711c3b911a78c46c3555e137bf6043f0e26b1d4a140",
+  "policyDigest": "e6354cbc842800f93d74aeba8cd149b0a3cebbf305762d931e048253e4a4a0b2",
+  "controlPolicyDigest": "e887bf924a6d2cc8873bd8cc6c7a985e300ab18fe12df5f0e6ef40be4e5b9d41",
+  "definitionRoot": "545d37e0585d689438149d27ce316108be898c149d52d5ab878f57f543aa49f6",
+  "rows": {
+    "sourceReceipts": 37,
+    "ownerReceipts": 4,
+    "observationWork": 49,
+    "finalItems": 119,
+    "nameIndexes": 16,
+    "incomingIndexes": 16,
+    "coverage": 3,
+    "sourceVerification": 2,
+    "verificationAndPolicyAllowance": 4,
+    "runAndGeneration": 2
+  },
+  "countedRows": 252,
+  "extraRows": 20,
+  "admittedRows": 272,
+  "estimatedKB": 544,
+  "rowCap": 400,
+  "stateCharacters": 28217,
+  "fitsStateBudget": true,
+  "fitsCandidateBudget": true,
+  "readyForActivation": false,
+  "limitations": [
+    "Read-only forecast; a complete live capture has not verified runtime consumption.",
+    "Replan after deploying any new metadata.",
+    "Native capacity/reserve admission is a separate gate.",
+    "Snapshot comparison storage is not included."
+  ]
+}

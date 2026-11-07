@@ -45,6 +45,18 @@ test('continuation size can reject a plan even when its row budget fits', () => 
     assert.equal(result.fitsStateBudget, false);
     assert.equal(result.fitsCandidateBudget, false);
 });
+test('ambiguous candidates consume index storage without becoming relationships', () => {
+    const measured = report();
+    measured.metrics[0].edges[0].confidence = 'Ambiguous';
+    const result = buildPackedPlan([measured], { extraRows: 0 });
+    assert.equal(result.incomingIndexEntries, 1);
+    assert.equal(result.relationships, 0);
+    assert.equal(result.ambiguousCandidateEdges, 1);
+    assert.equal(result.rows.incomingIndexes, 1);
+    assert.equal(result.countedRows, 15);
+    const unsupported = report(); unsupported.metrics[0].edges[0].confidence = 'Unknown';
+    assert.throws(() => buildPackedPlan([unsupported]), /Invalid relationship/);
+});
 test('source, catalog, policy or DML drift invalidates aggregation', () => {
     for (const name of ['inventoryRoot', 'catalogRoot', 'policyDigest', 'controlPolicyDigest']) {
         const first = report(), changed = report(); changed[name] = digest('f');

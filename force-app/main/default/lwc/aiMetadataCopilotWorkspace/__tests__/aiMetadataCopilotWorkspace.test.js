@@ -61,6 +61,21 @@ it('starts on the guided Home screen and never runs work when navigating', async
     expect(impact).not.toHaveBeenCalled(); expect(refresh).not.toHaveBeenCalled(); expect(search).not.toHaveBeenCalled();
 });
 
+it('loads the selected picker from tab activation without requiring event bubbling', async () => {
+    health.mockResolvedValue({});
+    targets.mockResolvedValue({ status: 'Available', generationId: 'generation-1', options: [] });
+    const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
+    document.body.appendChild(element); await settle();
+    const tabs = element.shadowRoot.querySelector('lightning-tabset');
+    for (const value of ['search', 'impact', 'search']) {
+        const tab = [...element.shadowRoot.querySelectorAll('lightning-tab')].find(item => item.value === value);
+        tab.dispatchEvent(new CustomEvent('active')); await settle();
+        expect(tabs.activeTabValue).toBe(value);
+        expect(element.shadowRoot.querySelector(`c-metadata-target-picker[data-picker="${value}"]`)).not.toBeNull();
+    }
+    expect(search).not.toHaveBeenCalled(); expect(impact).not.toHaveBeenCalled(); expect(refresh).not.toHaveBeenCalled();
+});
+
 it('hands the completed selected target to Impact without running it or using a later draft', async () => {
     health.mockResolvedValue({});
     targets.mockImplementation(({ kind }) => Promise.resolve({ status: 'Available', generationId: 'generation-1', paused: false,
@@ -96,8 +111,8 @@ it('coalesces deployment navigation reads while preserving explicit capture acti
     const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
     document.body.appendChild(element); await settle();
     element.shadowRoot.querySelector('[data-tab="deployment"]').click();
-    const tabs = element.shadowRoot.querySelector('lightning-tabset');
-    tabs.value = 'deployment'; tabs.dispatchEvent(new CustomEvent('active')); await settle();
+    const tab = [...element.shadowRoot.querySelectorAll('lightning-tab')].find(item => item.value === 'deployment');
+    tab.dispatchEvent(new CustomEvent('active')); await settle();
     expect(deployment).toHaveBeenCalledTimes(1);
     finish({ snapshots: [], setupMessage: 'Choose an eligible baseline.' }); await settle();
     expect(element.shadowRoot.querySelector('.deploy-status').textContent).toContain('eligible baseline');

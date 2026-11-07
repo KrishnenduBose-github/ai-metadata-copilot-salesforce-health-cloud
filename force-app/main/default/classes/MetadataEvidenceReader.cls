@@ -253,12 +253,18 @@ public without sharing class MetadataEvidenceReader {
         return matches;
     }
     public static Hit hit(Context scope,Map<String,Object> entry) {
+        Hit result=visibleHit(scope,entry);
+        if(result==null) throw new MetadataEvidenceAuthorization.AccessException('EVIDENCE_RESTRICTED');
+        return result;
+    }
+    public static Hit visibleHit(Context scope,Map<String,Object> entry) {
         Hit result=new Hit();
         result.key=(String)entry.get('relationship');
         result.source=scope.catalog.get((String)entry.get('source'));
         result.target=scope.catalog.get((String)entry.get('target'));
-        if(result.source==null||result.target==null||!MetadataEvidenceAuthorization.canInspect(result.source)
-            ||!MetadataEvidenceAuthorization.canInspect(result.target)) throw new MetadataEvidenceAuthorization.AccessException('EVIDENCE_RESTRICTED');
+        if(result.source==null||result.target==null) throw new ReadException('EVIDENCE_ORPHAN_INDEX');
+        // A hidden endpoint is filtered; missing canonical membership is an integrity failure.
+        if(!MetadataEvidenceAuthorization.canInspect(result.source)||!MetadataEvidenceAuthorization.canInspect(result.target)) return null;
         result.confidence=(String)entry.get('confidence'); result.rule=(String)entry.get('rule'); result.location=(String)entry.get('location');
         return result;
     }

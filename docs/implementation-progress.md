@@ -5,6 +5,50 @@ Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
 
+The user approved applying the smaller policy, unpausing and starting one fresh
+refresh. Run a0Faj00000Qq9h3EAB published Generation a0Caj00002wCA1aEAG at
+12:13:59 IST on 7 November. All capture/verification stages completed; no retry
+was performed. The reservation was released and the new verified generation
+became current. It retains 306 identities, 3986 observations and 662
+relationships (10 Structural, 652 TextMatch), plus 553 ambiguous candidate index
+edges. The 156 final parts match the plan. Capture inserted 248 total rows
+against 272 admitted; storage KB figures remain estimates, not exact billing.
+
+The original 900 history records pass unchanged-record digests. Three older
+Incomplete Runs/Generations and 571 older Parts remain. The unchanged 1024 KB
+reserve is enforced; native storage still reports 3 MB used / 5 MB maximum.
+Native field selection, paged Search/cursor isolation and a read-only Impact
+graph pass against the published generation. A live browser exposed a workspace
+tab activation defect. The workspace-only correction deployed as
+0Afaj00000qicLOCAY with 148 passing Apex deployment tests; all 30 LWC tests pass.
+The minimized native tab repro now passes. Impact's restricted picklist was
+corrected additively to accept Unknown (0Afaj00000qibCQCAY, 148 tests). The user
+then explicitly approved the scoped graph fix: 0Afaj00000qiOBzCAM deployed with
+149 passing Apex tests. It preserves visible connections when a neighbor is
+inaccessible, without granting field access; corrupt identities still fail.
+The final native browser flow passes: eight Search references, selected Impact,
+100 nodes/118 edges with display-limit/Unknown warnings, node details, eight
+mobile cards, no workspace overflow and zero browser errors/alerts. Eight planner
+tests pass after separating ambiguous candidate edges from relationship counts.
+
+Refresh was paused while the schema/Apex corrections were validated. The old
+source-window plan was then replaced after a new complete zero-DML native plan:
+282 definitions, 4045 prospective observations, identical 272-row / 544 KB budget.
+Native admission passes with the unchanged reserve and restored API headroom
+(3438 / 15000 used at admission). Policy pilot-2026-11-07-packed-work-v2 is
+installed; pause is false, there is no active Run and the same verified generation
+remains current. No second refresh was started. Its published observation count
+remains 3986; the prospective plan does not rewrite historical evidence. Paused
+reads and browser indicators were also verified during maintenance. These are
+pilot checks, not production release approval.
+
+Snapshot-pair admission is FAIL: 566 estimated rows / 1132 KB plus the unchanged
+reserve do not fit the current org. No snapshot, cleanup, backup export or
+permission assignment was performed. Full demo readiness and production gates
+remain OPEN; see [live evidence](evidence/packed-live-refresh-2026-11-07/README.md).
+
+## Prior packed-staging deployment and planner checkpoint
+
 Packed staging was approved and deployed paused as job 0Afaj00000qiHK9CAM:
 148 Apex tests passed, zero test/component errors. The unchanged LWC suite passes
 29 tests; the read-only planner aggregation passes seven tests. Receipt pages
@@ -14,7 +58,8 @@ Canonical identity/public schema remain evidence-v2; the new internal capture
 rule is evidence-v2-packed-work-v1. No schema or UI changes are included.
 
 The complete zero-DML native planner measured all 282 sources (75 Apex classes,
-one Flow, 206 fields), 306 identities, 3986 observations and 1215 relationships.
+one Flow, 206 fields), 306 identities, 3986 observations and 1215 incoming index
+entries including ambiguous candidate edges.
 It admits 272 rows / 544 KB estimated including overlap and 20 rows of headroom;
 the continuation bound is 28217 / 30000 characters. Native capacity admission
 passes with 3 MB reported used / 5 MB maximum and the unchanged 1024 KB reserve.

@@ -417,7 +417,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
 
     handleCheckStatus() { this.loadHealthStatus(); this.loadEvidenceStatus(); }
     handleTabChange(event) {
-        this.activeTab = event.target.value;
+        this.activeTab = event.currentTarget.value;
         if (this.activeTab === 'deployment') this.loadDeploymentState();
     }
     handleSearchModeChange(event) { this.searchMode = this.readInput(event); }

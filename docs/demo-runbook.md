@@ -1,20 +1,25 @@
 # Metadata Copilot manager demo
 
-Current status, 7 November 2026: NOT ready for the complete demo. Packed staging
-is deployed paused (0Afaj00000qiHK9CAM), with 148 passing Apex tests, 29 passing
-LWC tests and seven passing planner tests. The existing owner exceptions and
-native custom-metadata field binding remain. Security and Optimization previously
-passed in the live browser. The prior authorized fresh capture became Incomplete;
-nothing was published, and its history remains.
+Current status, 7 November 2026: NOT ready for the complete demo. The one newly
+authorized packed refresh published successfully at 12:13:59 IST: 306 identities,
+3986 observations, 662 relationships and 553 ambiguous candidate index edges.
+Native backend Search pagination/isolation and a read-only Impact graph pass.
+The workspace tab, Unknown picklist and scoped graph corrections are deployed;
+the final deployment passed 149 Apex tests. All 30 LWC and eight planner tests
+pass. The native browser flow passes Search selection, eight references, Impact
+handoff, graph details and mobile cards with zero browser errors/alerts. Security
+and Optimization previously passed in the live browser.
 
-The full read-only planner measured all 282 deployed sources without DML. The
-new 272-row allocation estimates 544 KB, including headroom, and passes native
-admission with the unchanged 1024 KB reserve (3 MB reported used / 5 MB limit).
-The old 898-row policy has not been changed. Applying the validated smaller
-policy and starting one fresh capture require new manual
-restart authorization. Search/Impact end-to-end and snapshot comparison remain
-OPEN. See [packed staging evidence](evidence/packed-staging-2026-11-07/README.md)
-for the final capacity result; a row estimate is not measured storage billing.
+The smaller post-fix policy is installed after a fresh complete read-only plan.
+Refresh is unpaused and idle; the same last-verified generation serves compatible
+Search/Impact. No second refresh was started. A new refresh requires an explicit
+operator action and must pass source-window/capacity checks. Its 272-row
+allocation estimates 544 KB, including headroom, with the unchanged 1024 KB reserve
+(3 MB reported used / 5 MB limit). Protected history and failed runs remain.
+Snapshot-pair admission FAILS: 566 estimated rows / 1132 KB do not fit safely.
+Do not capture a demo baseline until the complete comparison budget is resolved.
+See [live evidence](evidence/packed-live-refresh-2026-11-07/README.md). Record counts
+are measured; KB figures are estimates rather than measured storage billing.
 
 Target: metadata-copilot-new, Developer Edition. The user approved the exact
 Goal/Metric coverage exception and one validated fresh refresh on 6 November
@@ -39,8 +44,10 @@ Do not represent an active or failed refresh as published evidence.
 5. Optimize: Run Scan and inspect findings/recommendations and persistence
    warnings. Unused candidates remain unavailable while relevant coverage is
    Unknown; do not present them as verified unused metadata.
-6. Deploy: capture a clearly labelled demo baseline, then Capture current +
-   compare only if native storage admission permits both. With no intervening
+6. Deploy: show the capacity limitation. Do not capture a baseline in the current
+   org: complete snapshot-pair admission is false. After a separately approved
+   storage solution, capture a clearly labelled demo baseline, then Capture
+   current + compare only if native admission permits both. With no intervening
    metadata changes, no deltas are expected. The comparison score applies to the
    selected snapshot comparison; it is not production approval or rollback proof.
 7. Admin: show the durable refresh history, publication status and coverage
