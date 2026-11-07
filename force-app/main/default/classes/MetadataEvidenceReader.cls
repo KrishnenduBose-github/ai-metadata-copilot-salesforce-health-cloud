@@ -124,7 +124,8 @@ public without sharing class MetadataEvidenceReader {
         if(generations.size()!=1) throw new ReadException('EVIDENCE_UNAVAILABLE');
         result.generation=generations[0];
         if(result.generation.Status__c!='Published'||result.generation.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())
-            ||result.generation.Schema_Version__c!=MetadataEvidenceModel.VERSION||result.generation.Rule_Version__c!=MetadataEvidenceModel.VERSION) {
+            ||result.generation.Schema_Version__c!=MetadataEvidenceModel.VERSION
+            ||(result.generation.Rule_Version__c!=MetadataEvidenceModel.VERSION&&result.generation.Rule_Version__c!=MetadataEvidenceCapture.RULE_VERSION)) {
             throw new ReadException('EVIDENCE_INCOMPATIBLE');
         }
         result.paused=control.Paused__c;

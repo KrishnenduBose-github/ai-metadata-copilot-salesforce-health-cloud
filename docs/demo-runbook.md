@@ -1,15 +1,20 @@
 # Metadata Copilot manager demo
 
-Current status, 7 November 2026: NOT ready for the complete demo. The approved
-exceptions and native custom-metadata field binding are deployed with 138 passing
-Apex tests and 29 passing LWC tests. All 280 sources passed live read-only
-normalization preflight. Security and Optimization actions passed in the live
-browser. The one authorized fresh capture became Incomplete on the subsequently
-fixed custom-metadata naming mismatch; nothing was published. Refresh is paused.
-The final capacity check now rejects the configured staging allocation:
-3 MB reported used + 1796 KB estimated staging + 1024 KB reserve exceeds 5 MB.
-Search/Impact end-to-end and snapshot comparison remain OPEN. A storage solution
-and new manual restart authorization are required before another fresh capture.
+Current status, 7 November 2026: NOT ready for the complete demo. Packed staging
+is deployed paused (0Afaj00000qiHK9CAM), with 148 passing Apex tests, 29 passing
+LWC tests and seven passing planner tests. The existing owner exceptions and
+native custom-metadata field binding remain. Security and Optimization previously
+passed in the live browser. The prior authorized fresh capture became Incomplete;
+nothing was published, and its history remains.
+
+The full read-only planner measured all 282 deployed sources without DML. The
+new 272-row allocation estimates 544 KB, including headroom, and passes native
+admission with the unchanged 1024 KB reserve (3 MB reported used / 5 MB limit).
+The old 898-row policy has not been changed. Applying the validated smaller
+policy and starting one fresh capture require new manual
+restart authorization. Search/Impact end-to-end and snapshot comparison remain
+OPEN. See [packed staging evidence](evidence/packed-staging-2026-11-07/README.md)
+for the final capacity result; a row estimate is not measured storage billing.
 
 Target: metadata-copilot-new, Developer Edition. The user approved the exact
 Goal/Metric coverage exception and one validated fresh refresh on 6 November

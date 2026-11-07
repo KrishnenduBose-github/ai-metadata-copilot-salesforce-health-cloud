@@ -1,0 +1,126 @@
+{
+  "date": "2026-11-07",
+  "orgAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "activation": "NOT_AUTHORIZED_NOT_STARTED",
+  "deployment": {
+    "id": "0Afaj00000qiHK9CAM",
+    "status": "Succeeded",
+    "success": true,
+    "testLevel": "RunLocalTests",
+    "tests": 148,
+    "testErrors": 0,
+    "componentErrors": 0,
+    "components": 5,
+    "testMilliseconds": 91973,
+    "codeCoverageWarnings": [],
+    "completedDate": "2026-11-07T05:27:08Z"
+  },
+  "tests": {
+    "apex": 148,
+    "lwc": 29,
+    "planner": 7,
+    "allPassing": true
+  },
+  "planner": {
+    "status": "COMPLETE_READ_ONLY_PLAN",
+    "chunks": 36,
+    "sources": 282,
+    "maxCallouts": 79.0,
+    "maxCpuMs": 2572.0,
+    "maxHeapBytes": 473163.0,
+    "maxQueries": 4.0,
+    "dml": 0.0
+  },
+  "nativeAdmission": {
+    "dml": 0,
+    "dailyApiMaximum": 15000,
+    "dailyApiUsed": 6520,
+    "retainedParts": 571,
+    "generations": 3,
+    "runs": 3,
+    "policyVersion": "pilot-2026-11-06-owner-exceptions-v1",
+    "policyDigest": "e887bf924a6d2cc8873bd8cc6c7a985e300ab18fe12df5f0e6ef40be4e5b9d41",
+    "previousGeneration": null,
+    "currentGeneration": null,
+    "activeRun": null,
+    "paused": true,
+    "maximumMB": 5,
+    "usedMB": 3,
+    "reservedKB": 0,
+    "reserveKB": 1024,
+    "estimatedKB": 544,
+    "admittedRows": 272,
+    "admitted": true
+  },
+  "protectedHistory": {
+    "status": "PASS",
+    "records": 900,
+    "objects": 4,
+    "check": "Original nonempty history counts and ID/LastModifiedDate digests unchanged",
+    "newAuthorizedAuditAndScanRecords": "Separate from the original history set; preserved"
+  },
+  "manualReview": {
+    "scope": "Standards and specification",
+    "independentReview": false,
+    "subagentsUsed": false,
+    "unresolvedLocalDefects": []
+  },
+  "openGates": [
+    "Fresh manual refresh authorization and measured-policy installation",
+    "Successful live packed capture and actual consumption",
+    "Search/Impact live published-generation browser validation",
+    "Snapshot comparison capacity",
+    "Backup/restore",
+    "Real security personas",
+    "Live concurrency",
+    "Complete browser/accessibility validation",
+    "Production release sign-offs"
+  ],
+  "localSourceFiles": [
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceCapture.cls",
+      "sha256": "3cf575990e9014070acbf8595eabd7ec8089660f5310be63d8e98f7a83827b38"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceReader.cls",
+      "sha256": "764e264c1015523b15784fe0a3fc14fa319c51f8b0fdeb5de98cc05c1b318c5a"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls",
+      "sha256": "d4b11f798b0f6ce145d45745ebe43a583ff36cc297bffe93d2264dc209a5837d"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceStaging.cls",
+      "sha256": "dcf010fcc4db296e25b5bdf3b7908c20f65b93cfad173d3163de87208370fa83"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceStaging.cls-meta.xml",
+      "sha256": "6e7e3ea4968d9baea543af6e7732d975c9e968c47ed5132fd136108646187c02"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceStagingTest.cls",
+      "sha256": "cee23e6723698a62280633639dd30c8b165a5bf3a84908ee8c23960d5f9f5d24"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceStagingTest.cls-meta.xml",
+      "sha256": "6e7e3ea4968d9baea543af6e7732d975c9e968c47ed5132fd136108646187c02"
+    },
+    {
+      "path": "scripts/plan-packed-evidence.apex",
+      "sha256": "4f91c94d606df09c5b4abda77b0f584a7f593cf5afb8db2acf14e8e8d23a5429"
+    },
+    {
+      "path": "scripts/plan-packed-evidence.mjs",
+      "sha256": "d7cc4835e448b6c6bf775d9d1c1bcee7fa9d5e9cfb27b9383384c586c67e19cd"
+    },
+    {
+      "path": "scripts/lib/packed-evidence-plan.mjs",
+      "sha256": "ac3b3242987ffda02cafd8906f5bb3026d695a746c92ac15b8379c7a3e5bc4c7"
+    },
+    {
+      "path": "scripts/lib/packed-evidence-plan.test.mjs",
+      "sha256": "86b69f3689206be2726a64df1eaa5d11c3a0d95d15e02f4717710d307c1202b0"
+    }
+  ]
+}

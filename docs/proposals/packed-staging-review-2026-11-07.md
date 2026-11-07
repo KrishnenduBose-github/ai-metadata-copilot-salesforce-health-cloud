@@ -1,8 +1,13 @@
 # Smaller staging in the existing 5 MB org
 
-Status: REVIEW PROPOSAL. No packed-staging implementation, policy-budget change,
-new refresh, cleanup or migration is authorized by this review. The user selected
-review of a smaller staging design on 7 November 2026. Current refresh stays paused.
+Status: IMPLEMENTATION APPROVED on 7 November 2026. The user approved packed
+staging, beginning with a read-only capacity planner. Code deployment and testing
+proceed with refresh paused. No fresh refresh, cleanup, reserve reduction or
+snapshot migration is authorized by this approval. Results are recorded in
+[implementation evidence](../evidence/packed-staging-2026-11-07/README.md).
+
+The proposal and original measurements below describe the review checkpoint;
+they are not measurements of the subsequently deployed writer.
 
 ## Findings and recommendation
 

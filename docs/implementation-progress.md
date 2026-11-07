@@ -5,6 +5,32 @@ Org ID 00Daj00001E9TBuEAN. No subagents are used.
 
 ## Current checkpoint
 
+Packed staging was approved and deployed paused as job 0Afaj00000qiHK9CAM:
+148 Apex tests passed, zero test/component errors. The unchanged LWC suite passes
+29 tests; the read-only planner aggregation passes seven tests. Receipt pages
+hold up to eight logical sources, observation streams retain distinct evidence,
+and publication requires pinned planner roots plus sealed source verification.
+Canonical identity/public schema remain evidence-v2; the new internal capture
+rule is evidence-v2-packed-work-v1. No schema or UI changes are included.
+
+The complete zero-DML native planner measured all 282 sources (75 Apex classes,
+one Flow, 206 fields), 306 identities, 3986 observations and 1215 relationships.
+It admits 272 rows / 544 KB estimated including overlap and 20 rows of headroom;
+the continuation bound is 28217 / 30000 characters. Native capacity admission
+passes with 3 MB reported used / 5 MB maximum and the unchanged 1024 KB reserve.
+These are estimates/admission results, not measured successful-capture storage.
+
+The existing Control policy is unchanged and paused, with no active Run/current
+Generation; three failed Runs/Generations and 571 Parts remain retained. No new
+refresh, cleanup or reserve reduction has occurred. Original
+900 history records pass counts and ID/LastModifiedDate digest checks. Installing
+the measured packed policy and starting one new refresh still require fresh
+manual restart authorization after the previous failure. Full demo readiness and
+snapshot-pair capacity remain OPEN. See
+[packed staging evidence](evidence/packed-staging-2026-11-07/README.md).
+
+## Prior owner-resolution and capacity checkpoint
+
 The user approved the two-field owner exception and one fresh refresh for demo
 preparation. Evidence-v2 and the exact current-org pinned exception policy were
 deployed (136 passing Apex tests). That one capture, a0Faj00000QpBAXEA3, became

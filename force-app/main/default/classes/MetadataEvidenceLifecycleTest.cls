@@ -246,7 +246,12 @@ private class MetadataEvidenceLifecycleTest {
     private static Metadata_Evidence_Control__c control() {
         Metadata_Evidence_Control__c record=new Metadata_Evidence_Control__c(Org_Id__c=UserInfo.getOrganizationId(),
             Enabled__c=true,Paused__c=false,Fence__c=0,Scope_Version__c=MetadataEvidenceModel.VERSION,
-            Policy_Version__c='test-v1',Policy__c='{"maxItems":32,"maxStagingRows":128}',
+              Policy_Version__c='test-v1',Policy__c=JSON.serialize(new Map<String,Object>{'maxItems'=>32,'maxStagingRows'=>128,
+                  'packedPlan'=>new Map<String,Object>{'model'=>'packed-staging-proposal-v1','status'=>'COMPLETE_READ_ONLY_PLAN',
+                      'fitsCandidateBudget'=>true,'admittedRows'=>130,'rowCap'=>400,'identityVersion'=>MetadataEvidenceModel.VERSION,
+                      'policyDigest'=>MetadataEvidenceCapture.planPolicyDigest(new List<MetadataEvidenceCoverage.Pin>()),
+                      'sourceCount'=>1,'inventoryRoot'=>'a'.repeat(64),'definitionRoot'=>'b'.repeat(64),'catalogRoot'=>'c'.repeat(64),
+                      'counts'=>new Map<String,Integer>{'ApexClass'=>1,'Flow'=>0,'CustomField'=>0}}}),
             Storage_Reserve_KB__c=1024,Heartbeat_Timeout_Seconds__c=3600,Queue_Timeout_Seconds__c=3600);
         insert record; return record;
     }
@@ -271,7 +276,7 @@ private class MetadataEvidenceLifecycleTest {
             insert result.evidenceRun;
             result.generation=new Metadata_Evidence_Generation__c(Generation_Key__c=MetadataEvidenceModel.digest('generation:'+stage),
                 Org_Id__c=UserInfo.getOrganizationId(),Run__c=result.evidenceRun.Id,Status__c='Staging',
-                Schema_Version__c=MetadataEvidenceModel.VERSION,Rule_Version__c=MetadataEvidenceModel.VERSION);
+                Schema_Version__c=MetadataEvidenceModel.VERSION,Rule_Version__c=MetadataEvidenceCapture.RULE_VERSION);
             insert result.generation;
             result.evidenceRun.Generation__c=result.generation.Id; result.evidenceRun.Continuation__c=JSON.serialize(result.state); update result.evidenceRun;
             result.control.Active_Run__c=result.evidenceRun.Id; result.control.Fence__c=fence; result.control.Reserved_KB__c=256; update result.control;
@@ -328,14 +333,17 @@ private class MetadataEvidenceLifecycleTest {
             Fixture fixture=fixture('RECOUNT');
             fixture.state.maxItems=256; fixture.state.maxRows=512; fixture.state.sourceCount=200; fixture.state.rowsUsed=200;
             fixture.state.counts.put('ApexClass',200);
-            List<Metadata_Evidence_Part__c> rows=new List<Metadata_Evidence_Part__c>();
+            List<Object> summaries=new List<Object>();
             for(Integer index=1;index<=200;index++) {
                 Map<String,Object> summary=pageSummary(index);
-                Metadata_Evidence_Part__c row=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,
-                    'Work',null,null,0,new List<Object>{new Map<String,Object>{'summary'=>summary,'phase'=>'revalidated'}});
-                row.Part_Key__c=MetadataEvidenceModel.digest(JSON.serialize(new List<Object>{fixture.generation.Generation_Key__c,
-                    'ApexClass',String.valueOf((Id)(String)summary.get('Id'))}));
-                row.Metadata_Kind__c='ApexClass'; rows.add(row);
+                summaries.add(summary);
+            }
+            MetadataEvidenceStaging staging=new MetadataEvidenceStaging(fixture.generation.Id,fixture.state.maxRows);
+            List<Metadata_Evidence_Part__c> rows=staging.append('ApexClass',summaries);
+            for(Metadata_Evidence_Part__c row:rows) {
+                List<Object> values=(List<Object>)JSON.deserializeUntyped(row.Payload__c);
+                for(Object raw:values) ((Map<String,Object>)raw).put('phase','revalidated');
+                MetadataEvidenceStaging.encodeReceiptPage(row,values);
             }
             MetadataEvidenceCapture.writing=true;
             try { insert rows; fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun; }
@@ -347,11 +355,13 @@ private class MetadataEvidenceLifecycleTest {
             MetadataEvidenceCapture.State state=(MetadataEvidenceCapture.State)JSON.deserialize(completed.Continuation__c,MetadataEvidenceCapture.State.class);
             System.assertEquals(1,state.kind); System.assertEquals(200,state.sourceCount);
             List<Metadata_Evidence_Part__c> saved=[SELECT Payload__c,Payload_Digest__c FROM Metadata_Evidence_Part__c WHERE Generation__c=:fixture.generation.Id];
-            System.assertEquals(200,saved.size());
+            System.assertEquals(25,saved.size()); Integer checked=0;
             for(Metadata_Evidence_Part__c row:saved) {
-                Map<String,Object> captured=(Map<String,Object>)MetadataEvidencePacking.unpack(row.Payload__c,row.Payload_Digest__c)[0];
-                System.assertEquals('recounted',captured.get('phase'));
+                for(Object raw:MetadataEvidencePacking.unpack(row.Payload__c,row.Payload_Digest__c)) {
+                    System.assertEquals('recounted',((Map<String,Object>)raw).get('phase')); checked++;
+                }
             }
+            System.assertEquals(200,checked);
         }
     }
     private static Metadata_Evidence_Part__c work(Fixture fixture,String phase) {
@@ -382,6 +392,9 @@ private class MetadataEvidenceLifecycleTest {
         golden(fixture,new List<MetadataEvidenceModel.Identity>());
     }
     private static void golden(Fixture fixture,List<MetadataEvidenceModel.Identity> extra) {
+        golden(fixture,extra,true);
+    }
+    private static void golden(Fixture fixture,List<MetadataEvidenceModel.Identity> extra,Boolean seal) {
         work(fixture,'recounted'); owner(fixture);
         MetadataEvidenceModel.Observation observation=MetadataEvidenceModel.observe(fixture.source,definition(),
             MetadataEvidenceModel.aliases(new List<MetadataEvidenceModel.Identity>{fixture.target}))[0];
@@ -399,8 +412,15 @@ private class MetadataEvidenceLifecycleTest {
         List<MetadataEvidenceModel.Identity> members=new List<MetadataEvidenceModel.Identity>{fixture.source,fixture.target};
         for(MetadataEvidenceModel.Identity identity:extra) {
             members.add(identity);
+            Map<String,Object> value=new Map<String,Object>{'identity'=>identity,'phase'=>'recounted'};
+            if(identity.kind!='Object') {
+                value.put('summary',new Map<String,Object>{'Id'=>identity.sourceId,'TableEnumOrId'=>identity.qualifiedName.substringBefore('.'),
+                    'DeveloperName'=>identity.qualifiedName.substringAfter('.').removeEnd('__c'),'NamespacePrefix'=>identity.namespacePrefix,
+                    'LastModifiedDate'=>'2026-11-04T00:00:00.000Z'});
+                value.put('fingerprint',MetadataEvidenceModel.digest(MetadataEvidenceModel.captured(identity)));
+            }
             Metadata_Evidence_Part__c receipt=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,
-                'Work',identity.key,null,0,new List<Object>{new Map<String,Object>{'identity'=>identity,'phase'=>'recounted'}});
+                'Work',identity.key,null,0,new List<Object>{value});
             receipt.Metadata_Kind__c=identity.kind;
             MetadataEvidenceCapture.writing=true;
             try { insert receipt; } finally { MetadataEvidenceCapture.writing=false; }
@@ -429,6 +449,29 @@ private class MetadataEvidenceLifecycleTest {
         MetadataEvidenceCapture.writing=true;
         try { insert parts; update fixture.evidenceRun; }
         finally { MetadataEvidenceCapture.writing=false; }
+        if(seal) sealSourceProof(fixture);
+    }
+    private static void sealSourceProof(Fixture fixture) {
+        sealSourceProof(fixture,true);
+    }
+    private static void sealSourceProof(Fixture fixture,Boolean persist) {
+        MetadataEvidenceStaging staging=new MetadataEvidenceStaging(fixture.generation.Id,fixture.state.maxRows);
+        fixture.state.plannedInventoryRoot=staging.inventoryRoot(); fixture.state.plannedDefinitionRoot=staging.definitionRoot();
+        List<String> keys=new List<String>(); for(MetadataEvidenceModel.Identity item:staging.catalog()) keys.add(item.key); keys.sort();
+        fixture.state.plannedCatalogRoot=MetadataEvidenceModel.digest(JSON.serialize(keys));
+        fixture.state.plannedSourceCount=fixture.state.sourceCount; fixture.state.workObservationCount=fixture.state.observations;
+        Map<String,Integer> counts=new Map<String,Integer>{'ApexClass'=>0,'Flow'=>0,'CustomField'=>0};
+        for(MetadataEvidenceStaging.Receipt receipt:staging.receipts()) if(receipt.kind!='Object') counts.put(receipt.kind,counts.get(receipt.kind)+1);
+        fixture.state.counts=counts; fixture.state.plannedCounts=counts.clone();
+        Integer sequence=0; List<Metadata_Evidence_Part__c> parts=new List<Metadata_Evidence_Part__c>();
+        if(persist) for(String payload:MetadataEvidencePacking.pack(staging.verificationEntries())) parts.add(MetadataEvidencePacking.part(fixture.generation.Id,
+            fixture.generation.Generation_Key__c,'Coverage','source-verification',null,sequence++,(List<Object>)JSON.deserializeUntyped(payload)));
+        // A publication fixture seals these receipts once; production seals them at recount.
+        MetadataEvidenceCapture.writing=true;
+        try {
+            insert parts; for(Metadata_Evidence_Part__c part:parts) fixture.state.verified.put(part.Part_Key__c,part.Payload_Digest__c);
+            fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun;
+        } finally { MetadataEvidenceCapture.writing=false; }
     }
 
     @IsTest
@@ -882,10 +925,12 @@ private class MetadataEvidenceLifecycleTest {
         for(String name:new List<String>{'Goal.OrigGoalId__c','Metric.OrigMetricId__c'}) {
             MetadataEvidenceCoverage.Pin pin=new MetadataEvidenceCoverage.Pin();
             pin.sourceId='00N00000000000'+ordinal++; pin.fullName=name;
-            pin.summaryDigest='a'.repeat(64); pin.definitionDigest='b'.repeat(64);
+            Map<String,Object> summary=new Map<String,Object>{'Id'=>pin.sourceId,'TableEnumOrId'=>name.substringBefore('.'),
+                'DeveloperName'=>name.substringAfter('.').removeEnd('__c'),'NamespacePrefix'=>null,'LastModifiedDate'=>'2026-11-04T00:00:00.000Z'};
+            pin.summaryDigest=MetadataEvidenceModel.digest(MetadataEvidenceModel.canonicalJson(summary)); pin.definitionDigest='b'.repeat(64);
             fixture.state.ownerExceptions.add(pin);
             Metadata_Evidence_Part__c work=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'Work',null,null,ordinal,
-                new List<Object>{new Map<String,Object>{'phase'=>'recounted','ownerException'=>pin}});
+                new List<Object>{new Map<String,Object>{'phase'=>'recounted','ownerException'=>pin,'summary'=>summary,'fingerprint'=>pin.definitionDigest}});
             work.Sequence__c=0; work.Metadata_Kind__c='CustomField';
             work.Part_Key__c=MetadataEvidenceModel.digest('excluded:'+pin.sourceId);
             Metadata_Evidence_Part__c receipt=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'Coverage',pin.sourceId,null,0,
@@ -946,7 +991,7 @@ private class MetadataEvidenceLifecycleTest {
     @IsTest static void excludedDefinitionIsIndependentlyRevalidated() { exceptionStage('REVALIDATE','revalidated'); }
     @IsTest static void publicationIncludesSealedUnknownExceptionsWithoutInventedIdentities() {
         System.runAs(actor()) {
-            Fixture fixture=fixture('PUBLISH'); golden(fixture); addExceptions(fixture);
+            Fixture fixture=fixture('PUBLISH'); golden(fixture,new List<MetadataEvidenceModel.Identity>(),false); addExceptions(fixture); sealSourceProof(fixture);
             execute(fixture,fixture.evidenceRun);
             System.assertEquals('Published',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id].Status__c);
             MetadataEvidenceReader.Result included=MetadataUsageEvidence.whereUsed('Object','Metadata_Item__c',null,10,null,null);
@@ -961,9 +1006,33 @@ private class MetadataEvidenceLifecycleTest {
     }
     @IsTest static void missingExceptionReceiptPreventsPublication() {
         System.runAs(actor()) {
-            Fixture fixture=fixture('PUBLISH'); golden(fixture); addExceptions(fixture,true);
+            Fixture fixture=fixture('PUBLISH'); golden(fixture,new List<MetadataEvidenceModel.Identity>(),false); addExceptions(fixture,true); sealSourceProof(fixture);
             Test.startTest(); System.enqueueJob(new Scope(fixture,fixture.evidenceRun,true)); Test.stopTest();
             System.assertEquals('Incomplete',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id].Status__c);
+            System.assertEquals(null,[SELECT Current_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:fixture.control.Id].Current_Generation__c);
+        }
+    }
+    @IsTest static void aChangedLogicalReceiptCannotPublishWithTheOldPlan() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture);
+            MetadataEvidenceStaging staging=new MetadataEvidenceStaging(fixture.generation.Id,fixture.state.maxRows);
+            MetadataEvidenceStaging.Receipt source;
+            for(MetadataEvidenceStaging.Receipt receipt:staging.receipts()) if(receipt.kind=='ApexClass') source=receipt;
+            ((Map<String,Object>)source.value.get('summary')).put('Name','ChangedAfterPlan');
+            MetadataEvidenceCapture.writing=true;
+            try { update staging.replacePage(source.page,staging.entries(source.page)); } finally { MetadataEvidenceCapture.writing=false; }
+            Test.startTest(); System.enqueueJob(new Scope(fixture,fixture.evidenceRun,true)); Test.stopTest();
+            Metadata_Evidence_Run__c failed=[SELECT Status__c,Failure_Code__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
+            System.assertEquals('Incomplete',failed.Status__c); System.assertEquals('EVIDENCE_PLANNER_SOURCE_CHANGED',failed.Failure_Code__c);
+            System.assertEquals(null,[SELECT Current_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:fixture.control.Id].Current_Generation__c);
+        }
+    }
+    @IsTest static void missingSourceVerificationPartsCannotPublishEvenWhenCountsMatch() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture,new List<MetadataEvidenceModel.Identity>(),false); sealSourceProof(fixture,false);
+            Test.startTest(); System.enqueueJob(new Scope(fixture,fixture.evidenceRun,true)); Test.stopTest();
+            Metadata_Evidence_Run__c failed=[SELECT Status__c,Failure_Code__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
+            System.assertEquals('Incomplete',failed.Status__c); System.assertEquals('EVIDENCE_SOURCE_RECEIPT_INVALID',failed.Failure_Code__c);
             System.assertEquals(null,[SELECT Current_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:fixture.control.Id].Current_Generation__c);
         }
     }
