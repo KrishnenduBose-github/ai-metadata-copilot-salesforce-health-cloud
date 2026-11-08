@@ -4,6 +4,13 @@ import Workspace from 'c/aiMetadataCopilotWorkspace';
 import search from '@salesforce/apex/AiMetadataCopilotController.searchMetadataDirectFiltered';
 import health from '@salesforce/apex/AiMetadataCopilotController.checkHealth';
 import deployment from '@salesforce/apex/AiMetadataCopilotController.getDeploymentWorkspaceState';
+import capture from '@salesforce/apex/AiMetadataCopilotController.requestDeploymentCaptureV1';
+import captureStatus from '@salesforce/apex/AiMetadataCopilotController.getDeploymentCaptureStatusV1';
+import restartCapture from '@salesforce/apex/AiMetadataCopilotController.restartDeploymentCaptureV1';
+import compare from '@salesforce/apex/AiMetadataCopilotController.compareEnvironments';
+jest.mock('@salesforce/apex/AiMetadataCopilotController.requestDeploymentCaptureV1', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/AiMetadataCopilotController.getDeploymentCaptureStatusV1', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/AiMetadataCopilotController.restartDeploymentCaptureV1', () => ({ default: jest.fn() }), { virtual: true });
 import nextPage from '@salesforce/apex/AiMetadataCopilotController.getEvidenceSearchPage';
 import selectedSearch from '@salesforce/apex/AiMetadataCopilotController.searchMetadataSelected';
 import impact from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactSelected';
@@ -31,7 +38,7 @@ jest.mock('@salesforce/apex/AiMetadataCopilotController.checkHealth', () => ({ d
 jest.mock('@salesforce/apex/AiMetadataCopilotController.getEvidenceSearchPage', () => ({ default: jest.fn() }), { virtual: true });
 
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
-afterEach(() => { document.body.innerHTML = ''; jest.clearAllMocks(); });
+afterEach(() => { document.body.innerHTML = ''; jest.useRealTimers(); jest.clearAllMocks(); });
 
 async function query(response) {
     health.mockResolvedValue({}); deployment.mockResolvedValue({ schemaReady: true, snapshots: [] });
@@ -202,4 +209,84 @@ it('shows unknown diagnostic counts when verified evidence is unavailable', asyn
     const element = await query({ severity: 'Unknown', evidenceStatus: 'Unavailable', summary: 'No published evidence',
         matchedComponents: [], sourceTypeCounts: [], usageTypeCounts: [] });
     expect(element.shadowRoot.textContent).toContain('Items: Unknown | Relationships: Unknown | Snapshots: 1');
+});
+
+async function deployWorkspace(snapshots = []) {
+    deployment.mockResolvedValue({ snapshotStorageReady: true, snapshots });
+    const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
+    document.body.appendChild(element);
+    element.shadowRoot.querySelector('[data-tab="deployment"]').click();
+    await settle();
+    return element;
+}
+const deployButton = (element, label) => [...element.shadowRoot.querySelectorAll('lightning-button')].find(button => button.label === label);
+
+it('shows queued capture as pending and only selects a verified saved baseline', async () => {
+    jest.useFakeTimers();
+    capture.mockResolvedValue({ runId: 'run-1', state: 'Queued', saved: false, verified: false, message: 'Snapshot queued.' });
+    const element = await deployWorkspace();
+    deployButton(element, '1. Capture baseline').click(); await settle();
+    expect(element.shadowRoot.textContent).toContain('Snapshot queued.');
+    expect(compare).not.toHaveBeenCalled();
+    const snapshot = { snapshotKey: 'snapshot-1', label: 'Baseline', verified: true };
+    deployment.mockResolvedValue({ snapshotStorageReady: true, snapshots: [snapshot] });
+    captureStatus.mockResolvedValue({ runId: 'run-1', state: 'Completed', saved: true, verified: true, snapshot, message: 'Verified snapshot saved.' });
+    jest.advanceTimersByTime(2000); await settle(); await settle();
+    expect(captureStatus).toHaveBeenCalledWith({ runId: 'run-1' });
+    expect([...element.shadowRoot.querySelectorAll('lightning-combobox')].find(box => box.label === 'Baseline snapshot').value).toBe('snapshot-1');
+    expect(compare).not.toHaveBeenCalled();
+});
+
+it('stops capture polling on navigation and disconnect', async () => {
+    jest.useFakeTimers();
+    capture.mockResolvedValue({ runId: 'run-2', state: 'Queued', saved: false, message: 'Queued' });
+    const element = await deployWorkspace();
+    deployButton(element, '1. Capture baseline').click(); await settle();
+    element.shadowRoot.querySelector('[data-tab="search"]').click(); await settle();
+    jest.advanceTimersByTime(10000); await settle();
+    expect(captureStatus).not.toHaveBeenCalled();
+    document.body.removeChild(element);
+    jest.advanceTimersByTime(10000);
+    expect(captureStatus).not.toHaveBeenCalled();
+});
+
+it('does not compare a capture after its baseline selection changes', async () => {
+    jest.useFakeTimers();
+    const snapshots = [{ snapshotKey: 'baseline-a', label: 'A' }, { snapshotKey: 'baseline-b', label: 'B' }];
+    const element = await deployWorkspace(snapshots);
+    capture.mockResolvedValue({ runId: 'run-3', state: 'Queued', saved: false });
+    deployButton(element, '2. Capture current + compare').click(); await settle();
+    [...element.shadowRoot.querySelectorAll('lightning-combobox')].find(box => box.label === 'Baseline snapshot')
+        .dispatchEvent(new CustomEvent('change', { detail: { value: 'baseline-b' } }));
+    captureStatus.mockResolvedValue({ runId: 'run-3', state: 'Completed', saved: true, verified: true, snapshot: { snapshotKey: 'new-target' } });
+    jest.advanceTimersByTime(2000); await settle(); await settle();
+    expect(compare).not.toHaveBeenCalled();
+});
+
+it('renders blocked readiness without turning a null score into zero or success', async () => {
+    const element = await deployWorkspace([{ snapshotKey: 'baseline', label: 'A' }, { snapshotKey: 'target', label: 'B' }]);
+    compare.mockResolvedValue({ comparisonReady: true, comparisonStatus: 'Available', readinessScore: null,
+        readinessStatus: 'ReadinessBlocked', coverageStatus: 'Unknown', findings: [], summary: 'Scoped comparison only.' });
+    deployButton(element, '3. Compare selected').click(); await settle();
+    expect(element.shadowRoot.textContent).toContain('Not assessed');
+    expect(element.shadowRoot.textContent).toContain('Readiness blocked');
+    expect(element.shadowRoot.textContent).toContain('Comparison calculated; assessment was not saved.');
+    expect(element.shadowRoot.textContent).not.toContain('Readiness: 100');
+});
+
+it('requires an explicit fresh-capture click after failure and keeps the baseline', async () => {
+    jest.useFakeTimers();
+    const element = await deployWorkspace([{ snapshotKey: 'protected-baseline', label: 'Saved baseline' }]);
+    capture.mockResolvedValue({ runId: 'failed-run', state: 'Queued', saved: false });
+    deployButton(element, '2. Capture current + compare').click(); await settle();
+    captureStatus.mockResolvedValue({ runId: 'failed-run', state: 'Incomplete', saved: false, message: 'Capture incomplete. Manual restart required.' });
+    jest.advanceTimersByTime(2000); await settle(); await settle();
+    jest.advanceTimersByTime(10000); await settle();
+    expect(restartCapture).not.toHaveBeenCalled();
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect([...element.shadowRoot.querySelectorAll('lightning-combobox')].find(box => box.label === 'Baseline snapshot').value).toBe('protected-baseline');
+    restartCapture.mockResolvedValue({ runId: 'fresh-run', state: 'Queued', saved: false });
+    deployButton(element, 'Start fresh current capture').click(); await settle();
+    expect(restartCapture).toHaveBeenCalledTimes(1);
+    expect(compare).not.toHaveBeenCalled();
 });

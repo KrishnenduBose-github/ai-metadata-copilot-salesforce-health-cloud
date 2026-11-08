@@ -3,12 +3,13 @@ public with sharing class MetadataCompareService {
         String sourceSnapshotKey,
         String targetSnapshotKey
     ) {
-        MetadataSnapshotService snapshotService = new MetadataSnapshotService();
-        List<Metadata_Component_Version__c> sourceVersions =
-            snapshotService.getSnapshotVersions(sourceSnapshotKey);
-        List<Metadata_Component_Version__c> targetVersions =
-            snapshotService.getSnapshotVersions(targetSnapshotKey);
-
+        MetadataSnapshotReader.View source=MetadataSnapshotReader.read(sourceSnapshotKey);
+        MetadataSnapshotReader.View target=MetadataSnapshotReader.read(targetSnapshotKey);
+        MetadataSnapshotCodec.require(!source.restricted&&!target.restricted&&source.policyDigest==target.policyDigest,'SNAPSHOT_SCOPE_INCOMPATIBLE');
+        return compareVersions(source.versions,target.versions);
+    }
+    public static List<AiMetadataCopilotModels.DeploymentFindingRow> compareVersions(
+        List<Metadata_Component_Version__c> sourceVersions,List<Metadata_Component_Version__c> targetVersions) {
         Map<String, Metadata_Component_Version__c> sourceByKey =
             buildVersionMap(sourceVersions);
         Map<String, Metadata_Component_Version__c> targetByKey =
@@ -43,6 +44,7 @@ public with sharing class MetadataCompareService {
         Map<String, Metadata_Component_Version__c> results =
             new Map<String, Metadata_Component_Version__c>();
         for (Metadata_Component_Version__c versionRecord : versions) {
+            MetadataSnapshotCodec.require(!String.isBlank(versionRecord.Metadata_Key__c)&&!results.containsKey(versionRecord.Metadata_Key__c),'SNAPSHOT_DUPLICATE_IDENTITY');
             results.put(versionRecord.Metadata_Key__c, versionRecord);
         }
         return results;

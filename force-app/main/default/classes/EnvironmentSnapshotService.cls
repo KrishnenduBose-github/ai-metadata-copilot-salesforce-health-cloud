@@ -1,18 +1,9 @@
 public with sharing class EnvironmentSnapshotService {
-    private MetadataExtractionService extractionService;
-    private MetadataSnapshotService snapshotService;
-
-    public EnvironmentSnapshotService() {
-        this.extractionService = new MetadataExtractionService();
-        this.snapshotService = new MetadataSnapshotService();
-    }
-
     public MetadataSnapshotService.SnapshotResult captureCurrentEnvironment(String environmentLabel) {
-        return snapshotService.saveSnapshot(
-            'EnvironmentCompare',
-            environmentLabel,
-            null,
-            extractionService.extractAllSupportedMetadata()
-        );
+        AiMetadataCopilotModels.DeploymentCaptureResponse receipt=MetadataSnapshotLifecycle.request(environmentLabel);
+        MetadataSnapshotService.SnapshotResult result=new MetadataSnapshotService.SnapshotResult();
+        result.saved=receipt.saved; result.runId=receipt.runId; result.state=receipt.state; result.messages.add(receipt.message);
+        if(receipt.snapshot!=null) { result.snapshotKey=receipt.snapshot.snapshotKey; result.componentCount=receipt.snapshot.componentCount; }
+        return result;
     }
 }

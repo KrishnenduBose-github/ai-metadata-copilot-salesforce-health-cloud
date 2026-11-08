@@ -43,6 +43,12 @@ public with sharing class MetadataRetentionService {
     }
 
     private static Boolean fits(Integer recordCount,CapacityPolicy policy) {
+        return fits(recordCount,policy,true);
+    }
+    public static Boolean canConsumeSnapshotRecords(Integer recordCount) {
+        return fits(recordCount,MetadataEvidenceCapture.storagePolicy(false),false);
+    }
+    private static Boolean fits(Integer recordCount,CapacityPolicy policy,Boolean includeSnapshot) {
         if (recordCount == null || recordCount < 0) {
             throw new IllegalArgumentException('A nonnegative record count is required.');
         }
@@ -61,18 +67,19 @@ public with sharing class MetadataRetentionService {
         }
         if((policy.configured&&(policy.reserveKb==null||policy.reserveKb<0))
             ||policy.reservedKb==null||policy.reservedKb<0) return false;
-        Decimal reserveMb = Math.max(Math.max(MINIMUM_RESERVE_MB, maximumMb * 0.1),policy.reserveKb/1024);
+        Decimal reserveMb = Math.max(Math.max(Math.max(MINIMUM_RESERVE_MB, maximumMb * 0.1),policy.reserveKb/1024),MetadataStorageBudget.snapshotReserve()/1024);
         Decimal requestedMb = recordCount * ESTIMATED_RECORD_KB / 1024;
-        Decimal reservedEvidenceMb=policy.reservedKb/1024;
-        return usedMb + admittedMb + requestedMb + reserveMb + reservedEvidenceMb <= maximumMb;
+        Decimal reservedEvidenceMb=(policy.reservedKb+(includeSnapshot?MetadataStorageBudget.snapshotReservation():0))/1024;
+        Decimal accountedMb=MetadataStorageBudget.highWater(usedMb*1024)/1024;
+        return accountedMb + admittedMb + requestedMb + reserveMb + reservedEvidenceMb <= maximumMb;
     }
 
     public static Boolean reserveRecords(Integer recordCount) {
         if (!fits(recordCount,MetadataEvidenceCapture.storagePolicy(true))) {
             return false;
         }
-        // This is a transaction budget, not an org-wide concurrency lock.
-        admittedMb += recordCount * ESTIMATED_RECORD_KB / 1024;
+        if(MetadataEvidenceCapture.configured()) MetadataStorageBudget.charge(recordCount);
+        else admittedMb += recordCount * ESTIMATED_RECORD_KB / 1024;
         return true;
     }
 
@@ -92,6 +99,9 @@ public with sharing class MetadataRetentionService {
             + [SELECT COUNT() FROM Metadata_Evidence_Run__c]
             + [SELECT COUNT() FROM Metadata_Evidence_Generation__c]
             + [SELECT COUNT() FROM Metadata_Evidence_Part__c]
-            + [SELECT COUNT() FROM Metadata_Evidence_Reference__c];
+            + [SELECT COUNT() FROM Metadata_Evidence_Reference__c]
+            + [SELECT COUNT() FROM Metadata_Snapshot_Control__c]
+            + [SELECT COUNT() FROM Metadata_Snapshot_Run__c]
+            + [SELECT COUNT() FROM Metadata_Snapshot_Part__c];
     }
 }

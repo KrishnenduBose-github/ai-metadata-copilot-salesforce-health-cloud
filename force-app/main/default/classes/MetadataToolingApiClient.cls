@@ -44,6 +44,20 @@ public with sharing class MetadataToolingApiClient {
     public static String sourceApiVersion() {
         return API_VERSION;
     }
+    public virtual void verifyMetadataAccess() {
+        ToolingQueryResult access=sendQuery(NAMED_CREDENTIAL+'/services/data/'+API_VERSION
+            +'/query/?q='+EncodingUtil.urlEncode('SELECT PermissionsViewSetup FROM UserPermissionAccess LIMIT 2','UTF-8'),false);
+        if(!access.done||access.totalSize!=1||access.records.size()!=1
+            ||((Map<String,Object>)access.records[0]).get('PermissionsViewSetup')!=true)
+            throw new ToolingApiException('TOOLING_VISIBILITY_UNVERIFIABLE');
+        for(String kind:new List<String>{'ApexClass','Flow','CustomField'}) {
+            Object decoded;
+            try { decoded=JSON.deserializeUntyped(sendGet(NAMED_CREDENTIAL+'/services/data/'+API_VERSION+'/tooling/sobjects/'+kind+'/describe',false).getBody()); }
+            catch(System.JSONException malformed) { throw new ToolingApiException('TOOLING_VISIBILITY_UNVERIFIABLE'); }
+            if(!(decoded instanceof Map<String,Object>)||((Map<String,Object>)decoded).get('name')!=kind
+                ||((Map<String,Object>)decoded).get('queryable')!=true) throw new ToolingApiException('TOOLING_VISIBILITY_UNVERIFIABLE');
+        }
+    }
 
     public virtual String readOrganizationId() {
         ToolingQueryResult organization = sendQuery(

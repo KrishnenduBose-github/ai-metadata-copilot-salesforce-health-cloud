@@ -151,6 +151,26 @@ public with sharing class AiMetadataCopilotController {
     }
 
     @AuraEnabled
+    public static AiMetadataCopilotModels.DeploymentCaptureResponse requestDeploymentCaptureV1(String label) {
+        return MetadataSnapshotLifecycle.request(trimToNull(label));
+    }
+    @AuraEnabled
+    public static AiMetadataCopilotModels.DeploymentCaptureHistory getDeploymentCaptureHistoryV1(Id afterRunId) {
+        return MetadataSnapshotLifecycle.history(afterRunId);
+    }
+    @AuraEnabled
+    public static AiMetadataCopilotModels.DeploymentCaptureResponse getDeploymentCaptureStatusV1(Id runId) {
+        return MetadataSnapshotLifecycle.status(runId);
+    }
+    @AuraEnabled
+    public static AiMetadataCopilotModels.DeploymentCaptureResponse restartDeploymentCaptureV1(String label) {
+        return MetadataSnapshotLifecycle.restart(trimToNull(label));
+    }
+    @AuraEnabled
+    public static void pauseDeploymentCaptureV1(Boolean emergency) {
+        MetadataSnapshotLifecycle.pause(emergency==true);
+    }
+    @AuraEnabled
     public static AiMetadataCopilotModels.DeploymentCaptureResponse captureDeploymentSnapshot(
         String label
     ) {

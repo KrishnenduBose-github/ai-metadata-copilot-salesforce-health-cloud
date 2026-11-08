@@ -1,0 +1,158 @@
+{
+  "status": "APPROVED_LOCAL_IMPLEMENTATION_VALIDATION_OPEN",
+  "version": "snapshot-packed-v1",
+  "description": "Review manifest, not Salesforce metadata XML. All new custom fields are listed; standard Id/Name/OwnerId/CreatedDate/SystemModstamp fields are excluded.",
+  "newObjectDefaults": {
+    "deploymentStatus": "Deployed",
+    "enableActivities": false,
+    "enableBulkApi": false,
+    "enableFeeds": false,
+    "enableHistory": false,
+    "enableReports": false,
+    "enableSearch": false
+  },
+  "typeNotation": {
+    "Text(n)": "Text with length n",
+    "Digest": "Text(64), lowercase SHA-256 hex validated in Apex",
+    "Number": "Number(18,0), nonnegative except where explicitly stated",
+    "LongTextArea(n)": "LongTextArea with declared length n and visibleLines 3",
+    "Lookup": "Optional Lookup with deleteConstraint Restrict; required relationships enforced by lifecycle guards",
+    "!": "Required field in new-object metadata; additions to existing objects remain optional for legacy compatibility",
+    "Key": "Text(64), required, unique, caseSensitive true, externalId true",
+    "OrgKey": "Text(18), required, unique, caseSensitive false, externalId true"
+  },
+  "newObjects": {
+    "Metadata_Snapshot_Control__c": {
+      "sharingModel": "Private",
+      "name": "AutoNumber SC-{00000}",
+      "fields": {
+        "Org_Id__c": "OrgKey",
+        "Enabled__c": "Checkbox(default false)",
+        "Paused__c": "Checkbox(default true)",
+        "Emergency_Stopped__c": "Checkbox(default false)",
+        "Active_Run__c": "Lookup(Metadata_Snapshot_Run__c)",
+        "Current_Snapshot__c": "Lookup(Metadata_Snapshot__c)",
+        "Previous_Snapshot__c": "Lookup(Metadata_Snapshot__c)",
+        "Fence__c": "Number",
+        "Reserved_KB__c": "Number",
+        "Policy_Version__c": "Text(80)",
+        "Policy__c": "LongTextArea(30000)",
+        "Storage_Reserve_KB__c": "Number",
+        "Heartbeat_Timeout_Seconds__c": "Number",
+        "Queue_Timeout_Seconds__c": "Number"
+      }
+    },
+    "Metadata_Snapshot_Run__c": {
+      "sharingModel": "Private",
+      "name": "AutoNumber SR-{00000}",
+      "fields": {
+        "Run_Key__c": "Key",
+        "Org_Id__c": "Text(18)!",
+        "Control__c": "Lookup(Metadata_Snapshot_Control__c)",
+        "Status__c": "RestrictedPicklist(Queued,Capturing,Persisting,Verifying,Completed,Incomplete)!",
+        "Stage__c": "Text(40)",
+        "Fence__c": "Number",
+        "Worker_Token__c": "Text(64)",
+        "Job_Id__c": "Text(18)",
+        "Requested_By__c": "Text(18)",
+        "Principal_Id__c": "Text(18)",
+        "Started_At__c": "DateTime",
+        "Heartbeat_At__c": "DateTime",
+        "Finished_At__c": "DateTime",
+        "Capture_Ended_At__c": "DateTime",
+        "Snapshot__c": "Lookup(Metadata_Snapshot__c)",
+        "Manifest_Digest__c": "Digest",
+        "Inventory_Root__c": "Digest",
+        "Definition_Root__c": "Digest",
+        "Content_Root__c": "Digest",
+        "Policy_Digest__c": "Digest",
+        "Source_Count__c": "Number",
+        "Part_Count__c": "Number",
+        "Inserted_Rows__c": "Number",
+        "Failure_Code__c": "Text(80)",
+        "Continuation__c": "LongTextArea(30000)",
+        "Cleanup_State__c": "RestrictedPicklist(NotNeeded,Pending,Complete,Blocked)"
+      }
+    },
+    "Metadata_Snapshot_Part__c": {
+      "sharingModel": "Private",
+      "name": "AutoNumber SP-{00000}",
+      "fields": {
+        "Part_Key__c": "Key",
+        "Org_Id__c": "Text(18)!",
+        "Run__c": "Lookup(Metadata_Snapshot_Run__c)",
+        "Snapshot__c": "Lookup(Metadata_Snapshot__c)",
+        "Assessment__c": "Lookup(Deployment_Assessment__c)",
+        "Part_Kind__c": "RestrictedPicklist(Items,Inventory,Revalidation,Manifest,Coverage,Findings)!",
+        "Sequence__c": "Number",
+        "Entry_Count__c": "Number",
+        "Payload_Characters__c": "Number",
+        "Payload_Bytes__c": "Number",
+        "Payload__c": "LongTextArea(60000)",
+        "Payload_Digest__c": "Digest",
+        "Format_Version__c": "Text(40)"
+      }
+    }
+  },
+  "existingObjectAdditions": {
+    "Metadata_Evidence_Control__c": {
+      "Storage_High_Water_KB__c": "Number",
+      "Storage_Observed_At__c": "DateTime"
+    },
+    "Metadata_Snapshot__c": {
+      "Org_Id__c": "Text(18)",
+      "Capture_Run__c": "Lookup(Metadata_Snapshot_Run__c)",
+      "Format_Version__c": "Text(40)",
+      "Manifest_Digest__c": "Digest",
+      "Inventory_Root__c": "Digest",
+      "Definition_Root__c": "Digest",
+      "Content_Root__c": "Digest",
+      "Coverage_Status__c": "RestrictedPicklist(Complete,Unknown)",
+      "Included_Count__c": "Number",
+      "Excluded_Count__c": "Number",
+      "Part_Count__c": "Number",
+      "Verified_At__c": "DateTime",
+      "Principal_Id__c": "Text(18)"
+    },
+    "Deployment_Assessment__c": {
+      "Org_Id__c": "Text(18)",
+      "Source_Snapshot__c": "Lookup(Metadata_Snapshot__c)",
+      "Target_Snapshot__c": "Lookup(Metadata_Snapshot__c)",
+      "Format_Version__c": "Text(40)",
+      "Rule_Version__c": "Text(40)",
+      "Readiness_Status__c": "RestrictedPicklist(NotAssessed,ReadinessBlocked,Assessed)",
+      "Blocker_Code__c": "Text(80)",
+      "Evaluated_At__c": "DateTime",
+      "Finding_Count__c": "Number",
+      "Findings_Root__c": "Digest",
+      "Part_Count__c": "Number"
+    }
+  },
+  "indexes": [
+    "Unique External ID: Control.Org_Id__c, Run.Run_Key__c, Part.Part_Key__c",
+    "Lookup indexes: all declared Lookup fields; use parent Id filters before reading payloads",
+    "Existing unique Snapshot_Key__c and Assessment_Key__c remain unchanged",
+    "No custom secondary index is assumed on Org_Id__c, Status__c, digest or LongTextArea fields"
+  ],
+  "constraints": [
+    "Snapshot parts: Run required, Assessment null; Snapshot null only while staged. Run and Snapshot must share Org ID and run lineage.",
+    "Finding parts: Assessment required, Run and Snapshot null, Part_Kind Findings; assessment snapshot lookups establish immutable protection.",
+    "Unique Part key SHA256([format, org, owner kind, owner key, part kind, sequence]); collision or duplicate is a failed write, never overwrite.",
+    "Snapshot headers insert only at final publication with Status Completed and all verification fields; existing unconditional history guard stays enabled.",
+    "Published parts, terminal Runs, saved assessments and their snapshot references are immutable. Legacy rows are never updated.",
+    "No cascade deletion; no direct client payload query/export permissions. Lookup feasibility and guards require deployment validation before implementation acceptance."
+  ],
+  "bounds": {
+    "maxSources": 512,
+    "maxPartCharacters": 60000,
+    "maxEntriesPerPart": 64,
+    "maxExcerptCharacters": 512,
+    "maxItemEntryCharacters": 8192,
+    "maxReceiptEntryCharacters": 1024,
+    "manifestParts": 1,
+    "coverageParts": 1,
+    "maxFindingEntryCharacters": 4096,
+    "maxFindings": 1024,
+    "additionalApexClassAllowanceIncludingTests": 14
+  }
+}

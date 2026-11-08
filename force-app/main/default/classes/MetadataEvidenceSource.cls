@@ -44,6 +44,7 @@ public with sharing class MetadataEvidenceSource {
         this();
         principalId = expectedPrincipalId;
     }
+    public void verifyMetadataAccess() { verifiedOrg(); client.verifyMetadataAccess(); }
 
     // Internal worker surface, not an Aura/invocable or viewer payload interface.
     public SourcePage readPage(String metadataKind, Cursor previous) {

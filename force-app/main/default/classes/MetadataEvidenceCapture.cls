@@ -103,8 +103,9 @@ public without sharing class MetadataEvidenceCapture {
             evidenceRun.Generation__c=generation.Id;
             save(evidenceRun);
             control.Active_Run__c=evidenceRun.Id;
-            control.Reserved_KB__c=(state.maxRows+2)*MetadataRetentionService.ESTIMATED_RECORD_KB;
+            control.Reserved_KB__c=state.maxRows*MetadataRetentionService.ESTIMATED_RECORD_KB;
             save(control);
+            MetadataStorageBudget.charge(2);
             enqueue(evidenceRun);
             return evidenceRun.Id;
         } catch(Exception failure) {
@@ -187,6 +188,7 @@ public without sharing class MetadataEvidenceCapture {
         Savepoint before=Database.setSavepoint();
         try {
             if(!prepared.rows.isEmpty()) saveParts(prepared.rows);
+            MetadataStorageBudget.charge(inserted);
             if(prepared.enumeration!=null) current=prepared.enumeration;
             evidenceRun.Retrieval_Principal__c=current.principalId;
             current.rowsUsed+=inserted;

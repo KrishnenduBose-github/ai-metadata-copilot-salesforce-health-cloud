@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+<description>Additive safe snapshot header access. Requires separately assigned Evidence Viewer, effective Setup visibility and explicit Control sharing. No raw Parts or worker state access.</description>
+<fieldPermissions><editable>false</editable><field>Metadata_Snapshot_Control__c.Enabled__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>false</editable><field>Metadata_Snapshot_Control__c.Paused__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>false</editable><field>Metadata_Snapshot_Control__c.Emergency_Stopped__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>false</editable><field>Metadata_Snapshot_Control__c.Active_Run__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>false</editable><field>Metadata_Snapshot__c.Snapshot_Key__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>false</editable><field>Metadata_Snapshot__c.Source_Org_Label__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>false</editable><field>Metadata_Snapshot__c.Status__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>false</editable><field>Metadata_Snapshot__c.Completed_On__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>false</editable><field>Metadata_Snapshot__c.Snapshot_Type__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>false</editable><field>Metadata_Snapshot__c.Org_Id__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>false</editable><field>Metadata_Snapshot__c.Format_Version__c</field><readable>true</readable></fieldPermissions>
+<label>AI Metadata Snapshot Viewer</label>
+<objectPermissions><allowCreate>false</allowCreate><allowDelete>false</allowDelete><allowEdit>false</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Metadata_Snapshot_Control__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
+<objectPermissions><allowCreate>false</allowCreate><allowDelete>false</allowDelete><allowEdit>false</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Metadata_Snapshot__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
+</PermissionSet>

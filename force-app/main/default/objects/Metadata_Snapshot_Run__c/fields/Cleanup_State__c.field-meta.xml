@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Cleanup_State__c</fullName>
+    <label>Cleanup State</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>NotNeeded</fullName><default>false</default><label>NotNeeded</label></value>
+            <value><fullName>Pending</fullName><default>false</default><label>Pending</label></value>
+            <value><fullName>Complete</fullName><default>false</default><label>Complete</label></value>
+            <value><fullName>Blocked</fullName><default>false</default><label>Blocked</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

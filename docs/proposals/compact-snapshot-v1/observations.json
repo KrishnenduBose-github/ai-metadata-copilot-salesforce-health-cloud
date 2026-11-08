@@ -1,0 +1,47 @@
+{
+  "observedOn": "2026-11-08",
+  "sourceCommit": "dc2ec20",
+  "branch": "main",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "organizationType": "Developer Edition",
+  "isSandbox": false,
+  "method": "Read-only Salesforce CLI queries and local source inspection; no anonymous Apex or data writes",
+  "commands": [
+    "sf limits api display --target-org metadata-copilot-new --json",
+    "sf data query --target-org metadata-copilot-new --query \"SELECT Id, IsSandbox, OrganizationType FROM Organization\" --json",
+    "sf data query --target-org metadata-copilot-new --use-tooling-api --query \"SELECT DurableId, QualifiedApiName FROM EntityDefinition WHERE QualifiedApiName IN ('Goal','Metric')\" --json"
+  ],
+  "nativeLimits": {
+    "DataStorageMB": { "max": 5, "remaining": 2 },
+    "FileStorageMB": { "max": 20, "remaining": 20 },
+    "DailyApiRequests": { "max": 15000, "remainingAtObservation": 14994 }
+  },
+  "goalMetricOwnerQuery": { "done": true, "totalSize": 0 },
+  "inventory": {
+    "source": "docs/evidence/packed-live-refresh-2026-11-07/updated-plan.json",
+    "measuredOn": "2026-11-07",
+    "sourceCount": 282,
+    "counts": { "ApexClass": 75, "Flow": 1, "CustomField": 206 },
+    "freshFullDefinitionInventoryExecutedForThisReview": false
+  },
+  "checks": {
+    "nativeLimitsRead": "PASS",
+    "orgIdentityRead": "PASS",
+    "goalMetricOwnersAvailableInQuery": "FAIL",
+    "actualProposedObjectStorageCharges": "OPEN",
+    "postDeploymentInventory": "OPEN",
+    "isolatedBackupRestore": "OPEN",
+    "realPersonaAndConcurrencyTests": "OPEN",
+    "browserValidationOfProposedContracts": "OPEN"
+  },
+  "boundaries": {
+    "applicationChanges": false,
+    "salesforceDml": false,
+    "deployment": false,
+    "captureOrRefresh": false,
+    "permissionAssignments": false,
+    "cleanupOrBackupExport": false,
+    "subagents": false
+  }
+}

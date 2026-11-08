@@ -458,6 +458,10 @@
                             <p class="panel-desc">Set a baseline once, make your metadata changes, then capture and compare the current state.</p>
                         </div>
                         <div class="deploy-status">{deploymentStateMessage}</div>
+                        <div class="deploy-status" role="status" aria-live="polite">{captureStatusMessage}</div>
+                        <template if:true={captureCanRestart}>
+                            <lightning-button label="Start fresh current capture" onclick={handleFreshCapture}></lightning-button>
+                        </template>
                     </div>
 
                     <lightning-input label="Baseline label" value={baselineLabel} onchange={handleBaselineLabelChange}>
@@ -465,7 +469,7 @@
                     <lightning-input label="Current snapshot label" value={currentSnapshotLabel} onchange={handleCurrentSnapshotLabelChange}>
 </lightning-input>
                     <div class="deploy-actions full">
-                        <lightning-button label="1. Capture baseline" variant="brand" onclick={handleSetBaseline} disabled={isLoading}>
+                        <lightning-button label="1. Capture baseline" variant="brand" onclick={handleSetBaseline} disabled={captureDisabled}>
 </lightning-button>
                         <lightning-button label="2. Capture current + compare" variant="brand-outline" onclick={handleCaptureCurrentAndCompare} disabled={captureCurrentDisabled}>
 </lightning-button>
@@ -490,7 +494,7 @@
 </span>
                                     <div>
                                         <strong>{snapshot.label}</strong>
-                                        <span>{snapshot.componentCount} indexed components</span>
+                                        <span>Verified metadata snapshot</span>
                                         <small>{snapshot.capturedOn}</small>
                                     </div>
                                 </div>
@@ -500,9 +504,13 @@
 
                     <template if:true={deploymentResponse}>
                         <div class="card full">
-                            <span class="badge">{deploymentResponse.severity}</span>
-                            <span>Readiness: <strong>{deploymentResponse.readinessScore}</strong>
+                            <span class="badge">{deploymentSeverityLabel}</span>
+                            <span>Readiness: <strong>{deploymentReadinessLabel}</strong>
 </span>
+                            <span>{deploymentReadinessMessage}</span>
+                            <span>Coverage: {deploymentResponse.coverageStatus}</span>
+                            <span>{deploymentPersistenceMessage}</span>
+                            <span>{deploymentResponse.explanation}</span>
                             <span>Added: <strong>{deploymentResponse.addedCount}</strong>
 </span>
                             <span>Removed: <strong>{deploymentResponse.removedCount}</strong>

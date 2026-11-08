@@ -168,7 +168,7 @@ private class MetadataEvidenceLifecycleTest {
             MetadataUsageEvidence.requestRefresh();
             Decimal reserved=[SELECT Reserved_KB__c FROM Metadata_Evidence_Control__c WHERE Id=:control.Id].Reserved_KB__c;
             MetadataUsageEvidence.pause();
-            System.assertEquals(260,reserved,'128 staging Parts plus the Run and Generation must be admitted.');
+            System.assertEquals(256,reserved,'The committed Run and Generation are charged to the high-water ledger; only 128 future Parts remain reserved.');
         }
     }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Current_Snapshot__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <label>Current Snapshot</label>
+    <referenceTo>Metadata_Snapshot__c</referenceTo>
+    <relationshipLabel>Metadata Snapshot Control Current Snapshot</relationshipLabel>
+    <relationshipName>Snap_a8555e88164d7c3889757b09</relationshipName>
+    <type>Lookup</type>
+</CustomField>

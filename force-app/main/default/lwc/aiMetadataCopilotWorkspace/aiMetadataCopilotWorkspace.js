@@ -17,8 +17,9 @@ import runSecurityAudit from '@salesforce/apex/AiMetadataCopilotController.runSe
 import runSecurityAuditDirect from '@salesforce/apex/AiMetadataCopilotController.runSecurityAuditDirect';
 import compareEnvironments from '@salesforce/apex/AiMetadataCopilotController.compareEnvironments';
 import getDeploymentWorkspaceState from '@salesforce/apex/AiMetadataCopilotController.getDeploymentWorkspaceState';
-import captureDeploymentSnapshot from '@salesforce/apex/AiMetadataCopilotController.captureDeploymentSnapshot';
-import captureAndCompareDeployment from '@salesforce/apex/AiMetadataCopilotController.captureAndCompareDeployment';
+import requestDeploymentCaptureV1 from '@salesforce/apex/AiMetadataCopilotController.requestDeploymentCaptureV1';
+import getDeploymentCaptureStatusV1 from '@salesforce/apex/AiMetadataCopilotController.getDeploymentCaptureStatusV1';
+import restartDeploymentCaptureV1 from '@salesforce/apex/AiMetadataCopilotController.restartDeploymentCaptureV1';
 import runOptimizationScan from '@salesforce/apex/AiMetadataCopilotController.runOptimizationScan';
 import checkHealth from '@salesforce/apex/AiMetadataCopilotController.checkHealth';
 
@@ -75,6 +76,11 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     impactResponse;
     securityResponse;
     deploymentResponse;
+    captureReceipt;
+    captureTimer;
+    captureRequestId = 0;
+    pendingCapture;
+    capturePollFailures = 0;
     optimizationResponse;
     healthStatus;
     refreshResult;
@@ -250,7 +256,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
 
     get deploymentSnapshotOptions() {
         return this.deploymentSnapshots.map((snapshot) => ({
-            label: `${snapshot.label} | ${snapshot.componentCount} items | ${this.formatDate(snapshot.capturedOn)}`,
+            label: `${snapshot.label} | ${snapshot.componentCount == null ? 'Verified metadata' : snapshot.componentCount + ' items'} | ${this.formatDate(snapshot.capturedOn)}`,
             value: snapshot.snapshotKey
         }));
     }
@@ -265,7 +271,8 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
 
     get deploymentStateMessage() {
         if (!this.deploymentState) return 'Loading release snapshots...';
-        return this.deploymentState.setupMessage || '';
+        const message = this.deploymentState.setupMessage || '';
+        return this.deploymentState.lastVerifiedAt ? `${message} Last verified: ${this.formatDate(this.deploymentState.lastVerifiedAt)}.` : message;
     }
 
     get hasOptimizationResults() {
@@ -307,7 +314,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     get isImpactSimple() { return this.impactMode === 'simple'; }
 
     connectedCallback() { this.loadHealthStatus(); this.loadEvidenceStatus(); }
-    disconnectedCallback() { this.statusRequestId++; this.healthRequestId++; this.deploymentRequestId++; this.searchRequestId++; }
+    disconnectedCallback() { this.stopCapturePolling(); this.statusRequestId++; this.healthRequestId++; this.deploymentRequestId++; this.searchRequestId++; }
     renderedCallback() {
         if (!this.focusAfterRender) return;
         const target = this.template.querySelector(this.focusAfterRender);
@@ -370,7 +377,23 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     get cannotSearchSelected() { return !['Object', 'CustomField'].includes(this.selectedGraphNode?.metadataType); }
     get graphViewDisabled() { return this.isLoading || !this.hasImpactGraph; }
     get compareDisabled() { return this.isLoading || !this.hasDeploymentPair; }
-    get captureCurrentDisabled() { return this.isLoading || !this.selectedBaselineKey; }
+    get captureCurrentDisabled() { return this.captureDisabled || !this.selectedBaselineKey; }
+    get captureDisabled() { return this.isLoading || this.captureActive || !isMetadataAdmin || this.deploymentState?.snapshotStorageReady !== true; }
+    get captureActive() { return Boolean(this.captureReceipt && !['Completed', 'Incomplete'].includes(this.captureReceipt.state)); }
+    get captureStatusMessage() { return this.captureReceipt?.message || ''; }
+    get captureCanRestart() { return Boolean(isMetadataAdmin && !this.isLoading && this.captureReceipt?.state === 'Incomplete'); }
+    get deploymentSeverityLabel() { return this.deploymentResponse?.severity || 'Unknown'; }
+    get deploymentPersistenceMessage() {
+        if (this.deploymentResponse?.assessmentSaved === true) return 'Assessment saved.';
+        return this.deploymentResponse?.comparisonStatus === 'Available' ? 'Comparison calculated; assessment was not saved.' : '';
+    }
+    get deploymentReadinessLabel() {
+        if (this.deploymentResponse?.readinessScore === null || this.deploymentResponse?.readinessScore === undefined) return 'Not assessed';
+        return this.deploymentResponse.readinessScore;
+    }
+    get deploymentReadinessMessage() {
+        return { ReadinessBlocked: 'Readiness blocked', ReadinessExpired: 'Readiness expired', Assessed: 'Assessed' }[this.deploymentResponse?.readinessStatus] || 'Not assessed';
+    }
     get lastRunMessage() {
         const code = this.evidenceHistory[0]?.failureCode;
         if (code === 'EVIDENCE_FIELD_OWNER_UNRESOLVED') return 'The last refresh stopped because a metadata owner could not be verified. Review org metadata availability before authorizing a new run.';
@@ -380,7 +403,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     }
     get impactEmptyMessage() { return this.impactResponse?.explanation || this.impactResponse?.summary || 'No relationships were returned. Check scope and coverage before drawing conclusions.'; }
     handleNavigate(event) { this.navigate(event.currentTarget.dataset.tab); }
-    navigate(tab) { this.activeTab = tab; this.focusAfterRender = '[data-heading="' + tab + '"]'; if (tab === 'deployment') this.loadDeploymentState(); }
+    navigate(tab) { if (tab !== 'deployment') this.stopCapturePolling(); this.activeTab = tab; this.focusAfterRender = '[data-heading="' + tab + '"]'; if (tab === 'deployment') this.loadDeploymentState(); }
     handleDiagnostics() { this.navigate('admin'); }
     handleSearchTarget(event) { this.searchTarget = event.detail; }
     handleImpactTarget(event) { this.impactTarget = event.detail; }
@@ -418,6 +441,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     handleCheckStatus() { this.loadHealthStatus(); this.loadEvidenceStatus(); }
     handleTabChange(event) {
         this.activeTab = event.currentTarget.value;
+        if (this.activeTab !== 'deployment') this.stopCapturePolling();
         if (this.activeTab === 'deployment') this.loadDeploymentState();
     }
     handleSearchModeChange(event) { this.searchMode = this.readInput(event); }
@@ -440,7 +464,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     handleTargetEnvChange(event) { this.targetEnvironment = this.readInput(event); }
     handleBaselineLabelChange(event) { this.baselineLabel = this.readInput(event); }
     handleCurrentSnapshotLabelChange(event) { this.currentSnapshotLabel = this.readInput(event); }
-    handleBaselineChange(event) { this.selectedBaselineKey = this.readInput(event); }
+    handleBaselineChange(event) { this.pendingCapture = undefined; this.selectedBaselineKey = this.readInput(event); }
     handleTargetSnapshotChange(event) { this.selectedTargetKey = this.readInput(event); }
 
     readInput(event) {
@@ -486,6 +510,10 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
             const state = await getDeploymentWorkspaceState();
             if (id !== this.deploymentRequestId) return;
             this.deploymentState = state;
+            if (state.activeRun && !this.captureTimer && this.activeTab === 'deployment') {
+                this.captureReceipt = state.activeRun;
+                this.scheduleCapturePoll(this.captureRequestId);
+            }
             const snapshots = this.deploymentSnapshots;
             if (!this.selectedBaselineKey && snapshots.length > 0) {
                 this.selectedBaselineKey = snapshots[0].snapshotKey;
@@ -688,12 +716,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
         await this.runOp(async () => {
             const label = this.baselineLabel ? this.baselineLabel.trim() : '';
             if (!label) throw new Error('Enter a baseline label.');
-            const response = await captureDeploymentSnapshot({ label });
-            if (!response.saved) throw new Error(response.message || 'Baseline snapshot could not be saved.');
-            await this.loadDeploymentState(true);
-            this.selectedBaselineKey = response.snapshot.snapshotKey;
-            this.selectedTargetKey = '';
-            this.deploymentResponse = null;
+            await this.beginCapture(label, { mode: 'baseline' });
         });
     }
 
@@ -702,16 +725,79 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
             if (!this.selectedBaselineKey) throw new Error('Set or choose a baseline first.');
             const label = this.currentSnapshotLabel ? this.currentSnapshotLabel.trim() : '';
             if (!label) throw new Error('Enter a current snapshot label.');
-            const response = await captureAndCompareDeployment({
-                sourceSnapshotKey: this.selectedBaselineKey,
-                currentLabel: label,
-                targetEnvironment: 'Current State'
-            });
-            if (!response.saved) throw new Error(response.message || 'Current snapshot could not be saved.');
-            this.deploymentResponse = response.comparison;
-            this.selectedTargetKey = response.snapshot.snapshotKey;
-            await this.loadDeploymentState(true);
+            await this.beginCapture(label, { mode: 'current', baseline: this.selectedBaselineKey });
         }, () => { this.deploymentResponse = null; });
+    }
+
+    stopCapturePolling() {
+        clearTimeout(this.captureTimer);
+        this.captureTimer = undefined;
+        this.captureRequestId++;
+        this.pendingCapture = undefined;
+    }
+
+    async handleFreshCapture() {
+        await this.runOp(() => this.beginCapture(this.currentSnapshotLabel || this.baselineLabel, { mode: 'monitor' }, true));
+    }
+
+    async beginCapture(label, intent, fresh = false) {
+        this.stopCapturePolling();
+        const id = this.captureRequestId;
+        this.pendingCapture = intent;
+        this.capturePollFailures = 0;
+        const response = await (fresh ? restartDeploymentCaptureV1({ label }) : requestDeploymentCaptureV1({ label }));
+        if (id !== this.captureRequestId || !this.isConnected || this.activeTab !== 'deployment') return;
+        this.captureReceipt = response;
+        if (!response.runId) throw new Error(response.message || 'Capture was not queued.');
+        await this.acceptCaptureStatus(response, id);
+    }
+
+    scheduleCapturePoll(id) {
+        clearTimeout(this.captureTimer);
+        if (!this.isConnected || this.activeTab !== 'deployment' || !this.captureActive) return;
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this.captureTimer = setTimeout(() => this.pollCapture(id), 2000);
+    }
+
+    async pollCapture(id) {
+        this.captureTimer = undefined;
+        if (id !== this.captureRequestId || !this.isConnected || this.activeTab !== 'deployment') return;
+        try {
+            const response = await getDeploymentCaptureStatusV1({ runId: this.captureReceipt.runId });
+            if (id !== this.captureRequestId || !this.isConnected || this.activeTab !== 'deployment') return;
+            this.captureReceipt = response;
+            this.capturePollFailures = 0;
+            await this.acceptCaptureStatus(response, id);
+        } catch (error) {
+            if (id !== this.captureRequestId) return;
+            this.errorMessage = this.reduceError(error);
+            if (++this.capturePollFailures < 3) this.scheduleCapturePoll(id);
+        }
+    }
+
+    async acceptCaptureStatus(response, id) {
+        if (response.state === 'Incomplete') {
+            this.pendingCapture = undefined;
+            this.errorMessage = response.message || 'Capture incomplete. An authorized fresh restart is required.';
+            return;
+        }
+        if (response.state !== 'Completed') { this.scheduleCapturePoll(id); return; }
+        if (!response.saved || !response.verified || !response.snapshot?.snapshotKey) throw new Error('Capture did not return a verified saved snapshot.');
+        const intent = this.pendingCapture;
+        this.pendingCapture = undefined;
+        await this.loadDeploymentState(true);
+        if (id !== this.captureRequestId || !this.isConnected || this.activeTab !== 'deployment') return;
+        if (intent?.mode === 'baseline') {
+            this.selectedBaselineKey = response.snapshot.snapshotKey;
+            this.selectedTargetKey = '';
+            this.deploymentResponse = null;
+        } else if (intent?.mode === 'current' && this.selectedBaselineKey === intent.baseline) {
+            this.selectedTargetKey = response.snapshot.snapshotKey;
+            const comparison = await compareEnvironments({ request: {
+                sourceSnapshotKey: intent.baseline, targetSnapshotKey: response.snapshot.snapshotKey
+            } });
+            if (id === this.captureRequestId && this.selectedBaselineKey === intent.baseline && this.activeTab === 'deployment') this.deploymentResponse = comparison;
+        }
     }
 
     formatDate(value) {

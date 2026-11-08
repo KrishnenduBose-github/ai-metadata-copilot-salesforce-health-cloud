@@ -62,12 +62,9 @@ private class MetadataStorageSafetyTest {
         List<MetadataExtractionService.ExtractedMetadataItem> items =
             MetadataCopilotTestDataFactory.createExtractedItems();
         items[0].apiName = ''.leftPad(256, 'x');
-        try {
-            new MetadataSnapshotService().saveSnapshot('EnvironmentCompare', 'Invalid version', null, items);
-            System.assert(false, 'An invalid component must fail the whole capture.');
-        } catch (DmlException expected) {
-            System.assertEquals('STRING_TOO_LONG', expected.getDmlStatusCode(0));
-        }
+        MetadataSnapshotService.SnapshotResult rejected=new MetadataSnapshotService().saveSnapshot('EnvironmentCompare', 'Invalid version', null, items);
+        System.assertEquals(false,rejected.saved,'Unverified supplied rows must never enter the verified capture path.');
+        System.assertEquals(null,rejected.runId);
         System.assertEquals(0, [SELECT COUNT() FROM Metadata_Snapshot__c]);
         System.assertEquals(0, [SELECT COUNT() FROM Metadata_Component_Version__c]);
     }
@@ -138,7 +135,7 @@ private class MetadataStorageSafetyTest {
         MetadataSnapshotService.SnapshotResult snapshot = new MetadataSnapshotService().saveSnapshot(
             'EnvironmentCompare', 'Empty declared list', null,
             new List<MetadataExtractionService.ExtractedMetadataItem>());
-        System.assertEquals(true, snapshot.saved);
+        System.assertEquals(false, snapshot.saved,'An empty caller-supplied list is not verified empty Tooling coverage.');
         System.assertEquals(0, snapshot.componentCount);
         AiMetadataCopilotModels.DependencyGraphResponse graph =
             new DependencyGraphService().build('', 1, 'Both', null, false);

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+<description>Snapshot policy configuration only. Requires separately assigned Metadata Copilot Administrator and Snapshot Viewer; no Setup grant, assignment, activation or raw payload access.</description>
+<fieldPermissions><editable>true</editable><field>Metadata_Snapshot_Control__c.Enabled__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>true</editable><field>Metadata_Snapshot_Control__c.Paused__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>true</editable><field>Metadata_Snapshot_Control__c.Emergency_Stopped__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>true</editable><field>Metadata_Snapshot_Control__c.Policy_Version__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>true</editable><field>Metadata_Snapshot_Control__c.Policy__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>true</editable><field>Metadata_Snapshot_Control__c.Storage_Reserve_KB__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>true</editable><field>Metadata_Snapshot_Control__c.Heartbeat_Timeout_Seconds__c</field><readable>true</readable></fieldPermissions>
+<fieldPermissions><editable>true</editable><field>Metadata_Snapshot_Control__c.Queue_Timeout_Seconds__c</field><readable>true</readable></fieldPermissions>
+<label>AI Metadata Snapshot Admin</label>
+<objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Metadata_Snapshot_Control__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
+</PermissionSet>

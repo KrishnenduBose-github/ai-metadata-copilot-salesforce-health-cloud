@@ -598,11 +598,11 @@ private class AiMetadataCopilotControllerTest {
             );
         Test.stopTest();
 
-        System.assertNotEquals(null, response.assessmentKey);
-        System.assertNotEquals(null, response.readinessScore);
-        System.assert(response.findings.size() > 0, 'Expected snapshot comparison findings.');
-        System.assert(response.rollbackChecklist.size() > 0, 'Expected rollback guidance.');
-        System.assert(response.testChecklist.size() > 0, 'Expected test guidance.');
+        System.assertEquals(null,response.assessmentKey);
+        System.assertEquals(null,response.readinessScore,'Environment labels alone cannot establish verified comparison inputs.');
+        System.assertEquals(false,response.comparisonReady);
+        System.assertEquals(false,response.assessmentSaved);
+        System.assertEquals(0,response.findings.size());
     }
 
     @IsTest
@@ -626,8 +626,9 @@ private class AiMetadataCopilotControllerTest {
 
         System.assertEquals(request.sourceSnapshotKey, response.sourceSnapshotKey);
         System.assertEquals(request.targetSnapshotKey, response.targetSnapshotKey);
-        System.assertEquals(true, response.comparisonReady);
-        System.assert(response.changedCount > 0, 'Expected the explicitly selected snapshots to be compared.');
+        System.assertEquals(false,response.comparisonReady,'Explicit keys cannot promote legacy snapshots to verified evidence.');
+        System.assertEquals(null,response.readinessScore);
+        System.assertEquals(false,response.assessmentSaved);
     }
 
     @IsTest
@@ -637,8 +638,9 @@ private class AiMetadataCopilotControllerTest {
             AiMetadataCopilotController.getDeploymentWorkspaceState();
         Test.stopTest();
 
-        System.assertEquals(true, state.snapshotStorageReady);
-        System.assert(state.snapshots.size() >= 2, 'Expected completed environment snapshots.');
+        System.assertEquals(false,state.snapshotStorageReady);
+        System.assertEquals(0,state.snapshots.size(),'Legacy Completed headers are preserved but not selectable as verified baselines.');
+        System.assert([SELECT COUNT() FROM Metadata_Snapshot__c]>=2);
     }
 
     @IsTest
@@ -653,19 +655,18 @@ private class AiMetadataCopilotControllerTest {
         Test.setMock(HttpCalloutMock.class, new ToolingApiMock());
 
         Test.startTest();
-        AiMetadataCopilotModels.DeploymentCaptureResponse response =
-            AiMetadataCopilotController.captureAndCompareDeployment(
+        Integer before=[SELECT COUNT() FROM Metadata_Snapshot__c]; Boolean denied=false;
+        try { AiMetadataCopilotController.captureAndCompareDeployment(
                 baseline.Snapshot_Key__c,
                 'Current release candidate',
                 'Current org'
-            );
+            ); }
+        catch(MetadataSnapshotCodec.SnapshotException expected) { denied=true; }
+        catch(MetadataEvidenceAuthorization.AccessException expected) { denied=true; }
         Test.stopTest();
-
-        System.assertEquals(true, response.saved);
-        System.assertNotEquals(null, response.snapshot);
-        System.assertNotEquals(null, response.comparison);
-        System.assertEquals(true, response.comparison.comparisonReady);
-        System.assertEquals(baseline.Snapshot_Key__c, response.comparison.sourceSnapshotKey);
+        System.assert(denied,'Unverified legacy baseline must be rejected before any capture is queued.');
+        System.assertEquals(before,[SELECT COUNT() FROM Metadata_Snapshot__c]);
+        System.assertEquals(0,[SELECT COUNT() FROM Metadata_Snapshot_Run__c]);
     }
 
     @IsTest

@@ -159,6 +159,13 @@ public with sharing class AiMetadataCopilotModels {
     }
 
     public class DeploymentCompareResponse {
+        @AuraEnabled public String contractVersion;
+        @AuraEnabled public String comparisonStatus;
+        @AuraEnabled public String coverageStatus;
+        @AuraEnabled public String readinessStatus;
+        @AuraEnabled public List<String> blockerCodes;
+        @AuraEnabled public Boolean assessmentSaved;
+        @AuraEnabled public Datetime evaluatedAt;
         @AuraEnabled public String summary;
         @AuraEnabled public String severity;
         @AuraEnabled public Decimal readinessScore;
@@ -176,6 +183,10 @@ public with sharing class AiMetadataCopilotModels {
     }
 
     public class SnapshotSummary {
+        @AuraEnabled public Boolean verified;
+        @AuraEnabled public Boolean legacyUnverified;
+        @AuraEnabled public String coverageStatus;
+        @AuraEnabled public String readinessStatus;
         @AuraEnabled public String snapshotKey;
         @AuraEnabled public String label;
         @AuraEnabled public Integer componentCount;
@@ -184,16 +195,30 @@ public with sharing class AiMetadataCopilotModels {
     }
 
     public class DeploymentWorkspaceState {
+        @AuraEnabled public Boolean paused;
+        @AuraEnabled public Datetime lastVerifiedAt;
+        @AuraEnabled public DeploymentCaptureResponse activeRun;
         @AuraEnabled public Boolean snapshotStorageReady;
         @AuraEnabled public String setupMessage;
         @AuraEnabled public List<SnapshotSummary> snapshots;
     }
 
     public class DeploymentCaptureResponse {
+        @AuraEnabled public String stage;
+        @AuraEnabled public String contractVersion;
+        @AuraEnabled public Id runId;
+        @AuraEnabled public String state;
+        @AuraEnabled public Boolean joinedExistingRun;
+        @AuraEnabled public Boolean verified;
+        @AuraEnabled public List<String> blockerCodes;
         @AuraEnabled public Boolean saved;
         @AuraEnabled public String message;
         @AuraEnabled public SnapshotSummary snapshot;
         @AuraEnabled public DeploymentCompareResponse comparison;
+    }
+    public class DeploymentCaptureHistory {
+        @AuraEnabled public List<DeploymentCaptureResponse> runs;
+        @AuraEnabled public Id nextRunId;
     }
 
     public class DocumentationRequest {

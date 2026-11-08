@@ -1,12 +1,14 @@
 public without sharing class MetadataEvidenceGuard {
     public static void control(List<Metadata_Evidence_Control__c> rows,Map<Id,Metadata_Evidence_Control__c> oldRows,Boolean deleting) {
         if(deleting) { for(SObject row:rows) row.addError('Evidence control history cannot be deleted.'); return; }
-        if(!MetadataEvidenceCapture.internalWrite()) MetadataEvidenceAuthorization.requireAdministrator();
+        if(!MetadataEvidenceCapture.internalWrite()&&!MetadataStorageBudget.internalWrite()) MetadataEvidenceAuthorization.requireAdministrator();
         Set<Id> generationIds=new Set<Id>();
         for(Metadata_Evidence_Control__c row:rows) {
             if(row.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())) row.addError('Evidence org isolation violation.');
             if(oldRows!=null) {
                 Metadata_Evidence_Control__c old=oldRows.get(row.Id);
+                if(!MetadataStorageBudget.internalWrite()&&(row.Storage_High_Water_KB__c!=old.Storage_High_Water_KB__c
+                    ||row.Storage_Observed_At__c!=old.Storage_Observed_At__c)) row.addError('Storage accounting is controlled by the budget module.');
                 if(old.Org_Id__c!=row.Org_Id__c) row.addError('Evidence org identity is immutable.');
                 if(!MetadataEvidenceCapture.internalWrite()&&(row.Current_Generation__c!=old.Current_Generation__c
                     ||row.Previous_Generation__c!=old.Previous_Generation__c||row.Active_Run__c!=old.Active_Run__c

@@ -1,0 +1,225 @@
+{
+  "status": "LOCAL_BOUND_MODEL_NOT_MEASURED_STORAGE",
+  "schemaVersion": "snapshot-packed-v1",
+  "baselineSourceCommit": "dc2ec20",
+  "baselineInventoryDate": "2026-11-07",
+  "currentNativeLimitObservationDate": "2026-11-08",
+  "nativeReported": {
+    "orgId": "00Daj00001E9TBuEAN",
+    "dataStorageMaximumMB": 5,
+    "dataStorageRemainingMB": 2,
+    "fileStorageMaximumMB": 20,
+    "fileStorageRemainingMB": 20
+  },
+  "modelChecksPassed": 18,
+  "rowCostAssumptionKB": 2,
+  "currentSourcesFromPriorCompletePlan": 282,
+  "proposedCustomFields": 79,
+  "apexClassAllowanceIncludingTests": 14,
+  "projectedPostDeploymentSources": 375,
+  "legacyPair": {
+    "sources": 282,
+    "rows": 566,
+    "estimatedKB": 1132
+  },
+  "scenarios": [
+    {
+      "name": "projected-pair-and-one-saved-comparison",
+      "sourceCount": 375,
+      "snapshotsIncludingStaging": 2,
+      "failedCaptures": 0,
+      "assessments": 1,
+      "snapshotControlRows": 1,
+      "capture": {
+        "sources": 375,
+        "items": 54,
+        "inventory": 7,
+        "revalidation": 7,
+        "manifestAndCoverage": 2,
+        "run": 1,
+        "publishedHeader": 1,
+        "rows": 72
+      },
+      "assessment": {
+        "maxFindings": 750,
+        "findingParts": 54,
+        "rows": 55
+      },
+      "addedRows": 200,
+      "estimatedAddedKB": 400,
+      "activeEvidenceKB": 0,
+      "reportedUsedMB": 3,
+      "reserveKB": 1024,
+      "estimatedTotalWithReserveMB": 4.390625,
+      "fitsArithmeticOnly": true,
+      "admissionVerified": false
+    },
+    {
+      "name": "projected-protected-pair-next-capture-and-failure",
+      "sourceCount": 375,
+      "snapshotsIncludingStaging": 3,
+      "failedCaptures": 1,
+      "assessments": 1,
+      "snapshotControlRows": 1,
+      "capture": {
+        "sources": 375,
+        "items": 54,
+        "inventory": 7,
+        "revalidation": 7,
+        "manifestAndCoverage": 2,
+        "run": 1,
+        "publishedHeader": 1,
+        "rows": 72
+      },
+      "assessment": {
+        "maxFindings": 750,
+        "findingParts": 54,
+        "rows": 55
+      },
+      "addedRows": 344,
+      "estimatedAddedKB": 688,
+      "activeEvidenceKB": 0,
+      "reportedUsedMB": 3,
+      "reserveKB": 1024,
+      "estimatedTotalWithReserveMB": 4.671875,
+      "fitsArithmeticOnly": true,
+      "admissionVerified": false
+    },
+    {
+      "name": "supported-bound-protected-pair-next-capture-and-failure",
+      "sourceCount": 512,
+      "snapshotsIncludingStaging": 3,
+      "failedCaptures": 1,
+      "assessments": 1,
+      "snapshotControlRows": 1,
+      "capture": {
+        "sources": 512,
+        "items": 74,
+        "inventory": 9,
+        "revalidation": 9,
+        "manifestAndCoverage": 2,
+        "run": 1,
+        "publishedHeader": 1,
+        "rows": 96
+      },
+      "assessment": {
+        "maxFindings": 1024,
+        "findingParts": 74,
+        "rows": 75
+      },
+      "addedRows": 460,
+      "estimatedAddedKB": 920,
+      "activeEvidenceKB": 0,
+      "reportedUsedMB": 3,
+      "reserveKB": 1024,
+      "estimatedTotalWithReserveMB": 4.8984375,
+      "fitsArithmeticOnly": true,
+      "admissionVerified": false
+    },
+    {
+      "name": "supported-bound-with-evidence-reservation",
+      "sourceCount": 512,
+      "snapshotsIncludingStaging": 3,
+      "failedCaptures": 1,
+      "assessments": 1,
+      "snapshotControlRows": 1,
+      "capture": {
+        "sources": 512,
+        "items": 74,
+        "inventory": 9,
+        "revalidation": 9,
+        "manifestAndCoverage": 2,
+        "run": 1,
+        "publishedHeader": 1,
+        "rows": 96
+      },
+      "assessment": {
+        "maxFindings": 1024,
+        "findingParts": 74,
+        "rows": 75
+      },
+      "addedRows": 460,
+      "estimatedAddedKB": 920,
+      "activeEvidenceKB": 544,
+      "reportedUsedMB": 3,
+      "reserveKB": 1024,
+      "estimatedTotalWithReserveMB": 5.4296875,
+      "fitsArithmeticOnly": false,
+      "admissionVerified": false
+    },
+    {
+      "name": "supported-bound-second-saved-assessment",
+      "sourceCount": 512,
+      "snapshotsIncludingStaging": 3,
+      "failedCaptures": 1,
+      "assessments": 2,
+      "snapshotControlRows": 1,
+      "capture": {
+        "sources": 512,
+        "items": 74,
+        "inventory": 9,
+        "revalidation": 9,
+        "manifestAndCoverage": 2,
+        "run": 1,
+        "publishedHeader": 1,
+        "rows": 96
+      },
+      "assessment": {
+        "maxFindings": 1024,
+        "findingParts": 74,
+        "rows": 75
+      },
+      "addedRows": 535,
+      "estimatedAddedKB": 1070,
+      "activeEvidenceKB": 0,
+      "reportedUsedMB": 3,
+      "reserveKB": 1024,
+      "estimatedTotalWithReserveMB": 5.044921875,
+      "fitsArithmeticOnly": false,
+      "admissionVerified": false
+    },
+    {
+      "name": "supported-bound-reported-usage-increases",
+      "sourceCount": 512,
+      "snapshotsIncludingStaging": 3,
+      "failedCaptures": 1,
+      "assessments": 1,
+      "snapshotControlRows": 1,
+      "capture": {
+        "sources": 512,
+        "items": 74,
+        "inventory": 9,
+        "revalidation": 9,
+        "manifestAndCoverage": 2,
+        "run": 1,
+        "publishedHeader": 1,
+        "rows": 96
+      },
+      "assessment": {
+        "maxFindings": 1024,
+        "findingParts": 74,
+        "rows": 75
+      },
+      "addedRows": 460,
+      "estimatedAddedKB": 920,
+      "activeEvidenceKB": 0,
+      "reportedUsedMB": 4,
+      "reserveKB": 1024,
+      "estimatedTotalWithReserveMB": 5.8984375,
+      "fitsArithmeticOnly": false,
+      "admissionVerified": false
+    }
+  ],
+  "limitations": [
+    "Payload length bounds are proposed constraints, not measured definition or storage consumption.",
+    "Reported usage is a point-in-time aggregate with possible lag/rounding; it is not free-space certification.",
+    "Use actual serialized entries and current native consumption before admission; never assume a smaller excerpt reduces a row charge.",
+    "Field count includes every proposed field, even administrative fields invisible to viewers; Apex allowance must be replaced with actual deployed inventory.",
+    "No protected history, failed run or staging deletion credit. Additional references and assessments increase retained rows without a fixed ceiling.",
+    "New custom-object/field quotas, lookup behavior, real source consistency and runtime heap/CPU are unverified.",
+    "No activation, deployment or capture is authorized by this report."
+  ],
+  "implementationAuthorization": "GRANTED_LOCAL_ONLY",
+  "readyForDeployment": false,
+  "readyForCapture": false
+}

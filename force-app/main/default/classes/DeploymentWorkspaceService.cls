@@ -1,105 +1,34 @@
 public with sharing class DeploymentWorkspaceService {
     public AiMetadataCopilotModels.DeploymentWorkspaceState getState() {
-        AiMetadataCopilotModels.DeploymentWorkspaceState state =
-            new AiMetadataCopilotModels.DeploymentWorkspaceState();
-        state.snapshots = new List<AiMetadataCopilotModels.SnapshotSummary>();
-
-        if (!hasSnapshotSchema()) {
-            state.snapshotStorageReady = false;
-            state.setupMessage = 'Deploy workspace fields are missing. Deploy the Metadata Snapshot and Metadata Component Version fields, then refresh the page.';
-            return state;
+        MetadataEvidenceAuthorization.requireViewer();
+        AiMetadataCopilotModels.DeploymentWorkspaceState result=new AiMetadataCopilotModels.DeploymentWorkspaceState();
+        result.snapshots=new List<AiMetadataCopilotModels.SnapshotSummary>(); result.snapshotStorageReady=false; result.paused=true;
+        if(!MetadataEvidenceAuthorization.canReadFields(Schema.sObjectType.Metadata_Snapshot_Control__c.getDescribe(),
+            new List<String>{'Org_Id__c','Paused__c','Enabled__c','Emergency_Stopped__c','Active_Run__c'})) {
+            result.setupMessage='Snapshot viewer permissions and explicit org sharing are required. Existing history is preserved.'; return result;
         }
-
-        state.snapshotStorageReady = true;
-        for (Metadata_Snapshot__c record : [
-            SELECT Snapshot_Key__c, Source_Org_Label__c, Item_Count__c, Status__c, Completed_On__c
-            FROM Metadata_Snapshot__c
-            WHERE Snapshot_Type__c = 'EnvironmentCompare'
-              AND Status__c = 'Completed'
-            ORDER BY Completed_On__c DESC
-            LIMIT 50
-        ]) {
-            state.snapshots.add(toSummary(record));
+        String orgId=UserInfo.getOrganizationId();
+        List<Metadata_Snapshot_Control__c> controls=[SELECT Id,Paused__c,Enabled__c,Emergency_Stopped__c,Active_Run__c FROM Metadata_Snapshot_Control__c WHERE Org_Id__c=:orgId WITH USER_MODE];
+        if(controls.isEmpty()) { result.setupMessage='Compact snapshot capture is not configured. Legacy history is unverified and preserved.'; return result; }
+        result.paused=controls[0].Paused__c||controls[0].Emergency_Stopped__c;
+        result.snapshotStorageReady=controls[0].Enabled__c&&!result.paused;
+        for(Metadata_Snapshot__c header:[SELECT Id,Snapshot_Key__c,Source_Org_Label__c,Completed_On__c,Status__c FROM Metadata_Snapshot__c
+            WHERE Snapshot_Type__c='EnvironmentCompare' AND Org_Id__c=:orgId AND Format_Version__c='snapshot-packed-v1'
+            WITH USER_MODE ORDER BY Completed_On__c DESC LIMIT 20]) {
+            result.snapshots.add(MetadataSnapshotReader.safeSummary(header));
+            if(result.lastVerifiedAt==null) result.lastVerifiedAt=header.Completed_On__c;
         }
-        state.setupMessage = state.snapshots.isEmpty()
-            ? 'Set a baseline to start a release comparison.'
-            : null;
-        return state;
+        if(controls[0].Active_Run__c!=null) result.activeRun=MetadataSnapshotLifecycle.status(controls[0].Active_Run__c);
+        result.setupMessage=result.paused?'Capture paused. Compatible verified history remains available.':
+            (result.snapshots.isEmpty()?'Capture a verified baseline to begin.':'Compare verified snapshots within the current org.');
+        return result;
     }
-
     public AiMetadataCopilotModels.DeploymentCaptureResponse captureSnapshot(String label) {
-        AiMetadataCopilotModels.DeploymentCaptureResponse response =
-            new AiMetadataCopilotModels.DeploymentCaptureResponse();
-        if (!hasSnapshotSchema()) {
-            response.saved = false;
-            response.message = 'Deploy workspace fields are missing. Deploy the snapshot metadata first.';
-            return response;
-        }
-
-        MetadataSnapshotService.SnapshotResult captureResult =
-            new EnvironmentSnapshotService().captureCurrentEnvironment(
-                String.isBlank(label) ? 'Release Snapshot' : label.trim()
-            );
-        response.saved = captureResult.saved;
-        response.message = captureResult.saved
-            ? 'Snapshot captured successfully.'
-            : String.join(captureResult.messages, ' ');
-        if (captureResult.saved) {
-            response.snapshot = findSummary(captureResult.snapshotKey);
-        }
-        return response;
+        return MetadataSnapshotLifecycle.request(label);
     }
-
-    public AiMetadataCopilotModels.DeploymentCaptureResponse captureAndCompare(
-        String sourceSnapshotKey,
-        String currentLabel,
-        String targetEnvironment
-    ) {
-        AiMetadataCopilotModels.DeploymentCaptureResponse response =
-            captureSnapshot(currentLabel);
-        if (!response.saved || response.snapshot == null) {
-            return response;
-        }
-
-        AiMetadataCopilotModels.DeploymentCompareRequest request =
-            new AiMetadataCopilotModels.DeploymentCompareRequest();
-        request.sourceSnapshotKey = sourceSnapshotKey;
-        request.targetSnapshotKey = response.snapshot.snapshotKey;
-        request.sourceEnvironment = sourceSnapshotKey;
-        request.targetEnvironment = String.isBlank(targetEnvironment)
-            ? response.snapshot.label
-            : targetEnvironment.trim();
-        response.comparison = new DeploymentRiskAssessmentService().assess(request);
-        return response;
-    }
-
-    private static AiMetadataCopilotModels.SnapshotSummary findSummary(String snapshotKey) {
-        List<Metadata_Snapshot__c> records = [
-            SELECT Snapshot_Key__c, Source_Org_Label__c, Item_Count__c, Status__c, Completed_On__c
-            FROM Metadata_Snapshot__c
-            WHERE Snapshot_Key__c = :snapshotKey
-            LIMIT 1
-        ];
-        return records.isEmpty() ? null : toSummary(records[0]);
-    }
-
-    private static AiMetadataCopilotModels.SnapshotSummary toSummary(Metadata_Snapshot__c record) {
-        AiMetadataCopilotModels.SnapshotSummary summary =
-            new AiMetadataCopilotModels.SnapshotSummary();
-        summary.snapshotKey = record.Snapshot_Key__c;
-        summary.label = record.Source_Org_Label__c;
-        summary.componentCount = record.Item_Count__c == null ? 0 : Integer.valueOf(record.Item_Count__c);
-        summary.capturedOn = record.Completed_On__c;
-        summary.status = record.Status__c;
-        return summary;
-    }
-
-    private static Boolean hasSnapshotSchema() {
-        return Schema.sObjectType.Metadata_Snapshot__c.isAccessible()
-            && Schema.sObjectType.Metadata_Snapshot__c.isCreateable()
-            && Schema.sObjectType.Metadata_Component_Version__c.isAccessible()
-            && Schema.sObjectType.Metadata_Component_Version__c.isCreateable()
-            && Schema.sObjectType.Metadata_Snapshot__c.fields.getMap().containsKey('Snapshot_Key__c')
-            && Schema.sObjectType.Metadata_Component_Version__c.fields.getMap().containsKey('Snapshot_Key__c');
+    public AiMetadataCopilotModels.DeploymentCaptureResponse captureAndCompare(String sourceSnapshotKey,String currentLabel,String targetEnvironment) {
+        MetadataSnapshotReader.read(sourceSnapshotKey);
+        // Comparison follows completion in the caller; never treat a queued capture as saved.
+        return MetadataSnapshotLifecycle.request(currentLabel);
     }
 }
