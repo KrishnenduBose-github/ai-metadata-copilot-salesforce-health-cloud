@@ -3,6 +3,7 @@
   "files": [
     "docs/proposals/compact-snapshot-v1/IMPLEMENTATION.md",
     "docs/proposals/compact-snapshot-v1/REVIEW.md",
+    "docs/proposals/compact-snapshot-v1/changed-files.json",
     "docs/proposals/compact-snapshot-v1/local-validation.json",
     "docs/proposals/compact-snapshot-v1/salesforce-validation.json",
     "docs/proposals/compact-snapshot-v1/schema.json",
