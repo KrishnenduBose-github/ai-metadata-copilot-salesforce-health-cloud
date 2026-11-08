@@ -733,11 +733,7 @@ public without sharing class MetadataEvidenceCapture {
     }
     private static String nonce() { return EncodingUtil.convertToHex(Crypto.generateAesKey(256)).toLowerCase(); }
     private static Boolean sameJob(String stored,String callback) {
-        if(String.isBlank(stored)||String.isBlank(callback)) return false;
-        try {
-            Id storedId=Id.valueOf(stored);
-            return storedId.getSObjectType()==AsyncApexJob.SObjectType&&storedId==Id.valueOf(callback);
-        } catch(StringException invalid) { return false; }
+        return MetadataEvidenceModel.sameAsyncJob(stored,callback);
     }
     private static void requireEnabled(Metadata_Evidence_Control__c control) {
         if(control.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())||control.Scope_Version__c!=MetadataEvidenceModel.VERSION||!control.Enabled__c||control.Paused__c
@@ -800,12 +796,13 @@ public without sharing class MetadataEvidenceCapture {
     public static MetadataRetentionService.CapacityPolicy storagePolicy(Boolean lockRecord) {
         String orgId=UserInfo.getOrganizationId();
         List<Metadata_Evidence_Control__c> rows=lockRecord
-            ?[SELECT Reserved_KB__c,Storage_Reserve_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId FOR UPDATE]
-            :[SELECT Reserved_KB__c,Storage_Reserve_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId];
+            ?[SELECT Reserved_KB__c,Storage_Reserve_KB__c,Storage_High_Water_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId FOR UPDATE]
+            :[SELECT Reserved_KB__c,Storage_Reserve_KB__c,Storage_High_Water_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId];
         MetadataRetentionService.CapacityPolicy policy=new MetadataRetentionService.CapacityPolicy();
         if(!rows.isEmpty()) {
             policy.configured=true; policy.reserveKb=rows[0].Storage_Reserve_KB__c;
             policy.reservedKb=rows[0].Reserved_KB__c==null?0:rows[0].Reserved_KB__c;
+            policy.accountedKb=rows[0].Storage_High_Water_KB__c==null?0:rows[0].Storage_High_Water_KB__c;
         }
         return policy;
     }

@@ -1,0 +1,281 @@
+{
+  "date": "2026-11-08",
+  "orgId": "00Daj00001E9TBuEAN",
+  "targetAlias": "metadata-copilot-new",
+  "organizationType": "Developer Edition",
+  "authorization": {
+    "checkOnly": true,
+    "localFixes": true,
+    "realDeployment": false,
+    "activation": false,
+    "liveDataWrites": false,
+    "realPermissionAssignments": false,
+    "liveCapture": false,
+    "cleanupExecution": false,
+    "subagents": false
+  },
+  "status": "PASS_CHECK_ONLY_NOT_DEPLOYED",
+  "manifest": "manifest/compact-snapshot-disabled-pilot.xml",
+  "manifestSha256": "7b8b44a19140553701cb21c6e91043636174e4bc85560fae3916eda94e3c2051",
+  "applicationSourceSha256": "125120e354939b6a1e52cc0163aad1a5d9000caa74f2a786a8c82371b005c1fc",
+  "applicationFiles": 516,
+  "finalValidation": {
+    "attempt": 7,
+    "id": "0Afaj00000qp7fpCAA",
+    "scope": "restricted-code-schema-manifest",
+    "checkOnly": true,
+    "status": "Succeeded",
+    "done": true,
+    "success": true,
+    "components": 119,
+    "componentErrors": 0,
+    "testsPassed": 170,
+    "testsFailed": 0,
+    "testsTotal": 170,
+    "coverage": {
+      "covered": 3967,
+      "total": 4726,
+      "percent": 83.94
+    },
+    "failures": []
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "id": "0Afaj00000qp09hCAA",
+      "scope": "complete-force-app",
+      "checkOnly": true,
+      "status": "Failed",
+      "done": true,
+      "success": false,
+      "components": 793,
+      "componentErrors": 501,
+      "testsPassed": 0,
+      "testsFailed": 0,
+      "testsTotal": 0,
+      "coverage": null,
+      "failures": []
+    },
+    {
+      "attempt": 2,
+      "id": "0Afaj00000qo6M2CAI",
+      "scope": "complete-force-app",
+      "checkOnly": true,
+      "status": "Failed",
+      "done": true,
+      "success": false,
+      "components": 409,
+      "componentErrors": 31,
+      "testsPassed": 0,
+      "testsFailed": 0,
+      "testsTotal": 0,
+      "coverage": null,
+      "failures": []
+    },
+    {
+      "attempt": 3,
+      "id": "0Afaj00000qp0zJCAQ",
+      "scope": "complete-force-app",
+      "checkOnly": true,
+      "status": "Failed",
+      "done": true,
+      "success": false,
+      "components": 404,
+      "componentErrors": 0,
+      "testsPassed": 158,
+      "testsFailed": 2,
+      "testsTotal": 160,
+      "coverage": {
+        "covered": 3540,
+        "total": 4713,
+        "percent": 75.11
+      },
+      "failures": [
+        {
+          "class": "MetadataEvidenceLifecycleTest",
+          "method": "diagnosticsUseCompatiblePublishedEvidenceAndRemainTruthfulWhilePaused",
+          "message": "System.LimitException: Too many SOQL queries: 101",
+          "stack": "Class.MetadataRetentionService.countGeneratedRecords: line 98, column 1\nClass.MetadataHealthService.checkEvidence: line 106, column 1\nClass.MetadataHealthService.check: line 25, column 1\nClass.AiMetadataCopilotController.checkHealth: line 209, column 1\nClass.MetadataEvidenceLifecycleTest.diagnosticsUseCompatiblePublishedEvidenceAndRemainTruthfulWhilePaused: line 192, column 1"
+        },
+        {
+          "class": "MetadataSnapshotLifecycleTest",
+          "method": "principalVisibilityDoesNotBecomeEmptyCoverage",
+          "message": "System.AssertException: Assertion Failed: Expected: TOOLING_VISIBILITY_UNVERIFIABLE, Actual: TOOLING_CALLOUT_FAILED",
+          "stack": "Class.MetadataSnapshotLifecycleTest.principalVisibilityDoesNotBecomeEmptyCoverage: line 97, column 1"
+        }
+      ]
+    },
+    {
+      "attempt": 4,
+      "id": "0Afaj00000qp2oDCAQ",
+      "scope": "complete-force-app",
+      "checkOnly": true,
+      "status": "Failed",
+      "done": true,
+      "success": false,
+      "components": 405,
+      "componentErrors": 0,
+      "testsPassed": 162,
+      "testsFailed": 8,
+      "testsTotal": 170,
+      "coverage": {
+        "covered": 3615,
+        "total": 4719,
+        "percent": 76.61
+      },
+      "failures": [
+        {
+          "class": "MetadataEvidenceLifecycleTest",
+          "method": "diagnosticsUseCompatiblePublishedEvidenceAndRemainTruthfulWhilePaused",
+          "message": "System.LimitException: Too many SOQL queries: 101",
+          "stack": "Class.MetadataRetentionService.countGeneratedRecords: line 114, column 1\nClass.MetadataHealthService.checkEvidence: line 106, column 1\nClass.MetadataHealthService.check: line 25, column 1\nClass.AiMetadataCopilotController.checkHealth: line 209, column 1\nClass.MetadataEvidenceLifecycleTest.diagnosticsUseCompatiblePublishedEvidenceAndRemainTruthfulWhilePaused: line 192, column 1"
+        },
+        {
+          "class": "MetadataSnapshotStagesTest",
+          "method": "capturePersistsFullHashWithBoundedExcerpt",
+          "message": "System.JSONException: Apex Type unsupported in JSON: Object",
+          "stack": "(System Code)\nClass.MetadataSnapshotLifecycle.decode: line 339, column 1\nClass.MetadataSnapshotLifecycle.execute: line 114, column 1\nClass.MetadataSnapshotStagesTest.Phase.execute: line 119, column 1"
+        },
+        {
+          "class": "MetadataSnapshotStagesTest",
+          "method": "comparisonSavesPackedFindingsAndProtectedReferences",
+          "message": "System.JSONException: Apex Type unsupported in JSON: Object",
+          "stack": "(System Code)\nClass.MetadataSnapshotLifecycle.decode: line 339, column 1\nClass.MetadataSnapshotLifecycle.execute: line 114, column 1\nClass.MetadataSnapshotStagesTest.publish: line 132, column 1\nClass.MetadataSnapshotStagesTest.compare: line 224, column 1\nClass.MetadataSnapshotStagesTest.comparisonSavesPackedFindingsAndProtectedReferences: line 232, column 1"
+        },
+        {
+          "class": "MetadataSnapshotStagesTest",
+          "method": "definitionDriftPreservesPreviousPublishedBaseline",
+          "message": "System.JSONException: Apex Type unsupported in JSON: Object",
+          "stack": "(System Code)\nClass.MetadataSnapshotLifecycle.decode: line 339, column 1\nClass.MetadataSnapshotLifecycle.execute: line 114, column 1\nClass.MetadataSnapshotStagesTest.publish: line 132, column 1\nClass.MetadataSnapshotStagesTest.definitionDriftPreservesPreviousPublishedBaseline: line 173, column 1"
+        },
+        {
+          "class": "MetadataSnapshotStagesTest",
+          "method": "enumerationRetainsInventoryAndPrincipal",
+          "message": "System.JSONException: Apex Type unsupported in JSON: Object",
+          "stack": "(System Code)\nClass.MetadataSnapshotLifecycle.decode: line 339, column 1\nClass.MetadataSnapshotLifecycle.execute: line 114, column 1\nClass.MetadataSnapshotStagesTest.Phase.execute: line 119, column 1"
+        },
+        {
+          "class": "MetadataSnapshotStagesTest",
+          "method": "lowStorageDoesNotDiscardCalculatedComparison",
+          "message": "System.JSONException: Apex Type unsupported in JSON: Object",
+          "stack": "(System Code)\nClass.MetadataSnapshotLifecycle.decode: line 339, column 1\nClass.MetadataSnapshotLifecycle.execute: line 114, column 1\nClass.MetadataSnapshotStagesTest.publish: line 132, column 1\nClass.MetadataSnapshotStagesTest.compare: line 224, column 1\nClass.MetadataSnapshotStagesTest.lowStorageDoesNotDiscardCalculatedComparison: line 233, column 1"
+        },
+        {
+          "class": "MetadataSnapshotStagesTest",
+          "method": "publicationRejectsChangedPartManifest",
+          "message": "System.JSONException: Apex Type unsupported in JSON: Object",
+          "stack": "(System Code)\nClass.MetadataSnapshotLifecycle.decode: line 339, column 1\nClass.MetadataSnapshotLifecycle.execute: line 114, column 1\nClass.MetadataSnapshotStagesTest.Phase.execute: line 119, column 1"
+        },
+        {
+          "class": "MetadataSnapshotStagesTest",
+          "method": "verificationThenPublicationProtectsPartsAndHeaders",
+          "message": "System.JSONException: Apex Type unsupported in JSON: Object",
+          "stack": "(System Code)\nClass.MetadataSnapshotLifecycle.decode: line 339, column 1\nClass.MetadataSnapshotLifecycle.execute: line 114, column 1\nClass.MetadataSnapshotStagesTest.Phase.execute: line 119, column 1"
+        }
+      ]
+    },
+    {
+      "attempt": 5,
+      "id": "0Afaj00000qp4I9CAI",
+      "scope": "complete-force-app",
+      "checkOnly": true,
+      "status": "Failed",
+      "done": true,
+      "success": false,
+      "components": 405,
+      "componentErrors": 0,
+      "testsPassed": 167,
+      "testsFailed": 3,
+      "testsTotal": 170,
+      "coverage": {
+        "covered": 3939,
+        "total": 4724,
+        "percent": 83.38
+      },
+      "failures": [
+        {
+          "class": "MetadataSnapshotStagesTest",
+          "method": "comparisonSavesPackedFindingsAndProtectedReferences",
+          "message": "System.AssertException: Assertion Failed: Expected: true, Actual: false",
+          "stack": "Class.MetadataSnapshotStagesTest.Compare.execute: line 212, column 1"
+        },
+        {
+          "class": "MetadataSnapshotStagesTest",
+          "method": "lowStorageDoesNotDiscardCalculatedComparison",
+          "message": "System.AssertException: Assertion Failed",
+          "stack": "Class.MetadataSnapshotStagesTest.Compare.execute: line 218, column 1"
+        },
+        {
+          "class": "MetadataSnapshotStagesTest",
+          "method": "verificationThenPublicationProtectsPartsAndHeaders",
+          "message": "System.AssertException: Assertion Failed: Expected: FIELD_CUSTOM_VALIDATION_EXCEPTION, Actual: CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY",
+          "stack": "Class.MetadataSnapshotStagesTest.verificationThenPublicationProtectsPartsAndHeaders: line 167, column 1"
+        }
+      ]
+    },
+    {
+      "attempt": 6,
+      "id": "0Afaj00000qp6AHCAY",
+      "scope": "complete-force-app",
+      "checkOnly": true,
+      "status": "Succeeded",
+      "done": true,
+      "success": true,
+      "components": 405,
+      "componentErrors": 0,
+      "testsPassed": 170,
+      "testsFailed": 0,
+      "testsTotal": 170,
+      "coverage": {
+        "covered": 3967,
+        "total": 4726,
+        "percent": 83.94
+      },
+      "failures": []
+    },
+    {
+      "attempt": 7,
+      "id": "0Afaj00000qp7fpCAA",
+      "scope": "restricted-code-schema-manifest",
+      "checkOnly": true,
+      "status": "Succeeded",
+      "done": true,
+      "success": true,
+      "components": 119,
+      "componentErrors": 0,
+      "testsPassed": 170,
+      "testsFailed": 0,
+      "testsTotal": 170,
+      "coverage": {
+        "covered": 3967,
+        "total": 4726,
+        "percent": 83.94
+      },
+      "failures": []
+    }
+  ],
+  "readback": {
+    "newSnapshotObjects": 0,
+    "liveEvidenceControl": {
+      "Enabled__c": true,
+      "Paused__c": false,
+      "Active_Run__c": null,
+      "Current_Generation__c": "a0Caj00002wCA1aEAG",
+      "Reserved_KB__c": 0
+    },
+    "legacyCounts": {
+      "Metadata_Item__c": 189,
+      "Metadata_Usage__c": 521,
+      "Metadata_Component_Version__c": 189,
+      "Metadata_Snapshot__c": 1
+    },
+    "legacyTotal": 900
+  },
+  "limitations": [
+    "Mocked source calls and test profiles do not prove the real retrieval principal or real personas.",
+    "Measured KB storage, post-deployment inventory, maximum-size governor/performance, actual concurrency and browser accessibility remain OPEN.",
+    "Backup/restore and release sign-offs remain OPEN.",
+    "No metadata was saved to the org; metadata and fixture data were rolled back by check-only validation."
+  ],
+  "nextGate": "Review exact manifest and authorize safe Evidence pause followed by disabled Developer Edition code/schema deployment; no activation or capture."
+}

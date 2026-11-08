@@ -28,7 +28,7 @@ public with sharing class MetadataHealthService {
         status.generatedRecordCount = MetadataRetentionService.countGeneratedRecords();
         status.optionalWritesDisabled = !MetadataRetentionService.optionalWritesAllowed();
         status.storageRecoveryApplied = false;
-        status.snapshotPersistenceAvailable = !MetadataRetentionService.storagePressureLikely();
+        status.snapshotPersistenceAvailable = !status.optionalWritesDisabled;
         status.lastSuccessfulRefreshStatus = 'Unknown';
 
         status.indexedItemCount = Database.countQuery('SELECT COUNT() FROM Metadata_Item__c');
@@ -51,7 +51,7 @@ public with sharing class MetadataHealthService {
             LIMIT 1
         ];
 
-        status.snapshotCount = Database.countQuery('SELECT COUNT() FROM Metadata_Snapshot__c');
+        status.snapshotCount = MetadataRetentionService.generatedSnapshotCount();
 
         if (!snapshots.isEmpty()) {
             status.lastRefreshLabel = snapshots[0].Snapshot_Type__c + ': ' + snapshots[0].Source_Org_Label__c;
@@ -104,7 +104,7 @@ public with sharing class MetadataHealthService {
         }
         if(authorized) {
             status.generatedRecordCount=MetadataRetentionService.countGeneratedRecords();
-            if(Schema.sObjectType.Metadata_Snapshot__c.isAccessible()) status.snapshotCount=[SELECT COUNT() FROM Metadata_Snapshot__c];
+            if(Schema.sObjectType.Metadata_Snapshot__c.isAccessible()) status.snapshotCount=MetadataRetentionService.generatedSnapshotCount();
             status.optionalWritesDisabled=!MetadataRetentionService.optionalWritesAllowed();
             status.snapshotPersistenceAvailable=!status.optionalWritesDisabled&&Schema.sObjectType.Metadata_Snapshot__c.isCreateable();
             if(status.optionalWritesDisabled) {

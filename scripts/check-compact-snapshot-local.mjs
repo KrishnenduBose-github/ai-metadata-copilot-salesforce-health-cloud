@@ -46,5 +46,5 @@ report.checks.apexGrammar={status:errors.length?'FAIL':'PASS',files:Object.keys(
     checkedAtUTC:new Date().toISOString(),sourceDigest:createHash('sha256').update(JSON.stringify(sourceDigests)).digest('hex'),sourceDigests};
 report.checks.schemaParity={status:'PASS',objects:3,fields,restrictiveLookupNames:relationships.size,rawViewerPayloadGrant:false};
 await fs.writeFile(path.join(dir,'local-validation.json'),JSON.stringify(report,null,2)+'\n');
-console.log(JSON.stringify({apexFiles:Object.keys(sourceDigests).length,syntaxErrors:errors.length,fields,restrictiveLookups:relationships.size,salesforceValidation:'OPEN'},null,2));
+console.log(JSON.stringify({apexFiles:Object.keys(sourceDigests).length,syntaxErrors:errors.length,fields,restrictiveLookups:relationships.size,salesforceValidation:'NOT_PERFORMED_BY_THIS_LOCAL_CHECK'},null,2));
 if(errors.length) { console.error(JSON.stringify(errors)); process.exitCode=1; }

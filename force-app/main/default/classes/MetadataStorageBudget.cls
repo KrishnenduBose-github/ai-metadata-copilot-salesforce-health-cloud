@@ -1,21 +1,16 @@
 public without sharing class MetadataStorageBudget {
     private static Boolean writing=false;
     public static Boolean internalWrite() { return writing; }
-    public static Decimal highWater(Decimal reportedKb) {
+    public static MetadataRetentionService.CapacityPolicy snapshotPolicy() {
         String orgId=UserInfo.getOrganizationId();
-        List<Metadata_Evidence_Control__c> rows=[SELECT Storage_High_Water_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId];
-        return rows.isEmpty()?reportedKb:Math.max(reportedKb,rows[0].Storage_High_Water_KB__c==null?reportedKb:rows[0].Storage_High_Water_KB__c);
-    }
-    public static Decimal snapshotReservation() {
-        String orgId=UserInfo.getOrganizationId();
-        List<Metadata_Snapshot_Control__c> rows=[SELECT Reserved_KB__c FROM Metadata_Snapshot_Control__c WHERE Org_Id__c=:orgId];
-        Decimal reserved=rows.isEmpty()?0:(rows[0].Reserved_KB__c==null?0:rows[0].Reserved_KB__c);
-        MetadataSnapshotCodec.require(reserved>=0,'SNAPSHOT_STORAGE_INVALID'); return reserved;
-    }
-    public static Decimal snapshotReserve() {
-        String orgId=UserInfo.getOrganizationId();
-        List<Metadata_Snapshot_Control__c> rows=[SELECT Storage_Reserve_KB__c FROM Metadata_Snapshot_Control__c WHERE Org_Id__c=:orgId];
-        return rows.isEmpty()?0:(rows[0].Storage_Reserve_KB__c==null?0:rows[0].Storage_Reserve_KB__c);
+        List<Metadata_Snapshot_Control__c> rows=[SELECT Storage_Reserve_KB__c,Reserved_KB__c FROM Metadata_Snapshot_Control__c WHERE Org_Id__c=:orgId];
+        MetadataRetentionService.CapacityPolicy policy=new MetadataRetentionService.CapacityPolicy();
+        if(!rows.isEmpty()) {
+            policy.configured=true;
+            policy.reserveKb=rows[0].Storage_Reserve_KB__c==null?0:rows[0].Storage_Reserve_KB__c;
+            policy.reservedKb=rows[0].Reserved_KB__c==null?0:rows[0].Reserved_KB__c;
+        }
+        MetadataSnapshotCodec.require(policy.reserveKb>=0&&policy.reservedKb>=0,'SNAPSHOT_STORAGE_INVALID'); return policy;
     }
     public static Metadata_Evidence_Control__c lockOrg() {
         String orgId=UserInfo.getOrganizationId();

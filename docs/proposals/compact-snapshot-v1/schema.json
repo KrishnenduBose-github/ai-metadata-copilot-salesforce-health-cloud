@@ -5,7 +5,9 @@
   "newObjectDefaults": {
     "deploymentStatus": "Deployed",
     "enableActivities": false,
-    "enableBulkApi": false,
+    "enableBulkApi": true,
+    "enableSharing": true,
+    "enableStreamingApi": true,
     "enableFeeds": false,
     "enableHistory": false,
     "enableReports": false,

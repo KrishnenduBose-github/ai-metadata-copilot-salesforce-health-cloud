@@ -11,11 +11,15 @@ public with sharing class MetadataRetentionService {
     @TestVisible private static Decimal storageMaximumMb;
     @TestVisible private static Decimal storageUsedMb;
     private static Decimal admittedMb = 0;
+    private static Integer lastSnapshotCount;
+    private static Integer snapshotCountDml;
+    private static Id snapshotCountUser;
 
     public class CapacityPolicy {
         public Boolean configured=false;
         public Decimal reserveKb=0;
         public Decimal reservedKb=0;
+        public Decimal accountedKb=0;
     }
 
     public RetentionResult cleanupBeforeRefresh() {
@@ -38,7 +42,10 @@ public with sharing class MetadataRetentionService {
 
     // Capture consumes its own reservation; other writers must leave it intact.
     public static Boolean canStoreEvidenceRecords(Integer recordCount,Decimal configuredReserveKb) {
-        CapacityPolicy policy=new CapacityPolicy(); policy.configured=true; policy.reserveKb=configuredReserveKb;
+        if(configuredReserveKb==null||configuredReserveKb<0) return false;
+        CapacityPolicy policy=MetadataEvidenceCapture.storagePolicy(false);
+        if(policy.reserveKb==null) return false;
+        policy.configured=true; policy.reserveKb=Math.max(policy.reserveKb,configuredReserveKb); policy.reservedKb=0;
         return fits(recordCount,policy);
     }
 
@@ -66,11 +73,12 @@ public with sharing class MetadataRetentionService {
             return false;
         }
         if((policy.configured&&(policy.reserveKb==null||policy.reserveKb<0))
-            ||policy.reservedKb==null||policy.reservedKb<0) return false;
-        Decimal reserveMb = Math.max(Math.max(Math.max(MINIMUM_RESERVE_MB, maximumMb * 0.1),policy.reserveKb/1024),MetadataStorageBudget.snapshotReserve()/1024);
+            ||policy.reservedKb==null||policy.reservedKb<0||policy.accountedKb==null||policy.accountedKb<0) return false;
+        CapacityPolicy snapshot=MetadataStorageBudget.snapshotPolicy();
+        Decimal reserveMb = Math.max(Math.max(Math.max(MINIMUM_RESERVE_MB, maximumMb * 0.1),policy.reserveKb/1024),snapshot.reserveKb/1024);
         Decimal requestedMb = recordCount * ESTIMATED_RECORD_KB / 1024;
-        Decimal reservedEvidenceMb=(policy.reservedKb+(includeSnapshot?MetadataStorageBudget.snapshotReservation():0))/1024;
-        Decimal accountedMb=MetadataStorageBudget.highWater(usedMb*1024)/1024;
+        Decimal reservedEvidenceMb=(policy.reservedKb+(includeSnapshot?snapshot.reservedKb:0))/1024;
+        Decimal accountedMb=Math.max(usedMb*1024,policy.accountedKb)/1024;
         return accountedMb + admittedMb + requestedMb + reserveMb + reservedEvidenceMb <= maximumMb;
     }
 
@@ -84,10 +92,16 @@ public with sharing class MetadataRetentionService {
     }
 
     public static Integer countGeneratedRecords() {
+        lastSnapshotCount=[SELECT COUNT() FROM Metadata_Snapshot__c];
+        snapshotCountDml=Limits.getDmlStatements(); snapshotCountUser=UserInfo.getUserId();
+        // No snapshot Run/Part can exist without an undeletable org Control.
+        Boolean snapshotsConfigured=MetadataStorageBudget.snapshotPolicy().configured;
+        Integer snapshotRecords=snapshotsConfigured?([SELECT COUNT() FROM Metadata_Snapshot_Control__c]
+            + [SELECT COUNT() FROM Metadata_Snapshot_Run__c]+[SELECT COUNT() FROM Metadata_Snapshot_Part__c]):0;
         return [SELECT COUNT() FROM Metadata_Item__c]
             + [SELECT COUNT() FROM Metadata_Usage__c]
             + [SELECT COUNT() FROM Metadata_Component_Version__c]
-            + [SELECT COUNT() FROM Metadata_Snapshot__c]
+            + lastSnapshotCount
             + [SELECT COUNT() FROM Optimization_Finding__c]
             + [SELECT COUNT() FROM Documentation_Request__c]
             + [SELECT COUNT() FROM Deployment_Finding__c]
@@ -99,9 +113,10 @@ public with sharing class MetadataRetentionService {
             + [SELECT COUNT() FROM Metadata_Evidence_Run__c]
             + [SELECT COUNT() FROM Metadata_Evidence_Generation__c]
             + [SELECT COUNT() FROM Metadata_Evidence_Part__c]
-            + [SELECT COUNT() FROM Metadata_Evidence_Reference__c]
-            + [SELECT COUNT() FROM Metadata_Snapshot_Control__c]
-            + [SELECT COUNT() FROM Metadata_Snapshot_Run__c]
-            + [SELECT COUNT() FROM Metadata_Snapshot_Part__c];
+            + [SELECT COUNT() FROM Metadata_Evidence_Reference__c]+snapshotRecords;
+    }
+    public static Integer generatedSnapshotCount() {
+        if(lastSnapshotCount!=null&&snapshotCountDml==Limits.getDmlStatements()&&snapshotCountUser==UserInfo.getUserId()) return lastSnapshotCount;
+        return [SELECT COUNT() FROM Metadata_Snapshot__c];
     }
 }

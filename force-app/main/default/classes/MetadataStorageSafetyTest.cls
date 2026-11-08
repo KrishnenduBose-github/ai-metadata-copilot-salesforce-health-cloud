@@ -32,6 +32,17 @@ private class MetadataStorageSafetyTest {
             System.assert(expected.getMessage().contains('nonnegative'));
         }
     }
+    @IsTest
+    static void diagnosticsReuseSnapshotCountOnlyUntilDataChanges() {
+        MetadataRetentionService.countGeneratedRecords();
+        Integer queries=Limits.getQueries();
+        System.assertEquals(0,MetadataRetentionService.generatedSnapshotCount());
+        System.assertEquals(queries,Limits.getQueries(),'A diagnostic must not issue a duplicate count query.');
+        insert new Metadata_Snapshot__c(Snapshot_Key__c='historical-test-only',Snapshot_Type__c='EnvironmentCompare',Status__c='Completed');
+        queries=Limits.getQueries();
+        System.assertEquals(1,MetadataRetentionService.generatedSnapshotCount(),'A write must invalidate the diagnostic count.');
+        System.assertEquals(queries+1,Limits.getQueries());
+    }
 
     @IsTest
     static void measuredCapacityAndInventoryAreReadableWithoutCallouts() {

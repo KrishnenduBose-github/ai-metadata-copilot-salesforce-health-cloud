@@ -17,7 +17,8 @@ public without sharing class MetadataSnapshotLifecycle {
         public Set<Integer> done=new Set<Integer>();
         public List<MetadataEvidenceCoverage.Pin> pins=new List<MetadataEvidenceCoverage.Pin>();
         public Set<String> matchedPins=new Set<String>();
-        public Map<String,Object> policy;
+        public String policyJson;
+        public Map<String,Object> policy() { return (Map<String,Object>)JSON.deserializeUntyped(policyJson); }
     }
     public static AiMetadataCopilotModels.DeploymentCaptureResponse request(String label) {
         MetadataEvidenceAuthorization.requireAdministrator(); MetadataSnapshotReader.requireOrg();
@@ -31,22 +32,23 @@ public without sharing class MetadataSnapshotLifecycle {
             joined.message='Joined existing capture. '+joined.message; return joined;
         }
         State state=new State(); state.label=String.isBlank(label)?'Release Snapshot':label.trim().left(80);
-        state.policy=(Map<String,Object>)JSON.deserializeUntyped(control.Policy__c);
-        MetadataSnapshotCodec.require(state.policy!=null && (String)state.policy.get('format')==MetadataSnapshotCodec.VERSION
-            && (Integer)state.policy.get('maxSources')==512 && (Integer)state.policy.get('rowBudget')==96
+        Map<String,Object> policy=(Map<String,Object>)JSON.deserializeUntyped(control.Policy__c);
+        state.policyJson=JSON.serialize(policy);
+        MetadataSnapshotCodec.require(policy!=null && (String)policy.get('format')==MetadataSnapshotCodec.VERSION
+            && (Integer)policy.get('maxSources')==512 && (Integer)policy.get('rowBudget')==96
             && control.Heartbeat_Timeout_Seconds__c>=300 && control.Queue_Timeout_Seconds__c>=control.Heartbeat_Timeout_Seconds__c
             && !String.isBlank(control.Policy_Version__c),'SNAPSHOT_POLICY_REQUIRED');
-        if(state.policy.containsKey('ownerExceptions')) {
-            MetadataSnapshotCodec.require((String)state.policy.get('exceptionVersion')=='snapshot-owner-exceptions-v1'
-                && (String)state.policy.get('exceptionOrgId')==UserInfo.getOrganizationId(),'SNAPSHOT_EXCEPTION_POLICY_INVALID');
-            state.pins=(List<MetadataEvidenceCoverage.Pin>)JSON.deserialize(JSON.serialize(state.policy.get('ownerExceptions')),List<MetadataEvidenceCoverage.Pin>.class);
+        if(policy.containsKey('ownerExceptions')) {
+            MetadataSnapshotCodec.require((String)policy.get('exceptionVersion')=='snapshot-owner-exceptions-v1'
+                && (String)policy.get('exceptionOrgId')==UserInfo.getOrganizationId(),'SNAPSHOT_EXCEPTION_POLICY_INVALID');
+            state.pins=(List<MetadataEvidenceCoverage.Pin>)JSON.deserialize(JSON.serialize(policy.get('ownerExceptions')),List<MetadataEvidenceCoverage.Pin>.class);
             MetadataEvidenceCoverage.validate(state.pins);
         }
         MetadataSnapshotCodec.require(MetadataRetentionService.canStoreRecords(state.rowBudget),'SNAPSHOT_STORAGE_BLOCKED');
         Metadata_Snapshot_Run__c run=new Metadata_Snapshot_Run__c(Run_Key__c=nonce(),Org_Id__c=UserInfo.getOrganizationId(),Control__c=control.Id,
             Status__c='Queued',Stage__c='ENUMERATE',Fence__c=(control.Fence__c==null?0:control.Fence__c)+1,Worker_Token__c=nonce(),
             Requested_By__c=UserInfo.getUserId(),Started_At__c=System.now(),Heartbeat_At__c=System.now(),
-            Continuation__c=encode(state),Policy_Digest__c=MetadataSnapshotCodec.digest(state.policy),Cleanup_State__c='NotNeeded',Inserted_Rows__c=1);
+            Continuation__c=encode(state),Policy_Digest__c=MetadataSnapshotCodec.digest(policy),Cleanup_State__c='NotNeeded',Inserted_Rows__c=1);
         Savepoint before=Database.setSavepoint();
         try {
             save(run); MetadataStorageBudget.charge(1);
@@ -98,12 +100,12 @@ public without sharing class MetadataSnapshotLifecycle {
         Metadata_Snapshot_Run__c run=loadRun(runId); check(run,stage,jobId,token);
         List<SObject> work=new List<SObject>();
         if(stage=='CAPTURE' || stage=='REVALIDATE') {
-            List<Object> group=new List<Object>(); Integer sequence=0;
+            List<Object> batchEntries=new List<Object>(); Integer sequence=0;
             for(Object raw:entries(runId,'Inventory')) {
-                group.add(raw);
-                if(group.size()==8) { work.add(new Metadata_Snapshot_Part__c(Sequence__c=sequence++,Payload__c=JSON.serialize(group))); group.clear(); }
+                batchEntries.add(raw);
+                if(batchEntries.size()==8) { work.add(new Metadata_Snapshot_Part__c(Sequence__c=sequence++,Payload__c=JSON.serialize(batchEntries))); batchEntries.clear(); }
             }
-            if(!group.isEmpty()) work.add(new Metadata_Snapshot_Part__c(Sequence__c=sequence,Payload__c=JSON.serialize(group)));
+            if(!batchEntries.isEmpty()) work.add(new Metadata_Snapshot_Part__c(Sequence__c=sequence,Payload__c=JSON.serialize(batchEntries)));
         } else work.add(new Metadata_Snapshot_Part__c(Sequence__c=0));
         return work;
     }
@@ -204,7 +206,7 @@ public without sharing class MetadataSnapshotLifecycle {
             MetadataSnapshotCodec.require(state.done.size()==(state.sourceCount+7)/8
                 && state.included+state.excluded==state.sourceCount && state.matchedPins.size()==state.pins.size(),'SNAPSHOT_INVENTORY_MISMATCH');
             run.Stage__c='REENUMERATE'; run.Status__c='Persisting'; state.kind=0; state.cursor=null; state.done.clear(); state.matchedPins.clear();
-            append(run,state,'Manifest',new List<Object>{new Map<String,Object>{'format'=>MetadataSnapshotCodec.VERSION,'policy'=>state.policy,
+            append(run,state,'Manifest',new List<Object>{new Map<String,Object>{'format'=>MetadataSnapshotCodec.VERSION,'policy'=>state.policy(),
                 'sourceApiVersion'=>MetadataToolingApiClient.sourceApiVersion(),'identityVersion'=>'snapshot-identity-v1',
                 'checksumVersion'=>'snapshot-definition-sha256-v1','canonicalizationVersion'=>'snapshot-json-v1','excerptCharacters'=>512,
                 'counts'=>state.counts,'principal'=>run.Principal_Id__c,'orgId'=>run.Org_Id__c}});
@@ -325,7 +327,7 @@ public without sharing class MetadataSnapshotLifecycle {
     private static void check(Metadata_Snapshot_Run__c run,String stage,String jobId,String token) {
         Metadata_Snapshot_Control__c control=control(false);
         MetadataSnapshotCodec.require(!terminal(run) && run.Org_Id__c==UserInfo.getOrganizationId() && control.Active_Run__c==run.Id
-            && control.Fence__c==run.Fence__c && !control.Emergency_Stopped__c && run.Stage__c==stage && run.Job_Id__c==jobId
+            && control.Fence__c==run.Fence__c && !control.Emergency_Stopped__c && run.Stage__c==stage && MetadataEvidenceModel.sameAsyncJob(run.Job_Id__c,jobId)
             && !String.isBlank(run.Worker_Token__c) && run.Worker_Token__c==token && run.Policy_Digest__c==MetadataSnapshotCodec.digest(JSON.deserializeUntyped(control.Policy__c))
             && !expired(control,run),'SNAPSHOT_OWNERSHIP_LOST');
     }
@@ -357,7 +359,7 @@ public without sharing class MetadataSnapshotLifecycle {
     }
     public static void fail(Id runId,String jobId,String reason) {
         MetadataStorageBudget.lockOrg(); Metadata_Snapshot_Control__c control=control(true); Metadata_Snapshot_Run__c run=loadRun(runId);
-        if(terminal(run)||control.Active_Run__c!=run.Id||run.Job_Id__c!=jobId||run.Fence__c!=control.Fence__c) return;
+        if(terminal(run)||control.Active_Run__c!=run.Id||!MetadataEvidenceModel.sameAsyncJob(run.Job_Id__c,jobId)||run.Fence__c!=control.Fence__c) return;
         Savepoint before=Database.setSavepoint();
         try {
             run.Status__c='Incomplete'; run.Failure_Code__c=MetadataSnapshotCodec.failureCode(reason); run.Finished_At__c=System.now(); run.Cleanup_State__c='Pending'; save(run);
@@ -406,7 +408,7 @@ public without sharing class MetadataSnapshotLifecycle {
     }
     public static void scheduleCleanup(Id runId) {
         Metadata_Snapshot_Run__c run=loadRun(runId);
-        if(run.Status__c=='Incomplete'&&decode(run).policy.get('automaticFailedStagingCleanup')==true)
+        if(run.Status__c=='Incomplete'&&decode(run).policy().get('automaticFailedStagingCleanup')==true)
             System.enqueueJob(new MetadataSnapshotCleanup(runId,0));
     }
 }

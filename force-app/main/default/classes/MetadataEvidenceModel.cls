@@ -27,6 +27,13 @@ public class MetadataEvidenceModel {
     public static String digest(String value) {
         return EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(value))).toLowerCase();
     }
+    public static Boolean sameAsyncJob(String stored,String callback) {
+        if(String.isBlank(stored)||String.isBlank(callback)) return false;
+        try {
+            Id storedId=Id.valueOf(stored);
+            return storedId.getSObjectType()==AsyncApexJob.SObjectType&&storedId==Id.valueOf(callback);
+        } catch(StringException invalid) { return false; }
+    }
 
     public static String canonicalJson(Object value) {
         if (value instanceof Map<String,Object>) {

@@ -27,12 +27,12 @@ private class MetadataSnapshotLifecycleTest {
             try {
                 insert new Metadata_Snapshot_Run__c(Run_Key__c='forged',Org_Id__c=UserInfo.getOrganizationId(),Control__c=control.Id,Status__c='Completed');
                 System.assert(false,'Direct terminal Run insertion must be denied.');
-            } catch(DmlException expected) { System.assertEquals(StatusCode.FIELD_CUSTOM_VALIDATION_EXCEPTION,expected.getDmlStatusCode(0)); }
+            } catch(DmlException expected) { System.assertEquals('FIELD_CUSTOM_VALIDATION_EXCEPTION',expected.getDmlStatusCode(0)); }
             try {
                 insert new Metadata_Snapshot__c(Snapshot_Key__c='forged',Snapshot_Type__c='EnvironmentCompare',Status__c='Completed',
                     Format_Version__c=MetadataSnapshotCodec.VERSION,Org_Id__c=UserInfo.getOrganizationId());
                 System.assert(false,'A header without verified owned publication must be denied.');
-            } catch(DmlException expected) { System.assertEquals(StatusCode.FIELD_CUSTOM_VALIDATION_EXCEPTION,expected.getDmlStatusCode(0)); }
+            } catch(DmlException expected) { System.assertEquals('FIELD_CUSTOM_VALIDATION_EXCEPTION',expected.getDmlStatusCode(0)); }
             System.assertEquals(0,[SELECT COUNT() FROM Metadata_Snapshot_Run__c]);
             System.assertEquals(0,[SELECT COUNT() FROM Metadata_Snapshot__c]);
         }
@@ -58,7 +58,7 @@ private class MetadataSnapshotLifecycleTest {
                 insert new Metadata_Snapshot_Part__c(Part_Key__c='forged',Org_Id__c=UserInfo.getOrganizationId(),Part_Kind__c='Items',
                     Format_Version__c=MetadataSnapshotCodec.VERSION,Payload__c='[]');
                 System.assert(false,'Unowned raw storage must be denied.');
-            } catch(DmlException expected) { System.assertEquals(StatusCode.FIELD_CUSTOM_VALIDATION_EXCEPTION,expected.getDmlStatusCode(0)); }
+            } catch(DmlException expected) { System.assertEquals('FIELD_CUSTOM_VALIDATION_EXCEPTION',expected.getDmlStatusCode(0)); }
         }
     }
     @IsTest static void legacyWriteEntrypointCannotQueueOrPublish() {
@@ -77,6 +77,10 @@ private class MetadataSnapshotLifecycleTest {
             MetadataRetentionService.storageMaximumMb=5; MetadataRetentionService.storageUsedMb=3;
             System.assertEquals(true,MetadataRetentionService.canStoreEvidenceRecords(255,1024));
             System.assertEquals(false,MetadataRetentionService.canStoreEvidenceRecords(256,1024),'The new Control row is charged as well as the outstanding Snapshot reservation.');
+            MetadataSnapshotLifecycle.writing=true;
+            try { control.Reserved_KB__c=0; update control; }
+            finally { MetadataSnapshotLifecycle.writing=false; }
+            System.assertEquals(true,MetadataRetentionService.canStoreEvidenceRecords(256,1024),'Safety admission must read the current reservation, not a cached diagnostic value.');
             System.assertEquals(0,[SELECT COUNT() FROM Metadata_Snapshot_Run__c]);
         }
     }
@@ -91,13 +95,25 @@ private class MetadataSnapshotLifecycleTest {
             return response;
         }
     }
+    private class VisibilityProbe implements Queueable,Database.AllowsCallouts {
+        private Boolean setupVisible;
+        VisibilityProbe(Boolean setupVisible) { this.setupVisible=setupVisible; }
+        public void execute(QueueableContext context) {
+            try { new MetadataToolingApiClient().verifyMetadataAccess(); System.assert(false); }
+            catch(MetadataToolingApiClient.ToolingApiException expected) { System.assertEquals('TOOLING_VISIBILITY_UNVERIFIABLE',expected.getMessage()); }
+            System.assertEquals(setupVisible?2:1,Limits.getCallouts()); System.assertEquals(0,Limits.getDmlStatements());
+        }
+    }
     @IsTest static void principalVisibilityDoesNotBecomeEmptyCoverage() {
-        Test.setMock(HttpCalloutMock.class,new VisibilityMock(false));
-        try { new MetadataToolingApiClient().verifyMetadataAccess(); System.assert(false); }
-        catch(MetadataToolingApiClient.ToolingApiException expected) { System.assertEquals('TOOLING_VISIBILITY_UNVERIFIABLE',expected.getMessage()); }
-        Test.setMock(HttpCalloutMock.class,new VisibilityMock(true));
-        try { new MetadataToolingApiClient().verifyMetadataAccess(); System.assert(false); }
-        catch(MetadataToolingApiClient.ToolingApiException expected) { System.assertEquals('TOOLING_VISIBILITY_UNVERIFIABLE',expected.getMessage()); }
-        System.assertEquals(3,Limits.getCallouts()); System.assertEquals(0,Limits.getDmlStatements());
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            Test.setMock(HttpCalloutMock.class,new VisibilityMock(false));
+            Test.startTest(); System.enqueueJob(new VisibilityProbe(false)); Test.stopTest();
+        }
+    }
+    @IsTest static void nonQueryableKindDoesNotBecomeEmptyCoverage() {
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            Test.setMock(HttpCalloutMock.class,new VisibilityMock(true));
+            Test.startTest(); System.enqueueJob(new VisibilityProbe(true)); Test.stopTest();
+        }
     }
 }

@@ -9,7 +9,7 @@ public without sharing class MetadataSnapshotReader {
     }
     public static void requireOrg() {
         MetadataEvidenceAuthorization.requireViewer(); MetadataEvidenceAuthorization.visibleControl();
-        MetadataSnapshotCodec.require(MetadataEvidenceAuthorization.canReadFields(Schema.sObjectType.Metadata_Snapshot_Control__c.getDescribe(),
+        MetadataSnapshotCodec.require(MetadataEvidenceAuthorization.canReadFields(Schema.sObjectType.Metadata_Snapshot_Control__c,
             new List<String>{'Org_Id__c'}),'SNAPSHOT_RESTRICTED');
         String orgId=UserInfo.getOrganizationId();
         List<Metadata_Snapshot_Control__c> controls=[SELECT Id FROM Metadata_Snapshot_Control__c WHERE Org_Id__c=:orgId WITH USER_MODE];
@@ -18,7 +18,7 @@ public without sharing class MetadataSnapshotReader {
     public static View read(String key) {
         requireOrg();
         MetadataSnapshotCodec.require(!String.isBlank(key),'SNAPSHOT_SELECTION_REQUIRED');
-        MetadataSnapshotCodec.require(MetadataEvidenceAuthorization.canReadFields(Schema.sObjectType.Metadata_Snapshot__c.getDescribe(),
+        MetadataSnapshotCodec.require(MetadataEvidenceAuthorization.canReadFields(Schema.sObjectType.Metadata_Snapshot__c,
             new List<String>{'Snapshot_Key__c','Source_Org_Label__c','Status__c','Completed_On__c'}),'SNAPSHOT_RESTRICTED');
         List<Metadata_Snapshot__c> visible=[SELECT Id,Snapshot_Key__c,Source_Org_Label__c,Status__c,Completed_On__c
             FROM Metadata_Snapshot__c WHERE Snapshot_Key__c=:key WITH USER_MODE LIMIT 1];
@@ -81,7 +81,7 @@ public without sharing class MetadataSnapshotReader {
         if(target.restricted) return 'SNAPSHOT_RESTRICTED_COVERAGE';
         if(target.header.Coverage_Status__c!='Complete') return 'SNAPSHOT_UNKNOWN_COVERAGE';
         MetadataSnapshotLifecycle.State state=(MetadataSnapshotLifecycle.State)JSON.deserialize(target.header.Capture_Run__r.Continuation__c,MetadataSnapshotLifecycle.State.class);
-        Object configured=state.policy.get('maxReadinessAgeSeconds');
+        Object configured=state.policy().get('maxReadinessAgeSeconds');
         if(!(configured instanceof Integer) || (Integer)configured<1 || (Integer)configured>86400) return 'SNAPSHOT_FRESHNESS_POLICY_REQUIRED';
         if(target.header.Verified_At__c.addSeconds((Integer)configured)<System.now()) return 'SNAPSHOT_READINESS_EXPIRED';
         String orgId=UserInfo.getOrganizationId();
@@ -110,8 +110,8 @@ public without sharing class MetadataSnapshotReader {
     }
     public static void persist(AiMetadataCopilotModels.DeploymentCompareResponse response,View source,View target) {
         response.assessmentSaved=false;
-        if(!MetadataEvidenceAuthorization.canCreateFields(Schema.sObjectType.Deployment_Assessment__c.getDescribe(),
-            new List<String>{'Assessment_Key__c','Source_Environment__c','Target_Environment__c','Summary__c','Readiness_Score__c'})) {
+        if(!MetadataEvidenceAuthorization.canCreateFields(Schema.sObjectType.Deployment_Assessment__c,
+            new List<String>{'Assessment_Key__c','Source_Environment__c','Target_Environment__c','Summary__c','Readiness_Score__c','Severity__c'})) {
             response.blockerCodes.add('ASSESSMENT_PERSISTENCE_RESTRICTED'); return;
         }
         List<Object> entries=new List<Object>(); for(AiMetadataCopilotModels.DeploymentFindingRow row:response.findings) entries.add(row);

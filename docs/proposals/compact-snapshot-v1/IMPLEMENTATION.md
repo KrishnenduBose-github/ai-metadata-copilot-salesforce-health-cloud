@@ -1,6 +1,6 @@
 # Compact snapshot local implementation
 
-Status: local candidate implemented; Salesforce validation and activation OPEN.
+Status: Salesforce check-only validation PASS; NOT DEPLOYED; activation OPEN.
 Date: 8 November 2026. Starting commit: `dc2ec20`.
 
 The user answered Yes to approval of the compact snapshot design for application
@@ -17,6 +17,11 @@ record; implementation status is recorded here rather than rewriting its finding
   No existing object or legacy record format was deleted or rewritten. New Control
   metadata defaults disabled and paused. Two new unassigned permission sets grant
   safe header/control access without raw Part payload or worker-state access.
+  Check-only validation identified a Salesforce coupling rule: Sharing, Bulk API
+  and Streaming API capabilities must be enabled together. The generator now sets
+  all three true while retaining Private sharing. This does not grant ordinary
+  viewers object/field access to Parts or payloads; no permission assignment was
+  made. See the [CustomObject metadata reference](https://developer.salesforce.com/docs/platform/api-metadata/references/metadata-types-ref/v68.0).
 - Added a distinct Snapshot Lifecycle with bounded source enumeration, eight-source
   definition work units, full-definition checksums, authoritative owner resolution,
   separately versioned exception pins, re-enumeration and full raw revalidation.
@@ -41,7 +46,10 @@ record; implementation status is recorded here rather than rewriting its finding
   remain charged despite meter lag. Evidence Run/Generation headers are charged
   separately from remaining reserved Parts. No deletion credit is taken.
 - Added protected parent/Run/Part/assessment guards while retaining the existing
-  unconditional snapshot and assessment history guards. Normal Snapshot pause
+  unconditional snapshot and assessment immutability policy. History triggers now
+  attach update errors to Trigger.new and delete errors to Trigger.old, producing
+  controlled validation errors while continuing to reject all updates/deletions.
+  Normal Snapshot pause
   drains valid work; emergency stop fences it. Explicit administrator restart
   creates a fresh Run. No automatic capture retry exists.
 - Failed Snapshot staging cleanup is isolated from Evidence history. Its opt-in
@@ -69,7 +77,7 @@ record; implementation status is recorded here rather than rewriting its finding
 
 ## Concrete resource and compatibility behavior
 
-The implementation adds nine Apex classes including two test classes, below the
+The implementation adds ten Apex classes including three test classes, below the
 14-class allowance in the review forecast. The bound remains 512 sources and
 96 new rows / 192 KB estimated per capture. Actual packing is measured by the
 writer; it cannot exceed the admitted bound. Capture does not clone its final
@@ -119,8 +127,9 @@ operational readiness and deletion/deployment-safe claims.
 | Compact capacity arithmetic / escape checks | PASS locally: 18; estimates only |
 | Apex grammar parsing | PASS locally; not Salesforce compilation or type checking |
 | XML well-formedness / generated schema parity | PASS locally; not Metadata API feasibility validation |
-| New Apex regression cases | Written, NOT RUN in Salesforce; OPEN |
-| Salesforce compilation, CRUD/FLS/real personas, full lifecycle and concurrency | OPEN |
+| Salesforce compilation / check-only schema validation | PASS: exact 119-component package |
+| Full local Apex regression | PASS: 170 tests, zero failures; 3967/4726 locations covered (83.94%) |
+| Real CRUD/FLS personas, full live lifecycle and concurrency | OPEN; test fixtures and mocked callouts do not close these gates |
 | Measured storage, post-deployment inventory and maximum governor/response costs | OPEN |
 | Browser/screen reader/keyboard checks against candidate deployment | OPEN |
 | Isolated backup/restore and release sign-offs | OPEN |
@@ -129,8 +138,11 @@ The existing Apex tests that treated caller-provided lists or legacy Completed
 headers as verified snapshots now assert rejection. This is the approved safety
 contract change; it does not establish that positive live capture works. New Apex
 tests cover hashing, packing, malformed/forged writes, legacy rejection, disabled
-configuration and cross-writer reserve isolation. They remain unexecuted until
-Salesforce validation is authorized.
+configuration and cross-writer reserve isolation. Additional successful publication,
+raw-definition drift, stale-worker fencing, immutable headers/Parts, full-body
+comparison, atomic packed findings and insufficient-storage cases now execute in
+rolled-back Salesforce tests. This is not evidence of a live capture or of the
+real Named Credential principal's capabilities.
 
 The single-agent manual review checked standards and the approved specification.
 No subagents were launched by the code-review skill. Gate completion is not inferred
@@ -145,10 +157,25 @@ retrieval principal has these capabilities in this org.
 
 ## Next gate
 
-Authorize a **check-only Salesforce validation**, with full Apex tests, of the
-complete additive candidate against `metadata-copilot-new`. This must not deploy
-metadata or assign permissions, configure Controls, capture, refresh or clean data.
-Compilation/test failures are to be fixed locally before any deployment request.
+Check-only validation was authorized and completed in `metadata-copilot-new`.
+The full candidate passed as job `0Afaj00000qp6AHCAY`; the exact restricted package
+passed as job `0Afaj00000qp7fpCAA`. Both have checkOnly=true, 170 passing tests and
+zero component/test errors. See [validation evidence](salesforce-validation.json)
+and the [deployment manifest](../../../manifest/compact-snapshot-disabled-pilot.xml).
+
+The next gate is approval of a **disabled Developer Edition code/schema pilot**
+using that exact manifest. It contains 27 Apex classes, seven triggers, three new
+objects with 53 fields, 26 additive fields on existing objects, two unassigned
+permission-set definitions and the existing workspace LWC bundle. It excludes
+connections, environment custom metadata, applications and unrelated UI bundles.
+It has no destructive changes.
+
+Before any metadata deployment, separately authorize safely pausing the existing
+Evidence refresh: this package changes its self-indexed metadata inventory.
+Compatible published read-only results remain available. No new Snapshot Control,
+permission assignment, refresh, scheduling or cleanup is authorized by validation.
+After deployment, a fresh read-only Evidence capacity/inventory plan and explicit
+policy/refresh authorization are required; the previous plan cannot be reused.
 
 After validation, separately review a disabled code/schema deployment. Activation
 and capture still require fresh capacity/security evidence and explicit approval;
@@ -173,3 +200,19 @@ It records source fingerprints so the result can be tied to the checked files.
 The generator writes approved local metadata only. It performs no Salesforce calls.
 Review the changed-file inventory and local-validation.json in this directory before
 the next gate. The unrelated `graphify-out/` directory is excluded from this work.
+
+## Corrections proved by check-only validation
+
+- Coupled Sharing/Bulk/Streaming metadata flags corrected without weakening Private sharing or granting payload permissions.
+- Reserved identifier and Describe-result type errors corrected.
+- Persisted policy stored as JSON text; typed Run-state deserialization no longer contains unsupported Object-valued fields.
+- Fresh budget reads consolidated; diagnostics reuse a snapshot count only within the same user/DML epoch and skip impossible orphan tables when no global Snapshot Control exists.
+- Existing native job-ID normalization extracted and shared, preserving 15/18-character callback equivalence and rejecting stale callbacks.
+- Visibility preflight tests moved into isolated callout transactions. Persistence fixtures receive explicit six-field write grants only inside rolled-back tests; no real user gains privileges.
+- Existing history guards corrected to reject updates through the correct trigger context while preserving all immutability rules.
+
+Read-back after validation found zero new Snapshot objects in the live schema,
+no active Evidence Run, and the same published generation `a0Caj00002wCA1aEAG`.
+Legacy counts remain 189 Items, 521 Usage rows, 189 Component Versions and one
+Snapshot (900 total). No deployment, live capture, permission assignment or cleanup
+was performed. Backup/restore and all remaining release gates remain OPEN.

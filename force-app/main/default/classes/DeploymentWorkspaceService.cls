@@ -3,7 +3,7 @@ public with sharing class DeploymentWorkspaceService {
         MetadataEvidenceAuthorization.requireViewer();
         AiMetadataCopilotModels.DeploymentWorkspaceState result=new AiMetadataCopilotModels.DeploymentWorkspaceState();
         result.snapshots=new List<AiMetadataCopilotModels.SnapshotSummary>(); result.snapshotStorageReady=false; result.paused=true;
-        if(!MetadataEvidenceAuthorization.canReadFields(Schema.sObjectType.Metadata_Snapshot_Control__c.getDescribe(),
+        if(!MetadataEvidenceAuthorization.canReadFields(Schema.sObjectType.Metadata_Snapshot_Control__c,
             new List<String>{'Org_Id__c','Paused__c','Enabled__c','Emergency_Stopped__c','Active_Run__c'})) {
             result.setupMessage='Snapshot viewer permissions and explicit org sharing are required. Existing history is preserved.'; return result;
         }

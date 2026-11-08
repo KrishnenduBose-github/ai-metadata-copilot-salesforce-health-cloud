@@ -239,7 +239,9 @@ history, item, comparison and saved-assessment request, not just at capture time
 
 Headers/assessments use sharing and CRUD/FLS checks. Raw Part payloads and worker
 continuations are server-owned internals: no ordinary viewer read/edit FLS on payloads,
-no report/search/Bulk API entrypoint, no raw JSON response. A narrowly scoped internal
+no ordinary viewer report/search/Bulk payload access, no raw JSON response. Platform
+capabilities are coupled as recorded in IMPLEMENTATION.md; FLS/object permissions
+and Private sharing protect the payload. A narrowly scoped internal
 reader can load them only after authorizing the parent and Org, then projects DTOs
 using current source-type access and per-field/object visibility. This is an explicit
 privileged rendering design; it does not treat `without sharing` as permission to

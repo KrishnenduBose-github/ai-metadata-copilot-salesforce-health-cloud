@@ -1,14 +1,15 @@
 {
   "date": "2026-11-08",
   "baselineCommit": "dc2ec20",
-  "status": "LOCAL_CANDIDATE_SALESFORCE_VALIDATION_OPEN",
+  "status": "SALESFORCE_CHECK_ONLY_PASS_NOT_DEPLOYED",
   "authorization": {
     "localImplementation": true,
     "deployment": false,
     "activation": false,
     "capture": false,
     "cleanupExecution": false,
-    "subagents": false
+    "subagents": false,
+    "checkOnlyValidation": true
   },
   "checks": {
     "lwc": {
@@ -30,13 +31,13 @@
     },
     "apexGrammar": {
       "status": "PASS",
-      "files": 97,
+      "files": 98,
       "parser": "@apexdevtools/apex-parser 5.3.0",
       "errors": [],
       "salesforceCompilation": false,
       "typeChecking": false,
-      "checkedAtUTC": "2026-11-08T07:09:17.079Z",
-      "sourceDigest": "60033f454a30efbbf31140a4191e90387613d4427241934c0f395b4b2429d474",
+      "checkedAtUTC": "2026-11-08T08:43:14.920Z",
+      "sourceDigest": "826fcbc980f34b92c78d97810fffd310d3d2fb347bca37ed775a6692170440fc",
       "sourceDigests": {
         "force-app/main/default/classes/AiAgentActionService.cls": "d7dfb1d0ae91ad8a255c030a214da01c2c69121717e4e89f99ed9288b347ed17",
         "force-app/main/default/classes/AiGuardrailService.cls": "2cbc5dc6175de3b12c41fd20223052be8c52c7641f1df0fe401b82e9fc578820",
@@ -49,7 +50,7 @@
         "force-app/main/default/classes/DependencyGraphService.cls": "47fda98c8550432ba89fc99f13f6088ea6579a99a6a18655339e9221849abceb",
         "force-app/main/default/classes/DeploymentCompareQueueable.cls": "2d1358def4e2cdf4a00b7fbeb04d7a8d387206a28757a813e935e8080ebdc569",
         "force-app/main/default/classes/DeploymentRiskAssessmentService.cls": "a6ceb7367c54cec6c89442e3b4cf447a61460c9ddb681337ad7764503cf5a9b2",
-        "force-app/main/default/classes/DeploymentWorkspaceService.cls": "12f8617e8fdc2bed90241f3754b9359378c1b09b397885c49f0c909555abb75d",
+        "force-app/main/default/classes/DeploymentWorkspaceService.cls": "e25839f11b7cfc26bdbab8b39fd4cdc2db2cb4619ff1a8c4dfce5e516c105e58",
         "force-app/main/default/classes/DuplicateFlowScanner.cls": "d83a57d865264ba8ca4c9b1a333ad1c4c3581f641b56b24e38e15592c4789e68",
         "force-app/main/default/classes/EnvironmentSnapshotService.cls": "785791c788518d8a0cfb321de93c989b7866dcf4ff57122f72090e862c3a21d2",
         "force-app/main/default/classes/FieldAccessAuditService.cls": "c6c9c1e49e71ceb6d79a61020f992d650489b169dfe4d49ac3b1b96bd29754ef",
@@ -59,13 +60,13 @@
         "force-app/main/default/classes/MetadataDocumentationService.cls": "dfc248aa531b2f1f98a18b9d9503c13cebfb15344123fb9ff77dfbcbc3745be7",
         "force-app/main/default/classes/MetadataEvidenceAuthorization.cls": "8cee660b8479474575036d9762edb339e660eb48ac88543c19b90ed4082943f3",
         "force-app/main/default/classes/MetadataEvidenceBatch.cls": "9f0c98bb2167c359b29fe92b82f665691b3f0ebc776dcc935561fbb7209e932d",
-        "force-app/main/default/classes/MetadataEvidenceCapture.cls": "b4f06e1bdb21dfd2ac698e9b327d39e1e283e8d6011f4ecf8c7dfedd832dd02d",
+        "force-app/main/default/classes/MetadataEvidenceCapture.cls": "702726dabe9231291f3c3bc9ffc325b9f90db3aca4794ebeeb539a0ec055b1f6",
         "force-app/main/default/classes/MetadataEvidenceCoverage.cls": "f5a77c538c7c5ca0fcde3726e4989b5e5e25e67e51f78c5a2330f676cb33ef8d",
         "force-app/main/default/classes/MetadataEvidenceCoverageTest.cls": "da8483f58046dcf4cbb89167d07f7f0364e67675b348fda5b8acc5752efb93c0",
         "force-app/main/default/classes/MetadataEvidenceGraph.cls": "8528d9e5ba2999255397aa0c1ac4e22196016bd4622ac446543f6a67bca499f7",
         "force-app/main/default/classes/MetadataEvidenceGuard.cls": "957f4a86c0de54cf0ddc3f234625a4afd116b5572bec0ea29f123e5a60ceca1d",
         "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls": "6805242e73177004e4429461d3afd02e1824409b1af7d52676548e2717ad5c22",
-        "force-app/main/default/classes/MetadataEvidenceModel.cls": "8aac7ca60eec366ad7005b64c80fa736c0e53706c839842c952ce1531627a5c3",
+        "force-app/main/default/classes/MetadataEvidenceModel.cls": "bd84a413c7f3f301630005c7b7f8201567a1f8b7f9eb4e8df15608472a882666",
         "force-app/main/default/classes/MetadataEvidenceModelTest.cls": "20d23ac3a88541125adc64d52c049bda6a0c10f9e250fe3fa6954f134ee11a8c",
         "force-app/main/default/classes/MetadataEvidenceMonitor.cls": "7b898985ac81c55d3af4130b6564c44ec1f448207ce53521d56097330c53e883",
         "force-app/main/default/classes/MetadataEvidencePacking.cls": "5c4d1531a818179b6dc27e87777932e5119889937d67d25584796dbbd11b333f",
@@ -78,7 +79,7 @@
         "force-app/main/default/classes/MetadataExplainabilityService.cls": "730c7ce4e86903d11d28c7044f0f7c05512f01aff3c0532544dd96b1b8880938",
         "force-app/main/default/classes/MetadataExtractionOrchestrator.cls": "5d537dae6d4cb0a045fbb27ccfb7856c135b9db9cd43678aa008cfa321f6de62",
         "force-app/main/default/classes/MetadataExtractionService.cls": "c84f938236cd664e75987c375a46cec6d7a54a095283ca764caf862bed897367",
-        "force-app/main/default/classes/MetadataHealthService.cls": "39546c19368a9e5518d6d8fd0532d422714114c8fb3163cfae07cb5c91f6cdee",
+        "force-app/main/default/classes/MetadataHealthService.cls": "c9b4ca0c0b99217de0967906574de79bca3f2e4664808ebeb4ce3aec6b3a5aa1",
         "force-app/main/default/classes/MetadataImpactAnalysisService.cls": "782c758b30fb789098d797830d17aefbec919604ba7283bae7a5af55c4ff2665",
         "force-app/main/default/classes/MetadataIndexerService.cls": "213cdc55b3999f0ee7914b05922dfea3fac90d8329ad0d5d5730bee1aa196e69",
         "force-app/main/default/classes/MetadataLogger.cls": "a2dadecef78ad1443122966eea4d11b9f4b2fccf878d2343bbee24018387ef6d",
@@ -86,19 +87,20 @@
         "force-app/main/default/classes/MetadataNavigatorController.cls": "a68fe6d58707a16f1166860490b23586e61fedf647620ce47df2a2d962617e11",
         "force-app/main/default/classes/MetadataNormalizationService.cls": "7bf93bd23e3512a5cdd7ed3af291ee2e9b8e2da5fdeac759e5732033ddc3871a",
         "force-app/main/default/classes/MetadataRefreshQueueable.cls": "52a1fb561a74c5baab7e89bf545f6ec82204c37adce2a1807b31c6763ed804b3",
-        "force-app/main/default/classes/MetadataRetentionService.cls": "44ef97c4bb22cd7465dac26ddf9981211e8604edfe20253dbc1241d68b0c7997",
+        "force-app/main/default/classes/MetadataRetentionService.cls": "df1dad0b709f252743e8e58e3c7c110745ee11e54bf9410d238b3d5a31874447",
         "force-app/main/default/classes/MetadataSearchService.cls": "3e3e9918b4551f13abd2ca72818e215ddafb80d061a58bb5b7d62530b64291f6",
         "force-app/main/default/classes/MetadataSnapshotBatch.cls": "e6945e81323407b566d9288a365c36e2f6403e0330b1e51fecf981fb6f38dc89",
         "force-app/main/default/classes/MetadataSnapshotCleanup.cls": "d999f837d574cf2e85e1f65023542beccca1b458bb640712f090de7ba06cd9cc",
         "force-app/main/default/classes/MetadataSnapshotCodec.cls": "dd52cd2c59e2fd9007119779a2bf4262324cc42709b9282046d76638000b3e90",
         "force-app/main/default/classes/MetadataSnapshotCodecTest.cls": "1880113ce2c6bfb4629b65c7fc50bbfe12635f7b5918b25f84c4ecb3660d324d",
         "force-app/main/default/classes/MetadataSnapshotGuard.cls": "f6a24c73591cbae1d44d4449a76031d84c0299db8d903b0eb3fc696199413b37",
-        "force-app/main/default/classes/MetadataSnapshotLifecycle.cls": "3d13bef87a13bf1d891ed72283a1b8d82c490a6b4ebf6bbac60143d77d5737c6",
-        "force-app/main/default/classes/MetadataSnapshotLifecycleTest.cls": "6fc4f3ba5a6ec517ad5c007d4393209e713cfb4e0b593a86424ba5ec2513b23c",
-        "force-app/main/default/classes/MetadataSnapshotReader.cls": "1cca7f60610fc6436eff4661233e7579c0a275cc9561174d11715dfcf7bd67c8",
+        "force-app/main/default/classes/MetadataSnapshotLifecycle.cls": "75775cc9c507c80bfd3d64b2afb7775068a154462cd71a7ab10bd5b873f1fbc5",
+        "force-app/main/default/classes/MetadataSnapshotLifecycleTest.cls": "4bb538be4dfde2b018e3623f3d7b4d87c2c18377c6de6c45705c5391f0005a89",
+        "force-app/main/default/classes/MetadataSnapshotReader.cls": "917ce3b7e549bbbea053cfcca8bf9533638eb1bb3bd59d3f610af02c671f29d9",
         "force-app/main/default/classes/MetadataSnapshotService.cls": "40a4805aa0581a04bada1fb4ff130e65aa78153539818120f87c9af18ccfc0a1",
-        "force-app/main/default/classes/MetadataStorageBudget.cls": "c999da1463d42ab1cfdd3b673605872fdf3d539da4f166c66d4c92e6b772270b",
-        "force-app/main/default/classes/MetadataStorageSafetyTest.cls": "6653a8db512cbcd87b53843d0d4bc58b6861a84116ddcd5edbc94b194fb92d14",
+        "force-app/main/default/classes/MetadataSnapshotStagesTest.cls": "65febf98f5a9e2e5f0941af7f298efc12b7d27e068307e182a6a8f2032d1b9e3",
+        "force-app/main/default/classes/MetadataStorageBudget.cls": "2045f7c13b63a907c2f60367daabc9f94f20d19698c104aa0e303b3c13a61fd6",
+        "force-app/main/default/classes/MetadataStorageSafetyTest.cls": "5425a037fbe83f4fd73d2a1b2bf1e4b3b1a6fa3b64bb592baa75cce4a6998c96",
         "force-app/main/default/classes/MetadataStorageUtility.cls": "f9f7d395905c369615b911924d46aa06557b00edabab24fc247725f15dd786c5",
         "force-app/main/default/classes/MetadataTargetOption.cls": "fb2005af873600b0ca7027ea66a27e986de1555513c10a7dba5ce8b31aa442e1",
         "force-app/main/default/classes/MetadataTargetPage.cls": "d1e883c0a9cdb0afbd5499fc540ebb622cb7718c3d846da9160ba5b0699284ff",
@@ -118,7 +120,7 @@
         "force-app/main/default/classes/SharingRiskService.cls": "3b03d574ada22f8371dc3fbb972df5cf124c55b7f8727387efaebd6037c934be",
         "force-app/main/default/classes/TriggerRiskScanner.cls": "b99a9171e8b444d797f21ad54ca56d47f8817ed76a6424820b744797276202ca",
         "force-app/main/default/classes/UnusedMetadataScanner.cls": "f599c0d69b105c65eab5932263e0a0fc80ba9cf810e545bbd9e5fd2ed350d61c",
-        "force-app/main/default/triggers/DeploymentAssessmentHistoryGuard.trigger": "ff6cf6ea364046fedda908a21850e5b4743f6595fa74dbf4877d036a6afe940f",
+        "force-app/main/default/triggers/DeploymentAssessmentHistoryGuard.trigger": "ca4116f7c38b977f1f8716476909221daf75f43054917b033db8cb3cdd9bfa87",
         "force-app/main/default/triggers/DeploymentFindingHistoryGuard.trigger": "ff77d2a10db829294b6aa2f4f87e26ee66911602d861ccb3a8168bf9e09f808c",
         "force-app/main/default/triggers/ImpactAssessmentHistoryGuard.trigger": "22c5cfc00bc47b2d1624f849dbac966841e1637af9ad18967ed98eba78d264f4",
         "force-app/main/default/triggers/MetadataComponentVersionHistoryGuard.trigger": "07ce1396a3022fea89b80db25b8f4423af0f148f5bc0d599e78e288b50067306",
@@ -130,7 +132,7 @@
         "force-app/main/default/triggers/MetadataItemHistoryGuard.trigger": "9efd4811c5bfdf860bf0e649f6481017eea3a586850d01e27faacc44fe023463",
         "force-app/main/default/triggers/MetadataSnapshotAssessmentGuard.trigger": "21189f05739edb7cad2fe9280adf3ae44124f4ecb47fa31372b9fe0cdd7375b7",
         "force-app/main/default/triggers/MetadataSnapshotControlGuard.trigger": "1e334013df997d7771b775f30e1e402643c0a40ee009eb02000e69eb86077d96",
-        "force-app/main/default/triggers/MetadataSnapshotHistoryGuard.trigger": "49fd3e6b9ca27847e923a886cb3680422d638be5ae941758f3d6c0e4c41b017d",
+        "force-app/main/default/triggers/MetadataSnapshotHistoryGuard.trigger": "4c573223a2700eaa6f2844b7eb656778397c62d24e8969ffc111069c5c882610",
         "force-app/main/default/triggers/MetadataSnapshotPartGuard.trigger": "9e443429980b11aec872156343e28a78833175dc98d861dbed962b7b255feeed",
         "force-app/main/default/triggers/MetadataSnapshotPublicationGuard.trigger": "0b8f9a0def8d032c3c9851f5e8a3a01946f2090c3ac64181c5037422511acd4c",
         "force-app/main/default/triggers/MetadataSnapshotRunGuard.trigger": "82028b85cc57a49eb001350239977e8cdb31d90ddb82f80c868e7a7abca6beb1",
@@ -146,24 +148,39 @@
     },
     "xmlWellFormedness": {
       "status": "PASS",
-      "files": 404,
-      "metadataApiValidation": false
+      "files": 405,
+      "metadataApiValidation": true,
+      "metadataApiJob": "0Afaj00000qp7fpCAA"
     },
     "whitespace": {
       "status": "PASS",
       "command": "git -c core.whitespace=cr-at-eol diff --check"
     },
     "newApexTests": {
-      "status": "OPEN",
-      "classes": 2,
-      "testMethodsWritten": 11,
-      "executed": false
+      "status": "PASS",
+      "classes": 3,
+      "newTestMethods": 20,
+      "additionalExistingTestMethod": 1,
+      "executed": true,
+      "mockedSourceCalls": true
     },
     "salesforceCompilation": {
-      "status": "OPEN"
+      "status": "PASS",
+      "jobId": "0Afaj00000qp7fpCAA",
+      "checkOnly": true,
+      "components": 119,
+      "applicationSourceSha256": "125120e354939b6a1e52cc0163aad1a5d9000caa74f2a786a8c82371b005c1fc"
     },
     "fullApexRegression": {
-      "status": "OPEN"
+      "status": "PASS",
+      "tests": 170,
+      "failed": 0,
+      "coverage": {
+        "covered": 3967,
+        "total": 4726,
+        "percent": 83.94
+      },
+      "jobId": "0Afaj00000qp7fpCAA"
     },
     "actualCapacityAndPostDeploymentInventory": {
       "status": "OPEN"
@@ -188,6 +205,13 @@
     },
     "releaseSignoffs": {
       "status": "OPEN"
+    },
+    "schemaFeasibility": {
+      "status": "PASS",
+      "objects": 3,
+      "fields": 79,
+      "jobId": "0Afaj00000qp7fpCAA",
+      "indexSelectivityAndCapacity": "OPEN"
     }
   },
   "manualReview": {
@@ -204,5 +228,5 @@
       "Both captures and optional writers preserve the shared reserve and charged high-water floor."
     ]
   },
-  "nextAction": "Separate authorization for check-only Salesforce compilation and full Apex tests; no metadata deployment or activation."
+  "nextAction": "Review exact manifest and authorize safe Evidence pause followed by disabled Developer Edition code/schema deployment; no activation or capture."
 }

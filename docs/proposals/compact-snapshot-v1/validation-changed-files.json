@@ -1,0 +1,33 @@
+{
+  "baselineCommit": "18c5b69",
+  "files": [
+    "docs/proposals/compact-snapshot-v1/IMPLEMENTATION.md",
+    "docs/proposals/compact-snapshot-v1/REVIEW.md",
+    "docs/proposals/compact-snapshot-v1/local-validation.json",
+    "docs/proposals/compact-snapshot-v1/salesforce-validation.json",
+    "docs/proposals/compact-snapshot-v1/schema.json",
+    "docs/proposals/compact-snapshot-v1/validation-changed-files.json",
+    "force-app/main/default/classes/DeploymentWorkspaceService.cls",
+    "force-app/main/default/classes/MetadataEvidenceCapture.cls",
+    "force-app/main/default/classes/MetadataEvidenceModel.cls",
+    "force-app/main/default/classes/MetadataHealthService.cls",
+    "force-app/main/default/classes/MetadataRetentionService.cls",
+    "force-app/main/default/classes/MetadataSnapshotLifecycle.cls",
+    "force-app/main/default/classes/MetadataSnapshotLifecycleTest.cls",
+    "force-app/main/default/classes/MetadataSnapshotReader.cls",
+    "force-app/main/default/classes/MetadataSnapshotStagesTest.cls",
+    "force-app/main/default/classes/MetadataSnapshotStagesTest.cls-meta.xml",
+    "force-app/main/default/classes/MetadataStorageBudget.cls",
+    "force-app/main/default/classes/MetadataStorageSafetyTest.cls",
+    "force-app/main/default/objects/Metadata_Snapshot_Control__c/Metadata_Snapshot_Control__c.object-meta.xml",
+    "force-app/main/default/objects/Metadata_Snapshot_Part__c/Metadata_Snapshot_Part__c.object-meta.xml",
+    "force-app/main/default/objects/Metadata_Snapshot_Run__c/Metadata_Snapshot_Run__c.object-meta.xml",
+    "force-app/main/default/triggers/DeploymentAssessmentHistoryGuard.trigger",
+    "force-app/main/default/triggers/MetadataSnapshotHistoryGuard.trigger",
+    "manifest/compact-snapshot-disabled-pilot.xml",
+    "scripts/check-compact-snapshot-local.mjs"
+  ],
+  "excludedUnrelated": [
+    "graphify-out/"
+  ]
+}
