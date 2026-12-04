@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 const MAX_CHARACTERS = 60000;
+const SOURCES_PER_TRANSACTION = 16;
 const isDigest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 function requireCondition(condition, message) { if (!condition) throw new Error(message); }
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
@@ -32,6 +33,45 @@ function group(groups, key, entryKey, length) {
     if (!groups.has(key)) groups.set(key, new Map());
     requireCondition(!groups.get(key).has(entryKey), 'Duplicate logical entry in a packed stream.');
     groups.get(key).set(entryKey, length);
+}
+
+// The Salesforce reader can return a verified prefix when it reaches its callout budget.
+export async function collectPackedPlan(readBatch) {
+    const first = await readBatch(0, SOURCES_PER_TRANSACTION);
+    const total = first.sourceCount;
+    requireCondition(Number.isInteger(total) && total >= 0 && total <= 512, 'Invalid inventory count.');
+    const windowKeys = ['inventoryRoot', 'catalogRoot', 'policyDigest', 'controlPolicyDigest'];
+    function verifyBatch(batch, offset, limit) {
+        requireCondition(batch.dml === 0 && batch.model === 'packed-staging-proposal-v1', 'Planner is not the approved read-only model.');
+        requireCondition(batch.sourceCount === total, 'Source count changed during planning.');
+        for (const key of windowKeys) requireCondition(isDigest(batch[key]) && batch[key] === first[key], `Source window changed: ${key}.`);
+        requireCondition(Array.isArray(batch.metrics) && batch.metrics.length <= Math.min(limit, total - offset)
+            && (batch.metrics.length > 0 || total === offset)
+            && batch.metrics.every((source, index) => source.position === offset + index), 'Planner returned an incomplete or invalid source range.');
+    }
+    verifyBatch(first, 0, SOURCES_PER_TRANSACTION);
+    const reports = [first];
+    const windows = [[first.metrics.length, Math.min(total, SOURCES_PER_TRANSACTION)]];
+    for (let start = SOURCES_PER_TRANSACTION; start < total; start += SOURCES_PER_TRANSACTION) {
+        windows.push([start, Math.min(total, start + SOURCES_PER_TRANSACTION)]);
+    }
+    let next = 0, stopped = false;
+    const outcomes = await Promise.allSettled(Array.from({ length: 2 }, async () => {
+        try {
+            while (!stopped && next < windows.length) {
+                let [offset, end] = windows[next++];
+                while (!stopped && offset < end) {
+                    const batch = await readBatch(offset, end - offset);
+                    verifyBatch(batch, offset, end - offset);
+                    reports.push(batch);
+                    offset += batch.metrics.length;
+                }
+            }
+        } catch (error) { stopped = true; throw error; }
+    }));
+    const failure = outcomes.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
+    return buildPackedPlan(reports);
 }
 
 export function buildPackedPlan(reports, { rowCap = 400, extraRows = 20 } = {}) {
@@ -121,9 +161,10 @@ export function buildPackedPlan(reports, { rowCap = 400, extraRows = 20 } = {}) 
     };
     const countedRows = Object.values(rows).reduce((a, b) => a + b, 0);
     const verifiedRows = rows.finalItems + rows.nameIndexes + rows.incomingIndexes + rows.coverage + rows.sourceVerification + rows.verificationAndPolicyAllowance + extraRows;
-    const stateCharacters = 4096 + verifiedRows * 134 + 1;
+    // Each receipt retains two full 32-byte SHA-256 values in one Base64 stream.
+    const stateCharacters = 4096 + 4 * Math.ceil(verifiedRows * 64 / 3);
     return {
-        status: 'COMPLETE_READ_ONLY_PLAN', model: baseline.model, identityVersion: baseline.identityVersion,
+        status: 'COMPLETE_READ_ONLY_PLAN', model: 'packed-staging-proposal-v2', identityVersion: baseline.identityVersion,
         sourceCount: baseline.sourceCount, counts: baseline.counts, identities: identities.size,
         excluded, observations: observationCount, relationships: relationshipCount, incomingIndexEntries, ambiguousCandidateEdges,
         inventoryRoot: baseline.inventoryRoot, catalogRoot: baseline.catalogRoot, policyDigest: baseline.policyDigest,
@@ -131,6 +172,7 @@ export function buildPackedPlan(reports, { rowCap = 400, extraRows = 20 } = {}) 
         definitionRoot: createHash('sha256').update(JSON.stringify([...sources.values()].map(source => `${source.source}:${source.definitionDigest}`).sort(compare))).digest('hex'),
         rows, countedRows, extraRows, admittedRows: countedRows + extraRows,
         estimatedKB: (countedRows + extraRows) * 2, rowCap,
+        verificationReceiptFormat: 'sha256-pairs-base64-v1', verifiedPartAllowance: verifiedRows,
         stateCharacters, fitsStateBudget: stateCharacters <= 30000,
         fitsCandidateBudget: countedRows + extraRows <= rowCap && stateCharacters <= 30000,
         readyForActivation: false,

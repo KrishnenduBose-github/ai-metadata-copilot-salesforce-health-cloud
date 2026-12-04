@@ -1,0 +1,34 @@
+{
+  "directory": "D:\\Salesforce Metadata Navigator MVP\\.sf\\packed-evidence-plan\\2026-11-11T06-41-31-508Z",
+  "status": "COMPLETE_READ_ONLY_PLAN",
+  "sourceCount": 381,
+  "counts": {
+    "CustomField": 294,
+    "Flow": 1,
+    "ApexClass": 86
+  },
+  "excluded": 2,
+  "admittedRows": 342,
+  "estimatedKB": 684,
+  "stateCharacters": 22188,
+  "rowCap": 400,
+  "fitsCandidateBudget": true,
+  "fitsStateBudget": true,
+  "verificationReceiptFormat": "sha256-pairs-base64-v1",
+  "policyDigest": "e6354cbc842800f93d74aeba8cd149b0a3cebbf305762d931e048253e4a4a0b2",
+  "controlPolicyDigest": "054080b9af0bfffff9fdfed683c42ba06b48a119e3741a49ca07fdec192db546",
+  "inventoryRoot": "c1e2a50d861b2482f9060644880f7de72a91e3cf434eb4587b15b7d6bc093ed2",
+  "catalogRoot": "ea171a415e557acc9a05d8d1f412ce3d5f7a6e4a17d3270fbab00e5523ccb13a",
+  "definitionRoot": "49e8e67f38b3e4326ea9e4a2997ed5859bc0a02bc3172f7ba4c46f1be6a13690",
+  "transactions": 29,
+  "callouts": 2563.0,
+  "allTransactionsDmlZero": true,
+  "readyForActivation": false,
+  "policyInstalled": false,
+  "limitations": [
+    "Read-only forecast; a complete live capture has not verified runtime consumption.",
+    "Replan after deploying any new metadata.",
+    "Native capacity/reserve admission is a separate gate.",
+    "Snapshot comparison storage is not included."
+  ]
+}

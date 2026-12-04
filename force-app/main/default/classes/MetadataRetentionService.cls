@@ -20,6 +20,7 @@ public with sharing class MetadataRetentionService {
         public Decimal reserveKb=0;
         public Decimal reservedKb=0;
         public Decimal accountedKb=0;
+        public Boolean preparationActive=false;
     }
 
     public RetentionResult cleanupBeforeRefresh() {
@@ -56,6 +57,7 @@ public with sharing class MetadataRetentionService {
         return fits(recordCount,MetadataEvidenceCapture.storagePolicy(false),false);
     }
     private static Boolean fits(Integer recordCount,CapacityPolicy policy,Boolean includeSnapshot) {
+        if(policy.preparationActive&&!MetadataRefreshPreparation.internalWrite()&&!MetadataRefreshPreparation.startingCapture()) return false;
         if (recordCount == null || recordCount < 0) {
             throw new IllegalArgumentException('A nonnegative record count is required.');
         }

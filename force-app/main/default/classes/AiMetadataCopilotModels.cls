@@ -199,6 +199,8 @@ public with sharing class AiMetadataCopilotModels {
         @AuraEnabled public Datetime lastVerifiedAt;
         @AuraEnabled public DeploymentCaptureResponse activeRun;
         @AuraEnabled public Boolean snapshotStorageReady;
+        @AuraEnabled public Boolean snapshotRestartReady;
+        @AuraEnabled public String captureBlockerCode;
         @AuraEnabled public String setupMessage;
         @AuraEnabled public List<SnapshotSummary> snapshots;
     }

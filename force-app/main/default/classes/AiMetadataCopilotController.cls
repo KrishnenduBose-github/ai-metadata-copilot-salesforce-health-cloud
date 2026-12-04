@@ -22,6 +22,8 @@ public with sharing class AiMetadataCopilotController {
     @AuraEnabled
     public static List<MetadataUsageEvidence.RunStatus> getEvidenceHistory() { return MetadataUsageEvidence.history(); }
     @AuraEnabled
+    public static void cancelRefreshPreparation() { MetadataRefreshPreparation.cancel(); }
+    @AuraEnabled
     public static void pauseEvidence() { MetadataUsageEvidence.pause(); }
     @AuraEnabled
     public static void recoverExpiredEvidenceRun() { MetadataUsageEvidence.recoverExpiredRun(); }

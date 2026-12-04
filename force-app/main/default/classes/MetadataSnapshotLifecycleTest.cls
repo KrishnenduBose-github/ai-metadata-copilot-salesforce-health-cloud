@@ -6,8 +6,19 @@ private class MetadataSnapshotLifecycleTest {
         insert new List<PermissionSetAssignment>{
             new PermissionSetAssignment(AssigneeId=actor.Id,PermissionSetId=[SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Snapshot_Viewer'].Id),
             new PermissionSetAssignment(AssigneeId=actor.Id,PermissionSetId=[SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Snapshot_Admin'].Id)};
+        User reader=actor.clone(false,false,false,false);
+        reader.LastName='SnapshotReadOnlyTestActor';
+        reader.Username='viewer-'+actor.Username;
+        insert reader;
+        insert new List<PermissionSetAssignment>{
+            new PermissionSetAssignment(AssigneeId=reader.Id,PermissionSetId=[SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Evidence_Viewer'].Id),
+            new PermissionSetAssignment(AssigneeId=reader.Id,PermissionSetId=[SELECT Id FROM PermissionSet WHERE Name='AI_Metadata_Snapshot_Viewer'].Id)};
     }
     private static Metadata_Snapshot_Control__c configuration() {
+        if(MetadataRetentionService.storageMaximumMb==null) {
+            MetadataRetentionService.storageMaximumMb=2*storageReadingKb()/1024+10;
+            MetadataRetentionService.storageUsedMb=storageReadingKb()/1024;
+        }
         Metadata_Snapshot_Control__c control=new Metadata_Snapshot_Control__c(Org_Id__c=UserInfo.getOrganizationId(),
             Storage_Reserve_KB__c=1024,Heartbeat_Timeout_Seconds__c=600,Queue_Timeout_Seconds__c=3600,
             Policy_Version__c='unit-test-only',Policy__c='{"format":"snapshot-packed-v1","maxSources":512,"rowBudget":96}');
@@ -19,6 +30,106 @@ private class MetadataSnapshotLifecycleTest {
             control=[SELECT Enabled__c,Paused__c FROM Metadata_Snapshot_Control__c WHERE Id=:control.Id];
             System.assertEquals(false,control.Enabled__c); System.assertEquals(true,control.Paused__c);
             System.assertEquals(0,[SELECT COUNT() FROM Metadata_Snapshot_Run__c]);
+        }
+    }
+    @IsTest static void enabledWorkspaceRequiresAnUnusedStorageReading() {
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            configureAdmission(false);
+            AiMetadataCopilotModels.DeploymentWorkspaceState state=AiMetadataCopilotController.getDeploymentWorkspaceState();
+            System.assertEquals(false,state.snapshotStorageReady,'Enabling capture must not bypass the measurement gate.');
+            System.assertEquals('SNAPSHOT_STORAGE_MEASUREMENT_REQUIRED',state.captureBlockerCode);
+            try {
+                AiMetadataCopilotController.requestDeploymentCaptureV1('Unmeasured');
+                System.assert(false,'Direct capture must also require a reading.');
+            } catch(MetadataSnapshotCodec.SnapshotException expected) {
+                System.assertEquals('SNAPSHOT_STORAGE_MEASUREMENT_REQUIRED',expected.getMessage());
+            }
+        }
+    }
+    private static Metadata_Evidence_Control__c configureAdmission(Boolean paused) {
+        MetadataRetentionService.storageUsedMb=storageReadingKb()/1024;
+        MetadataRetentionService.storageMaximumMb=2*MetadataRetentionService.storageUsedMb+10;
+        Metadata_Evidence_Control__c ledger=new Metadata_Evidence_Control__c(Org_Id__c=UserInfo.getOrganizationId(),
+            Enabled__c=false,Paused__c=true,Storage_Reserve_KB__c=1024,Reserved_KB__c=0);
+        insert ledger;
+        Metadata_Snapshot_Control__c control=configuration();
+        control.Enabled__c=true; control.Paused__c=paused; update control;
+        return ledger;
+    }
+    private static Decimal storageReadingKb() {
+        System.OrgLimit storage=OrgLimits.getMap().get('DataStorageMB');
+        return Math.max(3,storage.getValue())*1024;
+    }
+    private static void setEvidenceReservation(Metadata_Evidence_Control__c ledger,Decimal reservedKb) {
+        MetadataEvidenceCapture.writing=true;
+        try { ledger.Reserved_KB__c=reservedKb; update ledger; }
+        finally { MetadataEvidenceCapture.writing=false; }
+    }
+    @IsTest static void aCompetingReservationBlocksCaptureWithoutSpendingTheReading() {
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            Metadata_Evidence_Control__c ledger=configureAdmission(false);
+            MetadataStorageBudget.recordMeasuredFloor(storageReadingKb());
+            System.assertEquals(true,AiMetadataCopilotController.getDeploymentWorkspaceState().snapshotStorageReady);
+            setEvidenceReservation(ledger,(MetadataRetentionService.storageMaximumMb - MetadataRetentionService.storageUsedMb)*1024 - 100);
+            System.assertEquals('SNAPSHOT_STORAGE_BLOCKED',AiMetadataCopilotController.getDeploymentWorkspaceState().captureBlockerCode);
+            try {
+                AiMetadataCopilotController.requestDeploymentCaptureV1('Competing reservation');
+                System.assert(false,'Direct capture must recheck current reservations.');
+            } catch(MetadataSnapshotCodec.SnapshotException expected) {
+                System.assertEquals('SNAPSHOT_STORAGE_BLOCKED',expected.getMessage());
+            }
+            setEvidenceReservation(ledger,0);
+            System.assertEquals(true,AiMetadataCopilotController.getDeploymentWorkspaceState().snapshotStorageReady,
+                'A blocked request must leave the reading available.');
+        }
+    }
+    @IsTest static void oneReadingQueuesOneRunAndCannotRestartAfterFailure() {
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            configureAdmission(false);
+            MetadataStorageBudget.recordMeasuredFloor(storageReadingKb());
+            AiMetadataCopilotModels.DeploymentCaptureResponse first=AiMetadataCopilotController.requestDeploymentCaptureV1('Baseline');
+            AiMetadataCopilotModels.DeploymentCaptureResponse second=AiMetadataCopilotController.requestDeploymentCaptureV1('Duplicate');
+            System.assertEquals('Queued',first.state);
+            System.assertEquals(first.runId,second.runId);
+            System.assertEquals(true,second.joinedExistingRun);
+            System.assertEquals('SNAPSHOT_CAPTURE_ACTIVE',AiMetadataCopilotController.getDeploymentWorkspaceState().captureBlockerCode);
+            AiMetadataCopilotController.pauseDeploymentCaptureV1(true);
+            System.assertEquals('Incomplete',AiMetadataCopilotController.getDeploymentCaptureStatusV1(first.runId).state);
+            System.assertEquals('SNAPSHOT_STORAGE_MEASUREMENT_REQUIRED',AiMetadataCopilotController.getDeploymentWorkspaceState().captureBlockerCode);
+            try {
+                AiMetadataCopilotController.restartDeploymentCaptureV1('Fresh');
+                System.assert(false,'Restart must require a new reading.');
+            } catch(MetadataSnapshotCodec.SnapshotException expected) {
+                System.assertEquals('SNAPSHOT_STORAGE_MEASUREMENT_REQUIRED',expected.getMessage());
+            }
+        }
+    }
+    @IsTest static void aRolledBackQueueRestoresTheReadingAndPause() {
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            configureAdmission(true);
+            MetadataStorageBudget.recordMeasuredFloor(storageReadingKb());
+            AiMetadataCopilotModels.DeploymentWorkspaceState paused=AiMetadataCopilotController.getDeploymentWorkspaceState();
+            System.assertEquals('SNAPSHOT_PAUSED',paused.captureBlockerCode);
+            System.assertEquals(true,paused.snapshotRestartReady);
+            Savepoint before=Database.setSavepoint();
+            AiMetadataCopilotModels.DeploymentCaptureResponse restarted=AiMetadataCopilotController.restartDeploymentCaptureV1('Fresh');
+            System.assertEquals('Queued',restarted.state);
+            Database.rollback(before);
+            AiMetadataCopilotModels.DeploymentWorkspaceState restored=AiMetadataCopilotController.getDeploymentWorkspaceState();
+            System.assertEquals('SNAPSHOT_PAUSED',restored.captureBlockerCode);
+            System.assertEquals(true,restored.snapshotRestartReady);
+            System.assertEquals(null,restored.activeRun);
+        }
+    }
+    @IsTest static void aViewerCannotAttestToStorage() {
+        User reader=[SELECT Id FROM User WHERE LastName='SnapshotReadOnlyTestActor' LIMIT 1];
+        System.runAs(reader) {
+            try {
+                MetadataStorageBudget.recordMeasuredFloor(storageReadingKb());
+                System.assert(false,'Viewer access must not grant storage attestation.');
+            } catch(MetadataEvidenceAuthorization.AccessException expected) {
+                System.assertEquals('EVIDENCE_ADMIN_REQUIRED',expected.getMessage());
+            }
         }
     }
     @IsTest static void forgedPublicationAndRunAreRejected() {
@@ -74,7 +185,8 @@ private class MetadataSnapshotLifecycleTest {
             MetadataSnapshotLifecycle.writing=true;
             try { control.Reserved_KB__c=512; update control; }
             finally { MetadataSnapshotLifecycle.writing=false; }
-            MetadataRetentionService.storageMaximumMb=5; MetadataRetentionService.storageUsedMb=3;
+            MetadataRetentionService.storageUsedMb=storageReadingKb()/1024;
+            MetadataRetentionService.storageMaximumMb=MetadataRetentionService.storageUsedMb+2;
             System.assertEquals(true,MetadataRetentionService.canStoreEvidenceRecords(255,1024));
             System.assertEquals(false,MetadataRetentionService.canStoreEvidenceRecords(256,1024),'The new Control row is charged as well as the outstanding Snapshot reservation.');
             MetadataSnapshotLifecycle.writing=true;

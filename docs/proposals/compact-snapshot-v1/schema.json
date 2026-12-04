@@ -98,6 +98,7 @@
   },
   "existingObjectAdditions": {
     "Metadata_Evidence_Control__c": {
+      "Snapshot_Storage_Measured_At__c": "DateTime",
       "Storage_High_Water_KB__c": "Number",
       "Storage_Observed_At__c": "DateTime"
     },

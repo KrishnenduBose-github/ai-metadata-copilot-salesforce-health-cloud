@@ -15,6 +15,7 @@
             <template if:true={errorMessage}>
 <div class="message error-message" role="alert">{errorMessage}</div>
 </template>
+            <template if:true={canCancelPreparation}><lightning-button label="Cancel preparation" onclick={handleCancelPreparation} disabled={isLoading}></lightning-button></template>
             <template if:true={refreshMessage}>
 <div class={refreshMessageClass} role="status">{refreshMessage}</div>
 </template>

@@ -6,3 +6,5 @@ coverage/
 node_modules/
 Thumbs.db
 .DS_Store
+
+.metadata-archives/

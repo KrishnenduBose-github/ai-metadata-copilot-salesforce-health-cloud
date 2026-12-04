@@ -17,16 +17,26 @@ public without sharing class MetadataUsageEvidence {
         @AuraEnabled public Boolean paused;
         @AuraEnabled public Id currentGenerationId;
         @AuraEnabled public Datetime lastVerified;
+        @AuraEnabled public Boolean preparing;
+        @AuraEnabled public String preparationStage;
+        @AuraEnabled public String preparationMessage;
+        @AuraEnabled public Datetime nextCheckAt;
+        @AuraEnabled public Decimal availableKb;
+        @AuraEnabled public Decimal requiredKb;
+        @AuraEnabled public Datetime payloadRetiredAt;
     }
     public static RunStatus requestRefresh() {
-        MetadataEvidenceCapture.request();
+        Id visible=MetadataEvidenceAuthorization.visibleControl();
+        Metadata_Evidence_Control__c control=[SELECT Refresh_Storage_Enabled__c FROM Metadata_Evidence_Control__c WHERE Id=:visible];
+        if(control.Refresh_Storage_Enabled__c) MetadataRefreshPreparation.request(false);
+        else MetadataEvidenceCapture.request();
         return status();
     }
     public static void pause() { MetadataEvidenceCapture.pause(); }
     public static void recoverExpiredRun() { MetadataEvidenceCapture.recover(); }
     public static RunStatus status() {
         Id controlId=MetadataEvidenceAuthorization.visibleControl();
-        Metadata_Evidence_Control__c control=[SELECT Active_Run__c,Paused__c,Current_Generation__c,Current_Generation__r.Verified_At__c
+        Metadata_Evidence_Control__c control=[SELECT Refresh_Preparation__c,Active_Run__c,Paused__c,Current_Generation__c,Current_Generation__r.Verified_At__c
             FROM Metadata_Evidence_Control__c WHERE Id=:controlId];
         RunStatus result=new RunStatus();
         result.paused=control.Paused__c; result.currentGenerationId=control.Current_Generation__c;
@@ -37,15 +47,23 @@ public without sharing class MetadataUsageEvidence {
             Metadata_Evidence_Run__c evidenceRun=[SELECT Status__c,Stage__c,Failure_Code__c FROM Metadata_Evidence_Run__c WHERE Id=:result.runId];
             result.status=evidenceRun.Status__c; result.stage=evidenceRun.Stage__c; result.failureCode=evidenceRun.Failure_Code__c;
         }
+        MetadataRefreshPreparation.State preparation=MetadataRefreshPreparation.decode(control.Refresh_Preparation__c);
+        result.preparing=MetadataRefreshPreparation.active(preparation);
+        if(preparation!=null) {
+            result.preparationStage=preparation.stage; result.preparationMessage=preparation.message;
+            result.nextCheckAt=preparation.nextCheckAt; result.availableKb=preparation.availableKb; result.requiredKb=preparation.requiredKb;
+            if(result.preparing) result.status='Preparing';
+        }
         return result;
     }
     public static List<RunStatus> history() {
         Id controlId=MetadataEvidenceAuthorization.visibleControl();
         List<RunStatus> history=new List<RunStatus>();
-        for(Metadata_Evidence_Run__c evidenceRun:[SELECT Id,Status__c,Stage__c,Failure_Code__c FROM Metadata_Evidence_Run__c
+        for(Metadata_Evidence_Run__c evidenceRun:[SELECT Id,Status__c,Stage__c,Failure_Code__c,Generation__r.Payload_Retired_At__c FROM Metadata_Evidence_Run__c
             WHERE Control__c=:controlId ORDER BY CreatedDate DESC LIMIT 50]) {
             RunStatus result=new RunStatus(); result.runId=evidenceRun.Id; result.status=evidenceRun.Status__c;
-            result.stage=evidenceRun.Stage__c; result.failureCode=evidenceRun.Failure_Code__c; history.add(result);
+            result.stage=evidenceRun.Stage__c; result.failureCode=evidenceRun.Failure_Code__c;
+            result.payloadRetiredAt=evidenceRun.Generation__r==null?null:evidenceRun.Generation__r.Payload_Retired_At__c; history.add(result);
         }
         return history;
     }

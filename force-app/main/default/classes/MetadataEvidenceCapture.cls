@@ -1,5 +1,9 @@
 public without sharing class MetadataEvidenceCapture {
-    public static final String RULE_VERSION=MetadataEvidenceStaging.RULE_VERSION;
+    public static final String RULE_VERSION='evidence-v2-packed-work-v2';
+    public static final String VERIFICATION_RECEIPT_FORMAT='sha256-pairs-base64-v1';
+    private static final Integer MAX_CONTINUATION_CHARACTERS=30000;
+    private static final Integer MAX_CONTINUATION_METADATA_CHARACTERS=4096;
+    private static final Integer RECEIPT_BYTES=64;
     public class CaptureException extends Exception {}
     @TestVisible private static Boolean writing=false;
     public static Boolean internalWrite() { return writing; }
@@ -16,7 +20,7 @@ public without sharing class MetadataEvidenceCapture {
         public Integer maxItems;
         public Integer maxRows;
         public MetadataEvidenceSource.Cursor cursor;
-        public Map<String,String> verified=new Map<String,String>();
+        public String verified='';
         public Map<String,Integer> counts=new Map<String,Integer>();
         public Integer identities=0;
         public Integer observations=0;
@@ -31,6 +35,39 @@ public without sharing class MetadataEvidenceCapture {
         public Integer plannedSourceCount;
         public Integer workObservationCount;
         public Map<String,Integer> plannedCounts=new Map<String,Integer>();
+
+        public Map<String,String> verificationReceipts() {
+            Map<String,String> receipts=new Map<String,String>();
+            if(verified==null||verified.length()>MAX_CONTINUATION_CHARACTERS)
+                throw new CaptureException('EVIDENCE_VERIFICATION_RECEIPTS_INVALID');
+            if(verified=='') return receipts;
+            Blob bytes;
+            try { bytes=EncodingUtil.base64Decode(verified); }
+            catch(StringException malformed) { throw new CaptureException('EVIDENCE_VERIFICATION_RECEIPTS_INVALID'); }
+            if(bytes.size()==0||Math.mod(bytes.size(),RECEIPT_BYTES)!=0||maxRows==null
+                ||bytes.size()/RECEIPT_BYTES>maxRows||!EncodingUtil.base64Encode(bytes).equals(verified))
+                throw new CaptureException('EVIDENCE_VERIFICATION_RECEIPTS_INVALID');
+            String hex=EncodingUtil.convertToHex(bytes);
+            for(Integer offset=0;offset<hex.length();offset+=128) {
+                String key=hex.substring(offset,offset+64);
+                if(receipts.containsKey(key)) throw new CaptureException('EVIDENCE_VERIFICATION_RECEIPTS_INVALID');
+                receipts.put(key,hex.substring(offset+64,offset+128));
+            }
+            return receipts;
+        }
+
+        public void setVerificationReceipts(Map<String,String> receipts) {
+            if(receipts.isEmpty()) { verified=''; return; }
+            // Two fixed-width binary SHA-256 values per receipt, with no truncation.
+            List<String> pairs=new List<String>();
+            for(String key:receipts.keySet()) {
+                String digest=receipts.get(key);
+                if(key==null||digest==null||!Pattern.matches('[a-f0-9]{64}',key)||!Pattern.matches('[a-f0-9]{64}',digest))
+                    throw new CaptureException('EVIDENCE_VERIFICATION_RECEIPTS_INVALID');
+                pairs.add(key+digest);
+            }
+            verified=EncodingUtil.base64Encode(EncodingUtil.convertFromHex(String.join(pairs,'')));
+        }
     }
     private class Prepared {
         public List<Metadata_Evidence_Part__c> rows=new List<Metadata_Evidence_Part__c>();
@@ -52,6 +89,7 @@ public without sharing class MetadataEvidenceCapture {
 
     public static Id request() {
         MetadataEvidenceAuthorization.requireAdministrator();
+        if(MetadataRefreshPreparation.blocksWrites()) throw new CaptureException('EVIDENCE_PREPARATION_ACTIVE');
         Id visible=MetadataEvidenceAuthorization.visibleControl();
         Metadata_Evidence_Control__c control=lockControl(visible);
         requireEnabled(control);
@@ -87,7 +125,7 @@ public without sharing class MetadataEvidenceCapture {
                 Status__c='Queued',Stage__c='ENUMERATE',Fence__c=control.Fence__c,
                 Worker_Token__c=nonce(),Requested_By__c=UserInfo.getUserId(),
                 Started_At__c=System.now(),Heartbeat_At__c=System.now(),
-                Correlation_Id__c=nonce(),Continuation__c=JSON.serialize(state)
+                Correlation_Id__c=nonce(),Continuation__c=serialized(state)
             );
             save(evidenceRun);
             Metadata_Evidence_Generation__c generation=new Metadata_Evidence_Generation__c(
@@ -96,7 +134,8 @@ public without sharing class MetadataEvidenceCapture {
                 Capture_Started_At__c=System.now(),Declared_Scope__c=JSON.serialize(new Map<String,Object>{
                     'kinds'=>KINDS,'version'=>MetadataEvidenceModel.VERSION,'policyVersion'=>control.Policy_Version__c,
                     'ownerExceptions'=>state.ownerExceptions,'negativeClaimsAllowed'=>false,'captureRule'=>RULE_VERSION,
-                    'stagingLayout'=>MetadataEvidenceStaging.VERSION,'plannedInventoryRoot'=>state.plannedInventoryRoot,
+                    'stagingLayout'=>MetadataEvidenceStaging.VERSION,'verificationReceiptFormat'=>VERIFICATION_RECEIPT_FORMAT,
+                    'plannedInventoryRoot'=>state.plannedInventoryRoot,
                     'plannedDefinitionRoot'=>state.plannedDefinitionRoot,'plannedCatalogRoot'=>state.plannedCatalogRoot,'admittedRows'=>state.maxRows+2})
             );
             save(generation);
@@ -117,6 +156,9 @@ public without sharing class MetadataEvidenceCapture {
     public static void pause() {
         MetadataEvidenceAuthorization.requireAdministrator();
         Metadata_Evidence_Control__c control=lockControl(MetadataEvidenceAuthorization.visibleControl());
+        if(MetadataRefreshPreparation.active(MetadataRefreshPreparation.decode(control.Refresh_Preparation__c))) {
+            MetadataRefreshPreparation.cancel(); control=lockControl(control.Id);
+        }
         control.Paused__c=true;
         if(control.Active_Run__c!=null) endIncomplete(control,run(control.Active_Run__c),'EVIDENCE_PAUSED');
         else save(control);
@@ -193,8 +235,13 @@ public without sharing class MetadataEvidenceCapture {
             evidenceRun.Retrieval_Principal__c=current.principalId;
             current.rowsUsed+=inserted;
             if(stage=='VERIFY') {
-                Metadata_Evidence_Part__c verified=part((Id)item.get('Id'));
-                if(current.verified.containsKey(verified.Part_Key__c)) return;
+                Metadata_Evidence_Part__c verified=prepared.primary;
+                Map<String,String> receipts=current.verificationReceipts();
+                if(receipts.containsKey(verified.Part_Key__c)) {
+                    if(receipts.get(verified.Part_Key__c)!=verified.Payload_Digest__c)
+                        throw new CaptureException('EVIDENCE_READBACK_MISMATCH');
+                    return;
+                }
                 Set<String> identities=identityReceipt(evidenceRun);
                 for(String key:prepared.identityKeys) if(!identities.add(key)) throw new CaptureException('EVIDENCE_DUPLICATE_CAPTURED_IDENTITY');
                 List<String> ordered=new List<String>(identities); ordered.sort();
@@ -205,7 +252,8 @@ public without sharing class MetadataEvidenceCapture {
                 current.observations+=prepared.observations;
                 current.relationships+=prepared.relationships;
                 current.ambiguities+=prepared.ambiguities;
-                current.verified.put(verified.Part_Key__c,verified.Payload_Digest__c);
+                receipts.put(verified.Part_Key__c,verified.Payload_Digest__c);
+                current.setVerificationReceipts(receipts);
             }
             if(stage=='VERIFYINDEX') current.verifiedBuckets.add((String)item.get('Bucket__c'));
             evidenceRun.Continuation__c=serialized(current);
@@ -333,6 +381,7 @@ public without sharing class MetadataEvidenceCapture {
         }
         Metadata_Evidence_Part__c source=part((Id)item.get('Id'));
         if(stage=='VERIFY') {
+            prepared.primary=source; prepared.expectedDigest=source.Payload_Digest__c;
             List<Object> entries=MetadataEvidencePacking.unpack(source.Payload__c,source.Payload_Digest__c);
             if(entries.size()!=source.Entry_Count__c||source.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())) {
                 throw new CaptureException('EVIDENCE_READBACK_MISMATCH');
@@ -556,10 +605,12 @@ public without sharing class MetadataEvidenceCapture {
         assertOwnership(control,evidenceRun);
         List<Metadata_Evidence_Part__c> parts=[SELECT Part_Key__c,Payload_Digest__c FROM Metadata_Evidence_Part__c
             WHERE Generation__c=:generation.Id AND Part_Kind__c!='Work' ORDER BY Part_Key__c LIMIT 2001];
-        if(parts.size()>current.maxRows||parts.size()!=current.verified.size()||current.verifiedBuckets.size()!=16) throw new CaptureException('EVIDENCE_VERIFICATION_INCOMPLETE');
+        Map<String,String> receipts=current.verificationReceipts();
+        if(parts.size()>current.maxRows||parts.size()!=receipts.size()||current.verifiedBuckets.size()!=16) throw new CaptureException('EVIDENCE_VERIFICATION_INCOMPLETE');
         List<Object> manifest=new List<Object>();
         for(Metadata_Evidence_Part__c part:parts) {
-            if(current.verified.get(part.Part_Key__c)!=part.Payload_Digest__c) throw new CaptureException('EVIDENCE_VERIFICATION_INCOMPLETE');
+            if(!receipts.containsKey(part.Part_Key__c)||receipts.get(part.Part_Key__c)!=part.Payload_Digest__c)
+                throw new CaptureException('EVIDENCE_VERIFICATION_INCOMPLETE');
             manifest.add(new List<Object>{part.Part_Key__c,part.Payload_Digest__c});
         }
         List<Metadata_Evidence_Part__c> work=[SELECT Id FROM Metadata_Evidence_Part__c WHERE Generation__c=:generation.Id AND Part_Kind__c='Work' LIMIT 2001];
@@ -605,7 +656,7 @@ public without sharing class MetadataEvidenceCapture {
             generation.Published_At__c=System.now();
             generation.Status__c='Published';
             update generation;
-            control.Previous_Generation__c=control.Current_Generation__c;
+            control.Previous_Generation__c=control.Refresh_Storage_Enabled__c?null:control.Current_Generation__c;
             control.Current_Generation__c=generation.Id;
             control.Active_Run__c=null;
             control.Reserved_KB__c=0;
@@ -630,10 +681,18 @@ public without sharing class MetadataEvidenceCapture {
     }
     private static void pinPlan(State state,Map<String,Object> policy) {
         Map<String,Object> plan=(Map<String,Object>)policy.get('packedPlan');
-        if(plan==null||(String)plan.get('model')!='packed-staging-proposal-v1'||(String)plan.get('status')!='COMPLETE_READ_ONLY_PLAN'
+        if(plan==null||(String)plan.get('model')!='packed-staging-proposal-v2'||(String)plan.get('status')!='COMPLETE_READ_ONLY_PLAN'
             ||plan.get('fitsCandidateBudget')!=true||(Integer)plan.get('admittedRows')!=state.maxRows+2
             ||(Integer)plan.get('rowCap')!=400||(String)plan.get('identityVersion')!=MetadataEvidenceModel.VERSION
+            ||plan.get('verificationReceiptFormat')!=VERIFICATION_RECEIPT_FORMAT
+            ||!(plan.get('verifiedPartAllowance') instanceof Integer)||!(plan.get('stateCharacters') instanceof Integer)
             ||(String)plan.get('policyDigest')!=planPolicyDigest(state.ownerExceptions)) throw new CaptureException('EVIDENCE_PLANNER_REQUIRED');
+        Integer verifiedPartAllowance=(Integer)plan.get('verifiedPartAllowance');
+        if(verifiedPartAllowance<0||verifiedPartAllowance>state.maxRows) throw new CaptureException('EVIDENCE_PLANNER_REQUIRED');
+        Integer encodedLength=4*((verifiedPartAllowance*RECEIPT_BYTES+2)/3);
+        Integer stateCharacters=MAX_CONTINUATION_METADATA_CHARACTERS+encodedLength;
+        if(stateCharacters>MAX_CONTINUATION_CHARACTERS||stateCharacters!=(Integer)plan.get('stateCharacters'))
+            throw new CaptureException('EVIDENCE_PLANNER_REQUIRED');
         for(String field:new List<String>{'inventoryRoot','definitionRoot','catalogRoot'}) {
             String value=(String)plan.get(field);
             if(value==null||!Pattern.matches('[a-f0-9]{64}',value)) throw new CaptureException('EVIDENCE_PLANNER_REQUIRED');
@@ -717,18 +776,23 @@ public without sharing class MetadataEvidenceCapture {
         return keys;
     }
     private static Metadata_Evidence_Generation__c generation(Id id) {
-        return [SELECT Id,Generation_Key__c,Status__c,Org_Id__c,Schema_Version__c,Rule_Version__c FROM Metadata_Evidence_Generation__c WHERE Id=:id];
+        return [SELECT Id,Generation_Key__c,Status__c,Org_Id__c,Schema_Version__c,Rule_Version__c,Payload_Retired_At__c FROM Metadata_Evidence_Generation__c WHERE Id=:id];
     }
     private static Metadata_Evidence_Control__c lockControl(Id id) {
         return [SELECT Id,Org_Id__c,Scope_Version__c,Current_Generation__c,Previous_Generation__c,Active_Run__c,Fence__c,
             Enabled__c,Paused__c,Reserved_KB__c,Storage_Reserve_KB__c,Policy_Version__c,Policy__c,
-            Heartbeat_Timeout_Seconds__c,Queue_Timeout_Seconds__c FROM Metadata_Evidence_Control__c WHERE Id=:id FOR UPDATE];
+            Heartbeat_Timeout_Seconds__c,Queue_Timeout_Seconds__c,Refresh_Storage_Enabled__c,Refresh_Preparation__c FROM Metadata_Evidence_Control__c WHERE Id=:id FOR UPDATE];
     }
-    private static State state(Metadata_Evidence_Run__c evidenceRun) { return (State)JSON.deserialize(evidenceRun.Continuation__c,State.class); }
+    private static State state(Metadata_Evidence_Run__c evidenceRun) {
+        try { return (State)JSON.deserialize(evidenceRun.Continuation__c,State.class); }
+        catch(JSONException malformed) { throw new CaptureException('EVIDENCE_VERIFICATION_RECEIPTS_INVALID'); }
+    }
     private static String serialized(State current) {
+        if(current.verified==null) throw new CaptureException('EVIDENCE_VERIFICATION_RECEIPTS_INVALID');
         String value=JSON.serialize(current);
-        Integer receiptSize=JSON.serialize(current.verified).length();
-        if(value.length()>30000||value.length()-receiptSize+2>4096) throw new CaptureException('EVIDENCE_RECEIPT_BUDGET');
+        if(value.length()>MAX_CONTINUATION_CHARACTERS
+            ||value.length()-current.verified.length()>MAX_CONTINUATION_METADATA_CHARACTERS)
+            throw new CaptureException('EVIDENCE_RECEIPT_BUDGET');
         return value;
     }
     private static String nonce() { return EncodingUtil.convertToHex(Crypto.generateAesKey(256)).toLowerCase(); }
@@ -796,11 +860,12 @@ public without sharing class MetadataEvidenceCapture {
     public static MetadataRetentionService.CapacityPolicy storagePolicy(Boolean lockRecord) {
         String orgId=UserInfo.getOrganizationId();
         List<Metadata_Evidence_Control__c> rows=lockRecord
-            ?[SELECT Reserved_KB__c,Storage_Reserve_KB__c,Storage_High_Water_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId FOR UPDATE]
-            :[SELECT Reserved_KB__c,Storage_Reserve_KB__c,Storage_High_Water_KB__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId];
+            ?[SELECT Reserved_KB__c,Storage_Reserve_KB__c,Storage_High_Water_KB__c,Refresh_Preparation__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId FOR UPDATE]
+            :[SELECT Reserved_KB__c,Storage_Reserve_KB__c,Storage_High_Water_KB__c,Refresh_Preparation__c FROM Metadata_Evidence_Control__c WHERE Org_Id__c=:orgId];
         MetadataRetentionService.CapacityPolicy policy=new MetadataRetentionService.CapacityPolicy();
         if(!rows.isEmpty()) {
             policy.configured=true; policy.reserveKb=rows[0].Storage_Reserve_KB__c;
+            policy.preparationActive=MetadataRefreshPreparation.active(MetadataRefreshPreparation.decode(rows[0].Refresh_Preparation__c));
             policy.reservedKb=rows[0].Reserved_KB__c==null?0:rows[0].Reserved_KB__c;
             policy.accountedKb=rows[0].Storage_High_Water_KB__c==null?0:rows[0].Storage_High_Water_KB__c;
         }
@@ -821,7 +886,7 @@ public without sharing class MetadataEvidenceCapture {
         MetadataEvidenceAuthorization.requireViewer();
         Metadata_Evidence_Control__c control=lockControl(MetadataEvidenceAuthorization.visibleControl());
         Metadata_Evidence_Generation__c generation=generation(generationId);
-        if(generation.Org_Id__c!=control.Org_Id__c||generation.Status__c!='Published') throw new CaptureException('EVIDENCE_REFERENCE_UNAVAILABLE');
+        if(generation.Org_Id__c!=control.Org_Id__c||generation.Status__c!='Published'||generation.Payload_Retired_At__c!=null) throw new CaptureException('EVIDENCE_REFERENCE_UNAVAILABLE');
         Map<String,String> parents=new Map<String,String>{'ImpactAssessment'=>'Impact_Assessment__c',
             'OptimizationFinding'=>'Optimization_Finding__c','Documentation'=>'Documentation_Request__c'};
         if(!parents.containsKey(parentKind)||parentId==null) throw new CaptureException('EVIDENCE_REFERENCE_INVALID');

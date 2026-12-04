@@ -1,0 +1,201 @@
+{
+  "validatedAtUTC": "2026-11-18T11:06:30.806185+00:00",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "salesforce": {
+    "id": "0Afaj00000sEd2PCAS",
+    "checkOnly": true,
+    "status": "Succeeded",
+    "testsPassed": 219,
+    "testFailures": 0,
+    "componentErrors": 0,
+    "newLifecycleCoveragePercent": {
+      "MetadataLegacyRetirement": 96.61,
+      "MetadataEvidenceRetention": 100.0,
+      "MetadataRefreshPreparation": 93.79,
+      "MetadataRefreshPlannerSource": 98.14,
+      "MetadataRefreshWorker": 83.33,
+      "MetadataRefreshWakeup": 100.0,
+      "MetadataRefreshPlan": 99.12
+    },
+    "newLifecycleAggregateCoveragePercent": 96.81
+  },
+  "local": {
+    "apexGrammar": "PASS",
+    "nativeJavascriptPlannerFixture": "PASS",
+    "archiveAndPlannerTests": 19,
+    "lwcTests": 39,
+    "lwcSuites": 3,
+    "diffWhitespace": "PASS"
+  },
+  "packageSourceDigests": {
+    "force-app/main/default/classes/AiMetadataCopilotController.cls": "dc9358eb1457458c02162a6400ae439b8fc56b2a629dcbea15620487b7be1841",
+    "force-app/main/default/classes/AiMetadataCopilotController.cls-meta.xml": "87b91a7450c6f89862eaf12fd41e143807888c976d917c53283bcfa8bf75cb1f",
+    "force-app/main/default/classes/MetadataDocumentationService.cls": "3ff601a55cfd07a8aafb403096dfbfd0ee0f967957da0f9082409e1a2d73a30b",
+    "force-app/main/default/classes/MetadataDocumentationService.cls-meta.xml": "87b91a7450c6f89862eaf12fd41e143807888c976d917c53283bcfa8bf75cb1f",
+    "force-app/main/default/classes/MetadataEvidenceBatch.cls": "826c58a88823e316d9bb4ae6f0071fd50371e19f6b84dc47a935c0c216433485",
+    "force-app/main/default/classes/MetadataEvidenceBatch.cls-meta.xml": "6e7e3ea4968d9baea543af6e7732d975c9e968c47ed5132fd136108646187c02",
+    "force-app/main/default/classes/MetadataEvidenceCapture.cls": "3f78d6d252b0e9505997a15c3cbfc9fdc4d744e62da9110bfa933328fb13cbbf",
+    "force-app/main/default/classes/MetadataEvidenceCapture.cls-meta.xml": "6e7e3ea4968d9baea543af6e7732d975c9e968c47ed5132fd136108646187c02",
+    "force-app/main/default/classes/MetadataEvidenceGuard.cls": "33c41b32845c4bf0d9641554c2e600130f5df0fb02b047cd17c1960b7b5370c6",
+    "force-app/main/default/classes/MetadataEvidenceGuard.cls-meta.xml": "6e7e3ea4968d9baea543af6e7732d975c9e968c47ed5132fd136108646187c02",
+    "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls": "a69c3689337facd899f3263855ffed3c66a6ae45bab5ec879cee72258baabf15",
+    "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls-meta.xml": "6e7e3ea4968d9baea543af6e7732d975c9e968c47ed5132fd136108646187c02",
+    "force-app/main/default/classes/MetadataEvidenceReader.cls": "e8347c040b877d280fcfbaed962d4af31ca4e33fa1c3ad721c7e5c75702487a1",
+    "force-app/main/default/classes/MetadataEvidenceReader.cls-meta.xml": "6e7e3ea4968d9baea543af6e7732d975c9e968c47ed5132fd136108646187c02",
+    "force-app/main/default/classes/MetadataEvidenceRetention.cls": "4e93e71f357182a20aa8f41684bbca6b2c807b33a02163fbb32fc99d2a04f6af",
+    "force-app/main/default/classes/MetadataEvidenceRetention.cls-meta.xml": "5a9b2ad9e137f5fb4d169c70f67461ec019e475baec70687a703ac3a8d9bf803",
+    "force-app/main/default/classes/MetadataExtractionOrchestrator.cls": "36743860a47625fca85c1801891ea43e0118b4dde97b008b4158302d8a3c34d5",
+    "force-app/main/default/classes/MetadataExtractionOrchestrator.cls-meta.xml": "87b91a7450c6f89862eaf12fd41e143807888c976d917c53283bcfa8bf75cb1f",
+    "force-app/main/default/classes/MetadataLegacyRetirement.cls": "d079c31bbf4afe5f1d04e7758bff8a2209668faba15ed203a099622febd65ec0",
+    "force-app/main/default/classes/MetadataLegacyRetirement.cls-meta.xml": "5a9b2ad9e137f5fb4d169c70f67461ec019e475baec70687a703ac3a8d9bf803",
+    "force-app/main/default/classes/MetadataRefreshPlan.cls": "a1f0433bf9d34d062f6c11b59ab88808046614060f8220786afcae460fff69c8",
+    "force-app/main/default/classes/MetadataRefreshPlan.cls-meta.xml": "5a9b2ad9e137f5fb4d169c70f67461ec019e475baec70687a703ac3a8d9bf803",
+    "force-app/main/default/classes/MetadataRefreshPlannerSource.cls": "337948ba4e4da2b9e7bd6bd2f74d90011fe813416b7257fffb29688984cb8a0d",
+    "force-app/main/default/classes/MetadataRefreshPlannerSource.cls-meta.xml": "5a9b2ad9e137f5fb4d169c70f67461ec019e475baec70687a703ac3a8d9bf803",
+    "force-app/main/default/classes/MetadataRefreshPreparation.cls": "2dc3becbf1bc24b5e726886128a7b8b29a2981f3726f580555337699b7039810",
+    "force-app/main/default/classes/MetadataRefreshPreparation.cls-meta.xml": "5a9b2ad9e137f5fb4d169c70f67461ec019e475baec70687a703ac3a8d9bf803",
+    "force-app/main/default/classes/MetadataRefreshStorageTest.cls": "735021288b0118015e0f2f7ed2f9fb16297d38ba34bc06687e74b7051279bc4b",
+    "force-app/main/default/classes/MetadataRefreshStorageTest.cls-meta.xml": "5a9b2ad9e137f5fb4d169c70f67461ec019e475baec70687a703ac3a8d9bf803",
+    "force-app/main/default/classes/MetadataRefreshWakeup.cls": "9dd8fe294cddbe250dda98df74564368d1f6cd46d0d7cdf0e5a30defefc9b58b",
+    "force-app/main/default/classes/MetadataRefreshWakeup.cls-meta.xml": "5a9b2ad9e137f5fb4d169c70f67461ec019e475baec70687a703ac3a8d9bf803",
+    "force-app/main/default/classes/MetadataRefreshWorker.cls": "de6d845dad40d9dd2d3a800d578f30fbc7108bcd41ab6906f815aea709311546",
+    "force-app/main/default/classes/MetadataRefreshWorker.cls-meta.xml": "5a9b2ad9e137f5fb4d169c70f67461ec019e475baec70687a703ac3a8d9bf803",
+    "force-app/main/default/classes/MetadataRetentionService.cls": "3e71ea2cae7b88885a7051c044b584fe30ca2a82e747e5227d7a04ee81446b75",
+    "force-app/main/default/classes/MetadataRetentionService.cls-meta.xml": "8907a48d804f442e957280af095b9ba2468af15684cf0f783efa514a4b19968d",
+    "force-app/main/default/classes/MetadataStorageBudget.cls": "12b422665f088a8ce1ae091fa2da163c080efbbfcb64cad56e0b520f622725f7",
+    "force-app/main/default/classes/MetadataStorageBudget.cls-meta.xml": "5a6a7962736b3c952d33ec0523bae961cbede81850aa090f40725ebef716f890",
+    "force-app/main/default/classes/MetadataUsageEvidence.cls": "1215bd61b7b865883f3120f166d921bba417d114ab1b2f9e30c801444ff78564",
+    "force-app/main/default/classes/MetadataUsageEvidence.cls-meta.xml": "6e7e3ea4968d9baea543af6e7732d975c9e968c47ed5132fd136108646187c02",
+    "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.css": "c57384f4d12a864c06811fe31105ba222ba0ac87092719eaae91e1b2635b54cb",
+    "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.html": "64432c0d3b4d61dc5e5366d6950e4f2aaf253652606b23d01eb5ad0c5bb3a96c",
+    "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.js": "f2f06c5f35d84321f48b2fc189419f3e97a8d8f78bce336153ce9cbda1ae4651",
+    "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.js-meta.xml": "db80539eebf7994b2ee0b2cb158ef737329d7f44919f7556a1872532f66ec62e",
+    "force-app/main/default/lwc/metadataNavigator/metadataNavigator.css": "3330a0f2e58c0894a52829dd1b0b20f68bf35d18d6a4f2ea095064cc86044721",
+    "force-app/main/default/lwc/metadataNavigator/metadataNavigator.html": "a3a2aacbb602816bf357fd936e0006c0960f5398ead1577a5daf9088957615e4",
+    "force-app/main/default/lwc/metadataNavigator/metadataNavigator.js": "4eb2221eb3d3db041de71400112c89377aca41021c277ab498110a643974a427",
+    "force-app/main/default/lwc/metadataNavigator/metadataNavigator.js-meta.xml": "3f2e2ee9e21f21a5b88647760156f2cba83fa56517af162386594bb48fdb8eca",
+    "force-app/main/default/objects/Metadata_Evidence_Control__c/fields/Refresh_Preparation__c.field-meta.xml": "8529704ce7e5dfb1e4018cb839c42163a2ee7a21fa1076c5841ecf860502ca55",
+    "force-app/main/default/objects/Metadata_Evidence_Control__c/fields/Refresh_Storage_Enabled__c.field-meta.xml": "5cb7dd167122c7ade9a3d891ada36a7fe14113dfab8bfb6d60d3d8642bd968bd",
+    "force-app/main/default/objects/Metadata_Evidence_Generation__c/fields/Payload_Retired_At__c.field-meta.xml": "ae3c1b18f7e29cfa942a018da425bd3682df2718b7348227e1d87812c612fcb3",
+    "force-app/main/default/permissionsets/AI_Metadata_Copilot_Admin.permissionset-meta.xml": "cdf8c8c360d01155290ae57d1d1a57e73b162e127ac3bf40dc6e5014608aa9f7",
+    "force-app/main/default/staticresources/ManagedRefreshPlannerFixture.resource": "876e443f2f3cea06e14b3b83e93f548f6ef81c153f03108429e500bc62a3a2f1",
+    "force-app/main/default/staticresources/ManagedRefreshPlannerFixture.resource-meta.xml": "e67cce232c26e7cbe4078a4f5e9ef0d37f9ebddd0cc9d5e980306b69c09bb340",
+    "force-app/main/default/triggers/MetadataComponentVersionHistoryGuard.trigger": "efe34455ac03249f458c359bce8a74b6a10f228d9ae4eab750927e12f346020c",
+    "force-app/main/default/triggers/MetadataComponentVersionHistoryGuard.trigger-meta.xml": "100577fa4d1c0216f0b470f5bbef2557d9c6d01e4be57e703d4ab58c77182807",
+    "force-app/main/default/triggers/MetadataItemHistoryGuard.trigger": "46e9be0c46892226bc329c7149ca481fabd4e94ce41932fdc8ccc156e39202e3",
+    "force-app/main/default/triggers/MetadataItemHistoryGuard.trigger-meta.xml": "100577fa4d1c0216f0b470f5bbef2557d9c6d01e4be57e703d4ab58c77182807",
+    "force-app/main/default/triggers/MetadataSnapshotHistoryGuard.trigger": "642e1ad3b7507fbbcc9efa38ddae6a670d8e86752265f69077b0aab5ccf9a49d",
+    "force-app/main/default/triggers/MetadataSnapshotHistoryGuard.trigger-meta.xml": "100577fa4d1c0216f0b470f5bbef2557d9c6d01e4be57e703d4ab58c77182807",
+    "force-app/main/default/triggers/MetadataUsageHistoryGuard.trigger": "ae63fd6b8f8931669f2ef50cdda3749605691e61b66340287e2327cf7bb71beb",
+    "force-app/main/default/triggers/MetadataUsageHistoryGuard.trigger-meta.xml": "100577fa4d1c0216f0b470f5bbef2557d9c6d01e4be57e703d4ab58c77182807"
+  },
+  "liveRollout": {
+    "status": "PUBLISHED_AND_HEALTHY",
+    "legacyRetirement": {
+      "status": "COMPLETE",
+      "rows": 900,
+      "archive": ".metadata-archives/2026-11-19T12-04-02-557Z.json",
+      "sha256": "56cf8ffca75b2e8a44d864e77b6b2904977d445caf9abff7543444102a7a7427"
+    },
+    "refresh": {
+      "dml": 0,
+      "reserveKb": 1024,
+      "ledgerKb": 2740,
+      "storageMaximumMb": 5,
+      "storageUsedMb": 1,
+      "apiRemaining": 2131,
+      "availableKb": null,
+      "currentGenerationId": "a0Caj000033UhifEAC",
+      "failureCode": null,
+      "lastVerified": "2026-11-19T13:32:56.000Z",
+      "nextCheckAt": null,
+      "paused": false,
+      "payloadRetiredAt": null,
+      "preparationMessage": "Eligible old metadata payloads removed. Referenced history is retained.",
+      "preparationStage": "Completed",
+      "preparing": false,
+      "requiredKb": null,
+      "runId": null,
+      "stage": null,
+      "status": "Published"
+    },
+    "threeConsecutiveCycles": {
+      "status": "BLOCKED_API_HEADROOM",
+      "completedCycles": 1,
+      "apiRemaining": 2131,
+      "planningMinimum": 6000
+    },
+    "deployment": {
+      "id": "0Afaj00000s3nJeCAI",
+      "status": "Succeeded",
+      "checkOnly": false
+    },
+    "continuationFixDeployment": "0Afaj00000sEQpxCAG",
+    "forecastKB": 736,
+    "postRetirementReader": {
+      "status": "VerifiedEvidence",
+      "references": 8,
+      "dml": 0
+    },
+    "archiveTransport": "Base64; exact UTF-8 SHA-256 verified",
+    "search": {
+      "dml": 0,
+      "generation": "a0Caj000033UhifEAC",
+      "references": 8,
+      "relationships": 886,
+      "indexedItems": 420,
+      "healthy": true
+    },
+    "impact": {
+      "dml": 0,
+      "complete": false,
+      "edges": 8,
+      "nodes": 9
+    },
+    "retention": {
+      "refs": [
+        {
+          "attributes": {
+            "type": "AggregateResult"
+          },
+          "Generation__c": "a0Caj00002wCA1aEAG",
+          "total": 2
+        },
+        {
+          "attributes": {
+            "type": "AggregateResult"
+          },
+          "Generation__c": "a0Caj00002yra6oEAA",
+          "total": 1
+        }
+      ],
+      "parts": [
+        {
+          "attributes": {
+            "type": "AggregateResult"
+          },
+          "Generation__c": "a0Caj000033UhifEAC",
+          "total": 202
+        },
+        {
+          "attributes": {
+            "type": "AggregateResult"
+          },
+          "Generation__c": "a0Caj00002wCA1aEAG",
+          "total": 156
+        },
+        {
+          "attributes": {
+            "type": "AggregateResult"
+          },
+          "Generation__c": "a0Caj00002yra6oEAA",
+          "total": 188
+        }
+      ],
+      "protectedHistoryRetained": true
+    },
+    "timingGuardDeployment": "0Afaj00000sEfXFCA0",
+    "temporaryScriptCleanup": "Retained: automatic approval review blocked deletion of the temporary request-script directory."
+  }
+}

@@ -1,5 +1,7 @@
 # Compact snapshot local implementation
 
+See [Snapshot storage admission](ADMISSION.md) for the current package, validation and live rollout status. This page records the earlier validation baseline.
+
 Status: Salesforce check-only validation PASS; NOT DEPLOYED; activation OPEN.
 Date: 8 November 2026. Starting commit: `dc2ec20`.
 

@@ -37,7 +37,7 @@ for(const [object,definitions] of Object.entries(groups)) {
         if(relationship) { assert(relationship[1].length<=40); assert(!relationships.has(relationship[1])); relationships.add(relationship[1]); assert(xml.includes('<deleteConstraint>Restrict</deleteConstraint>')); }
     }
 }
-assert.equal(fields,79);
+assert.equal(fields,80);
 const permissions=await fs.readFile(path.join(root,'force-app/main/default/permissionsets/AI_Metadata_Snapshot_Viewer.permissionset-meta.xml'),'utf8');
 assert(!permissions.includes('Payload__c')&&!permissions.includes('Continuation__c'));
 const report=JSON.parse(await fs.readFile(path.join(dir,'local-validation.json'),'utf8'));

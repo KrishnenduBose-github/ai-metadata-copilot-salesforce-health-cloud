@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPackedPlan, countParts } from './packed-evidence-plan.mjs';
+import { buildPackedPlan, collectPackedPlan, countParts } from './packed-evidence-plan.mjs';
 const digest = character => character.repeat(64);
 function report() {
     return {
@@ -15,6 +15,64 @@ function report() {
             edges: [{ key: digest('9'), bucket: 'a', confidence: 'TextMatch', length: 350 }] }]
     };
 }
+function inventory(size) {
+    const result = report();
+    result.sourceCount = size;
+    result.counts.ApexClass = size;
+    const [source] = result.metrics;
+    const key = n => n.toString(16).padStart(64, '0');
+    result.metrics = Array.from({ length: size }, (_, position) => ({
+        ...source, position, source: key(100 + position), identity: key(200 + position), group: key(200 + position),
+        names: [{ ...source.names[0], key: key(300 + position) }],
+        observations: [{ ...source.observations[0], key: key(400 + position) }],
+        edges: [{ ...source.edges[0], key: key(500 + position) }]
+    }));
+    return result;
+}
+
+test('one catalog read can cover two logical groups without changing the storage plan', async () => {
+    const input = inventory(16);
+    const calls = [];
+    const result = await collectPackedPlan(async (offset, limit) => {
+        calls.push([offset, limit]);
+        return { ...input, metrics: input.metrics.slice(offset, offset + limit) };
+    });
+    const separate = buildPackedPlan([
+        { ...input, metrics: input.metrics.slice(0, 8) },
+        { ...input, metrics: input.metrics.slice(8) }
+    ]);
+    assert.deepEqual(calls, [[0, 16]]);
+    assert.deepEqual(result, separate);
+});
+
+test('a callout-limited batch resumes at the first unread source and preserves plan coverage', async () => {
+    const input = inventory(20);
+    const calls = [];
+    const result = await collectPackedPlan(async (offset, limit) => {
+        calls.push([offset, limit]);
+        const available = offset === 0 ? 11 : offset === 16 ? 2 : limit;
+        return { ...input, metrics: input.metrics.slice(offset, offset + available) };
+    });
+    assert.deepEqual(calls.sort(([a], [b]) => a - b), [[0, 16], [11, 5], [16, 4], [18, 2]]);
+    assert.deepEqual(result, buildPackedPlan([input]));
+});
+
+test('collection rejects a changed catalog before admitting the plan', async () => {
+    const input = inventory(18);
+    await assert.rejects(() => collectPackedPlan(async (offset, limit) => ({
+        ...input, catalogRoot: offset === 0 ? input.catalogRoot : digest('f'),
+        metrics: input.metrics.slice(offset, offset + limit)
+    })), /Source window changed: catalogRoot/);
+});
+
+test('collection stops when a batch has no progress or skips the next source', async () => {
+    const input = inventory(18);
+    for (const invalidMetrics of [[], input.metrics.slice(17)]) {
+        await assert.rejects(() => collectPackedPlan(async (offset, limit) => ({
+            ...input, metrics: offset === 0 ? input.metrics.slice(0, limit) : invalidMetrics
+        })), /incomplete or invalid source range/);
+    }
+});
 test('packing counts array brackets and commas at the exact boundary', () => {
     assert.equal(countParts([3, 4], { maxCharacters: 10 }), 1);
     assert.equal(countParts([3, 4], { maxCharacters: 9 }), 2);
@@ -39,11 +97,18 @@ test('missing or duplicate source chunks never produce a complete plan', () => {
     assert.throws(() => buildPackedPlan([report(), report()]), /duplicate/);
 });
 test('continuation size can reject a plan even when its row budget fits', () => {
-    const result = buildPackedPlan([report()], { rowCap: 400, extraRows: 200 });
+    const result = buildPackedPlan([report()], { rowCap: 400, extraRows: 295 });
     assert.ok(result.admittedRows < 400);
     assert.ok(result.stateCharacters > 30000);
     assert.equal(result.fitsStateBudget, false);
     assert.equal(result.fitsCandidateBudget, false);
+});
+test('compact verification receipts admit a plan with over two hundred potential receipts', () => {
+    const result = buildPackedPlan([report()], { extraRows: 205 });
+    assert.equal(result.model, 'packed-staging-proposal-v2');
+    assert.equal(result.fitsStateBudget, true);
+    assert.equal(result.fitsCandidateBudget, true);
+    assert.equal(result.readyForActivation, false);
 });
 test('ambiguous candidates consume index storage without becoming relationships', () => {
     const measured = report();

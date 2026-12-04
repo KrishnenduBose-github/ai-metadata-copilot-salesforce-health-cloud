@@ -15,5 +15,6 @@ public with sharing class MetadataEvidenceBatch implements Database.Batchable<SO
     public void finish(Database.BatchableContext context) {
         try { MetadataEvidenceCapture.advance(runId,stage,context.getJobId()); }
         catch(Exception failure) { MetadataEvidenceCapture.fail(runId,context.getJobId(),failure); }
+        MetadataRefreshPreparation.afterCapture(runId,context.getJobId());
     }
 }

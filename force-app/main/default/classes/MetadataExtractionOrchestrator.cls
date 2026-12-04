@@ -54,7 +54,7 @@ public with sharing class MetadataExtractionOrchestrator {
         if(MetadataEvidenceCapture.configured()) {
             MetadataUsageEvidence.RunStatus evidence=MetadataUsageEvidence.requestRefresh();
             result.status=evidence.status;
-            result.warningSummary='Evidence refresh is asynchronous. Run '+evidence.runId+'. Only a verified generation can be published.';
+            result.warningSummary=evidence.preparing?evidence.preparationMessage:'Evidence refresh is asynchronous. Run '+evidence.runId+'. Only a verified generation can be published.';
             result.messages.add(result.warningSummary);
             return result;
         }

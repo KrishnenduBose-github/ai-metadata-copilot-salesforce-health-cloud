@@ -457,10 +457,13 @@
                             <h2 data-heading="deployment" tabindex="-1">Compare a baseline with the current org state</h2>
                             <p class="panel-desc">Set a baseline once, make your metadata changes, then capture and compare the current state.</p>
                         </div>
-                        <div class="deploy-status">{deploymentStateMessage}</div>
+                        <div class="deploy-status" role="status" aria-live="polite">{deploymentStateMessage}</div>
                         <div class="deploy-status" role="status" aria-live="polite">{captureStatusMessage}</div>
-                        <template if:true={captureCanRestart}>
-                            <lightning-button label="Start fresh current capture" onclick={handleFreshCapture}></lightning-button>
+                        <template if:true={isAdministrator}>
+                            <lightning-button label="Check capture availability" onclick={handleCheckCaptureAvailability} disabled={deploymentLoading}></lightning-button>
+                        </template>
+                        <template if:true={showCaptureRestart}>
+                            <lightning-button label="Start fresh current capture" onclick={handleFreshCapture} disabled={captureRestartDisabled}></lightning-button>
                         </template>
                     </div>
 
@@ -567,6 +570,10 @@
 </lightning-button>
                     </div>
 
+<template if:true={isPreparingRefresh}>
+<div class="run-history" role="status"><strong>{preparationTitle}</strong><span>{preparationMessage}</span><span>{preparationNextCheck}</span><span>{preparationCapacity}</span></div>
+<template if:true={canCancelPreparation}><lightning-button label="Cancel preparation" onclick={handleCancelPreparation} disabled={isLoading}></lightning-button></template>
+</template>
 <template if:true={lastRunMessage}><p class="help-text">{lastRunMessage}</p></template>
 <template if:true={hasActiveEvidenceRun}>
 <div class="run-history" role="status"><strong>{evidenceState.status}</strong><span>{evidenceState.stage}</span><span>New results appear only after verification and publication.</span></div>
@@ -576,6 +583,7 @@
 <strong>{run.status}</strong>
 <span>{run.stage}</span>
 <span>{run.failureCode}</span>
+<template if:true={run.payloadRetiredAt}><span>Metadata payload retired; run summary retained.</span></template>
 </div>
 </template>
                     <template if:true={healthStatus}>

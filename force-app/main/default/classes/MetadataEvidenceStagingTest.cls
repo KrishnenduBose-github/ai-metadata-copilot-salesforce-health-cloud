@@ -7,6 +7,8 @@ private class MetadataEvidenceStagingTest {
         outsider.Username=EncodingUtil.convertToHex(Crypto.generateAesKey(128))+'@packed.example.invalid'; insert outsider;
     }
     private static Metadata_Evidence_Generation__c generation() {
+        MetadataRetentionService.storageMaximumMb=20;
+        MetadataRetentionService.storageUsedMb=1;
         Metadata_Evidence_Control__c control=new Metadata_Evidence_Control__c(Org_Id__c=UserInfo.getOrganizationId(),Enabled__c=true,Paused__c=false,
             Scope_Version__c=MetadataEvidenceModel.VERSION,Policy_Version__c='packed-test',Policy__c='{}',Fence__c=1,Storage_Reserve_KB__c=1024);
         insert control;

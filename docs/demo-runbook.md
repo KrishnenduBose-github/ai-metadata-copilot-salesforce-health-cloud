@@ -1,5 +1,7 @@
 # Metadata Copilot manager demo
 
+See the [8 November disabled pilot rollout](proposals/compact-snapshot-v1/ADMISSION.md) for current refresh and snapshot status. The notes below record the 7 November demo baseline.
+
 Current status, 7 November 2026: NOT ready for the complete demo. The one newly
 authorized packed refresh published successfully at 12:13:59 IST: 306 identities,
 3986 observations, 662 relationships and 553 ambiguous candidate index edges.

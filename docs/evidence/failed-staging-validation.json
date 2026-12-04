@@ -1,0 +1,39 @@
+{
+  "validationId": "0Afaj00000rAawXCAS",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "status": "Succeeded",
+  "checkOnly": true,
+  "testsPassed": 182,
+  "testFailures": 0,
+  "componentsValidated": 6,
+  "componentErrors": 0,
+  "sources": [
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceFailedStaging.cls",
+      "sha256": "327b07d8edafa7db859a3a0c94567b2664962f317827e2ed2fd576ab940b9a8f"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceGuard.cls",
+      "sha256": "c2a6e52c7248c69bc553dc887df2aa4b54ea7a1294970b6adde41f59cfd8bfd9"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls",
+      "sha256": "b81e1b1a03b9197bcd5d6ce61da0c37b2153bd3819ecb970e670df4871cf02c4"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceStagingTest.cls",
+      "sha256": "c2184f2d3f4e6e1af2f64db409b35622c41264ba9cb7cecf5c51476201c22fe2"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataSnapshotLifecycleTest.cls",
+      "sha256": "eeb05c18f2dd335afddc000a343785904fa7f6428aa9c09da92a6459590e19a8"
+    },
+    {
+      "path": "force-app/main/default/classes/AiMetadataCopilotControllerTest.cls",
+      "sha256": "4ac8709248c7801d78badd79bf1a133afdde51434f1d62b7e0ffbb00d32f7382"
+    }
+  ],
+  "liveCleanupExecuted": false,
+  "liveDeploymentExecuted": false
+}

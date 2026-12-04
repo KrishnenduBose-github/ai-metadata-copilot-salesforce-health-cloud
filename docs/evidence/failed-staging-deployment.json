@@ -1,0 +1,25 @@
+{
+  "deploymentId": "0Afaj00000rA7GECA0",
+  "status": "Succeeded",
+  "checkOnly": false,
+  "componentsDeployed": 6,
+  "componentErrors": 0,
+  "validatedJobId": "0Afaj00000rAawXCAS",
+  "validatedTestsPassed": 182,
+  "validationSourceHashesStillMatch": true,
+  "smoke": {
+    "dml": 0,
+    "graphComplete": false,
+    "graphEdges": 8,
+    "graphNodes": 9,
+    "searchRows": 8,
+    "lastVerified": "2026-11-07T06:43:59Z",
+    "generation": "a0Caj00002wCA1aEAG",
+    "paused": true,
+    "status": "PASS"
+  },
+  "cleanupReview": "failed-staging-live-review.json",
+  "cleanupReviewSha256": "3ffca52d2a1276be4e021e3ea759e9b8226a719cee547bb98cf65a988ce1eac7",
+  "liveCleanupExecuted": false,
+  "refreshStarted": false
+}

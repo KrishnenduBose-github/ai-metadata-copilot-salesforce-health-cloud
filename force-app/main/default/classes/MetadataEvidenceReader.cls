@@ -1,4 +1,5 @@
 public without sharing class MetadataEvidenceReader {
+    public static void invalidate() { pinned=null; pinnedUser=null; }
     private static Context pinned;
     private static Id pinnedUser;
     public class ReadException extends Exception {}
@@ -120,12 +121,15 @@ public without sharing class MetadataEvidenceReader {
         }
         Context result=new Context();
         List<Metadata_Evidence_Generation__c> generations=[SELECT Id,Generation_Key__c,Status__c,Schema_Version__c,Rule_Version__c,Org_Id__c,Item_Count__c,Relationship_Count__c,
-            Manifest_Digest__c,Part_Count__c,Verified_At__c,Run__r.Worker_Token__c FROM Metadata_Evidence_Generation__c WHERE Id=:requested];
+            Manifest_Digest__c,Part_Count__c,Verified_At__c,Payload_Retired_At__c,Run__r.Worker_Token__c FROM Metadata_Evidence_Generation__c WHERE Id=:requested];
         if(generations.size()!=1) throw new ReadException('EVIDENCE_UNAVAILABLE');
         result.generation=generations[0];
+        if(result.generation.Payload_Retired_At__c!=null) throw new ReadException('EVIDENCE_HISTORY_RETIRED');
         if(result.generation.Status__c!='Published'||result.generation.Org_Id__c!=String.valueOf(UserInfo.getOrganizationId())
             ||result.generation.Schema_Version__c!=MetadataEvidenceModel.VERSION
-            ||(result.generation.Rule_Version__c!=MetadataEvidenceModel.VERSION&&result.generation.Rule_Version__c!=MetadataEvidenceCapture.RULE_VERSION)) {
+            ||(result.generation.Rule_Version__c!=MetadataEvidenceModel.VERSION
+                &&result.generation.Rule_Version__c!=MetadataEvidenceStaging.RULE_VERSION
+                &&result.generation.Rule_Version__c!=MetadataEvidenceCapture.RULE_VERSION)) {
             throw new ReadException('EVIDENCE_INCOMPATIBLE');
         }
         result.paused=control.Paused__c;

@@ -54,4 +54,4 @@ for (const [object, config] of Object.entries(schema.newObjects)) {
   await writeFields(object, config.fields);
 }
 for (const [object, fields] of Object.entries(schema.existingObjectAdditions)) await writeFields(object, fields);
-console.log('Generated 3 additive objects and 79 fields locally; no deployment.');
+console.log('Generated 3 additive objects and 80 fields locally; no deployment.');

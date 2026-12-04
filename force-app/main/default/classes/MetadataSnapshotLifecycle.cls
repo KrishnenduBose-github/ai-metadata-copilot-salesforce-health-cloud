@@ -4,13 +4,14 @@ public without sharing class MetadataSnapshotLifecycle {
     public static Boolean internalWrite() { return writing; }
     public static Boolean cleanupWrite() { return cleaning; }
     private static final List<String> KINDS=new List<String>{'ApexClass','Flow','CustomField'};
+    private static final Integer CAPTURE_ROWS=96;
     public class State {
         public String label;
         public Integer kind=0;
         public Integer sourceCount=0;
         public Integer included=0;
         public Integer excluded=0;
-        public Integer rowBudget=96;
+        public Integer rowBudget=CAPTURE_ROWS;
         public Integer rowsUsed=1;
         public MetadataEvidenceSource.Cursor cursor;
         public Map<String,Integer> counts=new Map<String,Integer>();
@@ -22,37 +23,106 @@ public without sharing class MetadataSnapshotLifecycle {
     }
     public static AiMetadataCopilotModels.DeploymentCaptureResponse request(String label) {
         MetadataEvidenceAuthorization.requireAdministrator(); MetadataSnapshotReader.requireOrg();
-        MetadataStorageBudget.lockOrg();
+        Metadata_Evidence_Control__c ledger=MetadataStorageBudget.lockOrg();
         Metadata_Snapshot_Control__c control=control(true);
-        MetadataSnapshotCodec.require(control.Enabled__c && !control.Paused__c && !control.Emergency_Stopped__c,'SNAPSHOT_PAUSED');
+        MetadataSnapshotCodec.require(control.Enabled__c,'SNAPSHOT_DISABLED');
+        MetadataSnapshotCodec.require(!control.Paused__c && !control.Emergency_Stopped__c,'SNAPSHOT_PAUSED');
         if(control.Active_Run__c!=null) {
             Metadata_Snapshot_Run__c active=loadRun(control.Active_Run__c);
             MetadataSnapshotCodec.require(!terminal(active) && !expired(control,active),'SNAPSHOT_MANUAL_RESTART_REQUIRED');
             AiMetadataCopilotModels.DeploymentCaptureResponse joined=receipt(active); joined.joinedExistingRun=true;
             joined.message='Joined existing capture. '+joined.message; return joined;
         }
-        State state=new State(); state.label=String.isBlank(label)?'Release Snapshot':label.trim().left(80);
-        Map<String,Object> policy=(Map<String,Object>)JSON.deserializeUntyped(control.Policy__c);
+        State state=admitNewRun(control,ledger.Snapshot_Storage_Measured_At__c!=null);
+        return start(control,state,label,false);
+    }
+    public static void describeAdmission(AiMetadataCopilotModels.DeploymentWorkspaceState workspace) {
+        try {
+            MetadataEvidenceAuthorization.requireAdministrator();
+            Id visibleLedger=MetadataEvidenceAuthorization.visibleControl();
+            Metadata_Snapshot_Control__c control=control(false);
+            MetadataSnapshotCodec.require(control.Enabled__c,'SNAPSHOT_DISABLED');
+            if(control.Active_Run__c!=null) {
+                Metadata_Snapshot_Run__c active=loadRun(control.Active_Run__c);
+                MetadataSnapshotCodec.require(!terminal(active) && !expired(control,active),'SNAPSHOT_MANUAL_RESTART_REQUIRED');
+                workspace.captureBlockerCode='SNAPSHOT_CAPTURE_ACTIVE';
+            } else {
+                admitNewRun(control,MetadataStorageBudget.hasSnapshotReading(visibleLedger));
+                workspace.snapshotRestartReady=true;
+                workspace.paused=control.Paused__c || control.Emergency_Stopped__c;
+                workspace.snapshotStorageReady=!workspace.paused;
+                workspace.captureBlockerCode=workspace.paused?'SNAPSHOT_PAUSED':null;
+            }
+        } catch(MetadataEvidenceAuthorization.AccessException denied) {
+            workspace.captureBlockerCode=denied.getMessage();
+        } catch(MetadataSnapshotCodec.SnapshotException blocked) {
+            workspace.captureBlockerCode=blocked.getMessage();
+        }
+        if(workspace.captureBlockerCode!=null) {
+            String message=admissionMessage(workspace.captureBlockerCode);
+            workspace.setupMessage=workspace.paused && workspace.captureBlockerCode!='SNAPSHOT_PAUSED'
+                ? 'Capture is paused. '+message : message;
+        }
+    }
+    private static String admissionMessage(String code) {
+        switch on code {
+            when 'SNAPSHOT_DISABLED' { return 'Compact snapshot capture is disabled.'; }
+            when 'SNAPSHOT_PAUSED' { return 'Capture is paused. An administrator can explicitly start a fresh capture.'; }
+            when 'SNAPSHOT_CAPTURE_ACTIVE' { return 'A snapshot capture is in progress.'; }
+            when 'SNAPSHOT_MANUAL_RESTART_REQUIRED' { return 'Ask a metadata administrator to stop the stalled capture before recording a new storage reading.'; }
+            when 'SNAPSHOT_STORAGE_MEASUREMENT_REQUIRED' { return 'A metadata administrator must record a new verified storage reading before starting a capture.'; }
+            when 'SNAPSHOT_STORAGE_BLOCKED' { return 'There is insufficient storage for a new capture and the required reserve.'; }
+            when 'SNAPSHOT_POLICY_REQUIRED', 'SNAPSHOT_EXCEPTION_POLICY_INVALID' { return 'Ask a metadata administrator to validate the snapshot capture policy.'; }
+            when 'EVIDENCE_ADMIN_REQUIRED' { return 'Only a designated metadata administrator can start a capture.'; }
+            when else { return 'Snapshot capture admission is unavailable. Ask a metadata administrator to check configuration and access.'; }
+        }
+    }
+    private static State admitNewRun(Metadata_Snapshot_Control__c control,Boolean hasReading) {
+        MetadataSnapshotCodec.require(hasReading,'SNAPSHOT_STORAGE_MEASUREMENT_REQUIRED');
+        State state=new State();
+        Map<String,Object> policy;
+        try {
+            Object decoded=String.isBlank(control.Policy__c)?null:JSON.deserializeUntyped(control.Policy__c);
+            MetadataSnapshotCodec.require(decoded instanceof Map<String,Object>,'SNAPSHOT_POLICY_REQUIRED');
+            policy=(Map<String,Object>)decoded;
+        } catch(System.JSONException malformed) {
+            throw new MetadataSnapshotCodec.SnapshotException('SNAPSHOT_POLICY_REQUIRED');
+        }
         state.policyJson=JSON.serialize(policy);
-        MetadataSnapshotCodec.require(policy!=null && (String)policy.get('format')==MetadataSnapshotCodec.VERSION
-            && (Integer)policy.get('maxSources')==512 && (Integer)policy.get('rowBudget')==96
+        MetadataSnapshotCodec.require(policy.get('format')==MetadataSnapshotCodec.VERSION
+            && policy.get('maxSources') instanceof Integer && (Integer)policy.get('maxSources')==512
+            && policy.get('rowBudget') instanceof Integer && (Integer)policy.get('rowBudget')==CAPTURE_ROWS
             && control.Heartbeat_Timeout_Seconds__c>=300 && control.Queue_Timeout_Seconds__c>=control.Heartbeat_Timeout_Seconds__c
             && !String.isBlank(control.Policy_Version__c),'SNAPSHOT_POLICY_REQUIRED');
         if(policy.containsKey('ownerExceptions')) {
-            MetadataSnapshotCodec.require((String)policy.get('exceptionVersion')=='snapshot-owner-exceptions-v1'
-                && (String)policy.get('exceptionOrgId')==UserInfo.getOrganizationId(),'SNAPSHOT_EXCEPTION_POLICY_INVALID');
-            state.pins=(List<MetadataEvidenceCoverage.Pin>)JSON.deserialize(JSON.serialize(policy.get('ownerExceptions')),List<MetadataEvidenceCoverage.Pin>.class);
-            MetadataEvidenceCoverage.validate(state.pins);
+            MetadataSnapshotCodec.require(policy.get('exceptionVersion')=='snapshot-owner-exceptions-v1'
+                && policy.get('exceptionOrgId')==String.valueOf(UserInfo.getOrganizationId()),'SNAPSHOT_EXCEPTION_POLICY_INVALID');
+            try {
+                state.pins=(List<MetadataEvidenceCoverage.Pin>)JSON.deserialize(JSON.serialize(policy.get('ownerExceptions')),List<MetadataEvidenceCoverage.Pin>.class);
+                MetadataEvidenceCoverage.validate(state.pins);
+            } catch(System.JSONException malformed) {
+                throw new MetadataSnapshotCodec.SnapshotException('SNAPSHOT_EXCEPTION_POLICY_INVALID');
+            } catch(MetadataEvidenceCoverage.CoverageException invalid) {
+                throw new MetadataSnapshotCodec.SnapshotException('SNAPSHOT_EXCEPTION_POLICY_INVALID');
+            }
         }
         MetadataSnapshotCodec.require(MetadataRetentionService.canStoreRecords(state.rowBudget),'SNAPSHOT_STORAGE_BLOCKED');
+        return state;
+    }
+    private static AiMetadataCopilotModels.DeploymentCaptureResponse start(Metadata_Snapshot_Control__c control,State state,String label,Boolean restart) {
+        state.label=String.isBlank(label)?'Release Snapshot':label.trim().left(80);
         Metadata_Snapshot_Run__c run=new Metadata_Snapshot_Run__c(Run_Key__c=nonce(),Org_Id__c=UserInfo.getOrganizationId(),Control__c=control.Id,
             Status__c='Queued',Stage__c='ENUMERATE',Fence__c=(control.Fence__c==null?0:control.Fence__c)+1,Worker_Token__c=nonce(),
             Requested_By__c=UserInfo.getUserId(),Started_At__c=System.now(),Heartbeat_At__c=System.now(),
-            Continuation__c=encode(state),Policy_Digest__c=MetadataSnapshotCodec.digest(policy),Cleanup_State__c='NotNeeded',Inserted_Rows__c=1);
+            Continuation__c=encode(state),Policy_Digest__c=MetadataSnapshotCodec.digest(state.policy()),Cleanup_State__c='NotNeeded',Inserted_Rows__c=1);
         Savepoint before=Database.setSavepoint();
         try {
-            save(run); MetadataStorageBudget.charge(1);
-            control.Fence__c=run.Fence__c; control.Active_Run__c=run.Id; control.Reserved_KB__c=(state.rowBudget-1)*2; save(control);
+            save(run);
+            Boolean prior=writing; writing=true;
+            try { MetadataStorageBudget.chargeSnapshotStart(); } finally { writing=prior; }
+            if(restart) { control.Paused__c=false; control.Emergency_Stopped__c=false; }
+            control.Fence__c=run.Fence__c; control.Active_Run__c=run.Id;
+            control.Reserved_KB__c=(state.rowBudget-1)*MetadataRetentionService.ESTIMATED_RECORD_KB; save(control);
             enqueue(run); return receipt(run);
         } catch(Exception failure) { Database.rollback(before); throw failure; }
     }
@@ -375,20 +445,19 @@ public without sharing class MetadataSnapshotLifecycle {
         control.Emergency_Stopped__c=emergency; save(control);
     }
     public static AiMetadataCopilotModels.DeploymentCaptureResponse restart(String label) {
-        MetadataEvidenceAuthorization.requireAdministrator(); MetadataSnapshotReader.requireOrg(); MetadataStorageBudget.lockOrg();
+        MetadataEvidenceAuthorization.requireAdministrator(); MetadataSnapshotReader.requireOrg();
+        Metadata_Evidence_Control__c ledger=MetadataStorageBudget.lockOrg();
         Metadata_Snapshot_Control__c control=control(true);
+        MetadataSnapshotCodec.require(control.Enabled__c,'SNAPSHOT_DISABLED');
         if(control.Active_Run__c!=null) {
             Metadata_Snapshot_Run__c active=loadRun(control.Active_Run__c);
             List<AsyncApexJob> jobs=[SELECT Status FROM AsyncApexJob WHERE Id=:active.Job_Id__c];
             MetadataSnapshotCodec.require(expired(control,active)||(!jobs.isEmpty()&&new Set<String>{'Failed','Aborted'}.contains(jobs[0].Status)),
                 'SNAPSHOT_RUN_STILL_ACTIVE');
-            fail(active.Id,active.Job_Id__c); control=control(true);
+            throw new MetadataSnapshotCodec.SnapshotException('SNAPSHOT_MANUAL_RESTART_REQUIRED');
         }
-        Savepoint before=Database.setSavepoint();
-        try {
-            control.Paused__c=false; control.Emergency_Stopped__c=false; save(control);
-            return request(label);
-        } catch(Exception failure) { Database.rollback(before); throw failure; }
+        State state=admitNewRun(control,ledger.Snapshot_Storage_Measured_At__c!=null);
+        return start(control,state,label,true);
     }
     public static Boolean cleanup(Id runId) {
         MetadataEvidenceAuthorization.requireAdministrator(); MetadataStorageBudget.lockOrg(); control(true);

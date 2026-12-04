@@ -4,6 +4,72 @@ status: accepted
 
 # Pack source receipts and pin complete capacity plans
 
+## Managed refresh storage amendment
+
+The user approved implementing managed refresh for the existing 5 MB org, with
+one-time export and retirement of eligible legacy history. Preserve current
+verified reads during preparation and capture. Retain no unconditional rollback
+payload; referenced generations remain protected. Terminal Run/Generation headers
+remain durable. A separate retirement timestamp fences readers and reference
+creation before deleting a superseded payload in bounded locked batches.
+
+Managed preparation may reclaim unreferenced Published or Incomplete payloads.
+Legacy deletion requires a complete local archive, exact page digests, refreshed
+inventory and dependency checks. Current evidence, compact snapshots and unrelated
+data are excluded. Documentation uses the verified catalog before legacy removal.
+
+Routine deletion receives no immediate ledger credit. Generalized reconciliation
+uses two stable native readings, protected-state and inventory digests, the existing
+15-60 minute window, an additional 1,024 KB measurement allowance, audit costs and
+the unchanged admission reserve. Preparation freezes application persistence,
+builds a fresh pinned plan, bounds continuation ownership and expires after
+60 minutes. Publication remains atomic; capture failure never restarts capture.
+
+The managed policy is disabled by default. See [operating details](../managed-refresh-storage.md)
+for interfaces, archive review and validation. Earlier history-preservation rules
+continue for data outside these exact retirement paths.
+
+## 11 November measured-reconciliation implementation amendment
+
+After the separately authorized 831-Part cleanup, the user approved implementing
+and testing measured ledger reconciliation while paused. This approval does not
+authorize deployment, a live floor reduction, activation or a fresh refresh.
+The public seam remains MetadataStorageBudget. It requires a designated admin,
+the common Control lock, paused/idle Evidence and Snapshot capture, and zero
+reservations. The cleanup proof must identify all retained soft-deleted Parts
+of this Org's Incomplete generations; live Parts and protected references must
+be absent from those generations. Hard-deleted/missing proof fails closed.
+
+Reconciliation takes two identical native readings, separated by 15 to 60
+minutes, with an unchanged digest of the ledger, protected evidence, Snapshot
+state and retained/generated record inventory. Intervening admitted writes,
+reference creation or protected-state changes invalidate the observation.
+The candidate floor adds 1,024 KB measurement headroom and 4 KB for the two
+audit rows to the native reading. This is additional to the unchanged admission
+reserve. A private append-only audit object stores the first observation and
+the linked applied receipt. No automatic pause release, Snapshot measurement
+token, retention change or read-path/UI change is introduced. Routine charge
+and Snapshot measurement paths continue to raise the ledger monotonically.
+
+The measurement window and extra headroom are conservative application policy,
+not a claim that Salesforce guarantees native meter freshness within that
+window. Real meter lag, concurrent Org writes and measured billing remain live
+validation gates. Implementation validation alone cannot authorize a lower floor.
+
+## 11 November failed-staging policy amendment
+
+The user approved implementing and testing bounded failed-staging cleanup.
+This permits a new administrator-only interface to preview and remove reviewed
+Parts belonging to an Incomplete Generation and its matching Incomplete Run.
+The org must be paused and idle. Current, previous or referenced generations
+are ineligible. The common storage lock serializes eligibility checks against
+capture admission and reference creation. Each deletion transaction is limited
+to 25 exact rows bound by a review digest. Durable Runs and Generations remain.
+This exception does not permit rewriting history or reducing the reserve.
+Cleanup takes no storage credit. Measured ledger reconciliation remains a
+separate design and authorization gate. Deployment and any live deletion
+require separate approval of the reviewed eligible records.
+
 The user approved implementation of the smaller staging design on 7 November
 2026, starting with a read-only planner. The existing 896-part staging budget
 cannot fit the Developer Edition's reported 3 MB used / 5 MB limit with its

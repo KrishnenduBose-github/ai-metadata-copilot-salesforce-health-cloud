@@ -52,6 +52,7 @@
         <members>Deployment_Assessment__c.Rule_Version__c</members>
         <members>Deployment_Assessment__c.Source_Snapshot__c</members>
         <members>Deployment_Assessment__c.Target_Snapshot__c</members>
+        <members>Metadata_Evidence_Control__c.Snapshot_Storage_Measured_At__c</members>
         <members>Metadata_Evidence_Control__c.Storage_High_Water_KB__c</members>
         <members>Metadata_Evidence_Control__c.Storage_Observed_At__c</members>
         <members>Metadata_Snapshot__c.Capture_Run__c</members>

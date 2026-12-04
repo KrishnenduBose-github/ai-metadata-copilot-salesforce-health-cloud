@@ -5,6 +5,7 @@ import getEvidenceHistory from '@salesforce/apex/AiMetadataCopilotController.get
 import searchMetadataSelected from '@salesforce/apex/AiMetadataCopilotController.searchMetadataSelected';
 import analyzeImpactSelected from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactSelected';
 import { readSelectionResult } from 'c/metadataSelectionWire';
+import cancelRefreshPreparation from '@salesforce/apex/AiMetadataCopilotController.cancelRefreshPreparation';
 import refreshMetadataIndex from '@salesforce/apex/AiMetadataCopilotController.refreshMetadataIndex';
 import searchMetadata from '@salesforce/apex/AiMetadataCopilotController.searchMetadata';
 import searchMetadataDirect from '@salesforce/apex/AiMetadataCopilotController.searchMetadataDirect';
@@ -314,7 +315,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     get isImpactSimple() { return this.impactMode === 'simple'; }
 
     connectedCallback() { this.loadHealthStatus(); this.loadEvidenceStatus(); }
-    disconnectedCallback() { this.stopCapturePolling(); this.statusRequestId++; this.healthRequestId++; this.deploymentRequestId++; this.searchRequestId++; }
+    disconnectedCallback() { clearTimeout(this.evidenceTimer); this.stopCapturePolling(); this.statusRequestId++; this.healthRequestId++; this.deploymentRequestId++; this.searchRequestId++; }
     renderedCallback() {
         if (!this.focusAfterRender) return;
         const target = this.template.querySelector(this.focusAfterRender);
@@ -326,6 +327,8 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     impactTarget;
     searchPickerDraft;
     impactPickerDraft;
+    evidenceTimer;
+    evidencePollFailures = 0;
     evidenceState;
     evidenceHistory = [];
     statusRequestId = 0;
@@ -351,10 +354,20 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     get isImpactNatural() { return this.impactMode === 'natural'; }
     get searchPickerDisabled() { return this.isLoading || !this.searchTarget; }
     get impactPickerDisabled() { return this.isLoading || !this.impactTarget; }
-    get canRequestRefresh() { return Boolean(isMetadataAdmin && this.evidenceState && this.evidenceState.paused === false && !this.evidenceState.runId && this.evidenceState.status !== 'Restricted'); }
+    get canRequestRefresh() { return Boolean(isMetadataAdmin && this.evidenceState && this.evidenceState.paused === false && !this.evidenceState.runId && !this.evidenceState.preparing && this.evidenceState.status !== 'Restricted'); }
     get refreshDisabled() { return this.isLoading || !this.canRequestRefresh; }
     get isAdministrator() { return Boolean(isMetadataAdmin); }
     get hasActiveEvidenceRun() { return Boolean(this.evidenceState?.runId); }
+    get isPreparingRefresh() { return Boolean(this.evidenceState?.preparing); }
+    get canCancelPreparation() { return Boolean(isMetadataAdmin && this.isPreparingRefresh); }
+    get preparationTitle() {
+        return { Cleanup: 'Preparing storage', Planning: 'Planning refresh', WaitingForStorage: 'Waiting for storage measurement' }[this.evidenceState?.preparationStage] || 'Refresh preparation';
+    }
+    get preparationMessage() { return this.evidenceState?.preparationMessage || ''; }
+    get preparationNextCheck() { return this.evidenceState?.nextCheckAt ? 'Next storage check: ' + this.formatDate(this.evidenceState.nextCheckAt) : ''; }
+    get preparationCapacity() {
+        return this.evidenceState?.requiredKb == null ? '' : `${this.evidenceState.requiredKb} KB required including reserve; ${this.evidenceState.availableKb} KB available before reserve.`;
+    }
     get evidenceTitle() {
         if (this.statusLoading) return 'Checking evidence availability...';
         if (!this.evidenceState) return 'Evidence status unavailable';
@@ -365,6 +378,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     get evidenceDescription() {
         if (this.statusLoading) return 'Checking status only. No capture or scan is started.';
         if (!this.evidenceState) return 'Check diagnostics or contact a metadata administrator. Availability could not be established.';
+        if (this.evidenceState.preparing) return this.preparationMessage;
         if (this.evidenceState.runId) return 'A refresh is in progress. New evidence appears only after verification and publication.';
         return this.hasCompatibleEvidence
             ? 'Use the last compatible verified generation. Relevant relationship coverage remains unknown.'
@@ -378,10 +392,16 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     get graphViewDisabled() { return this.isLoading || !this.hasImpactGraph; }
     get compareDisabled() { return this.isLoading || !this.hasDeploymentPair; }
     get captureCurrentDisabled() { return this.captureDisabled || !this.selectedBaselineKey; }
-    get captureDisabled() { return this.isLoading || this.captureActive || !isMetadataAdmin || this.deploymentState?.snapshotStorageReady !== true; }
+    get captureDisabled() { return this.isLoading || this.deploymentLoading || this.captureActive || !isMetadataAdmin || this.deploymentState?.snapshotStorageReady !== true; }
     get captureActive() { return Boolean(this.captureReceipt && !['Completed', 'Incomplete'].includes(this.captureReceipt.state)); }
     get captureStatusMessage() { return this.captureReceipt?.message || ''; }
-    get captureCanRestart() { return Boolean(isMetadataAdmin && !this.isLoading && this.captureReceipt?.state === 'Incomplete'); }
+    get showCaptureRestart() {
+        return Boolean(isMetadataAdmin && !this.captureActive && (this.captureReceipt?.state === 'Incomplete'
+            || (this.deploymentState?.paused && this.deploymentState?.snapshotRestartReady)));
+    }
+    get captureRestartDisabled() {
+        return this.isLoading || this.deploymentLoading || this.deploymentState?.snapshotRestartReady !== true;
+    }
     get deploymentSeverityLabel() { return this.deploymentResponse?.severity || 'Unknown'; }
     get deploymentPersistenceMessage() {
         if (this.deploymentResponse?.assessmentSaved === true) return 'Assessment saved.';
@@ -395,9 +415,10 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
         return { ReadinessBlocked: 'Readiness blocked', ReadinessExpired: 'Readiness expired', Assessed: 'Assessed' }[this.deploymentResponse?.readinessStatus] || 'Not assessed';
     }
     get lastRunMessage() {
+        if (['Failed', 'CleanupWarning', 'Cancelled'].includes(this.evidenceState?.preparationStage)) return this.preparationMessage;
         const code = this.evidenceHistory[0]?.failureCode;
         if (code === 'EVIDENCE_FIELD_OWNER_UNRESOLVED') return 'The last refresh stopped because a metadata owner could not be verified. Review org metadata availability before authorizing a new run.';
-        if (code === 'EVIDENCE_STORAGE_BLOCKED') return 'The last refresh stopped because safe storage headroom was unavailable. Protected history is retained; no automatic cleanup or retry will run.';
+        if (code === 'EVIDENCE_STORAGE_BLOCKED') return 'The last refresh stopped because safe storage headroom was unavailable. Current metadata is retained. Review storage preparation and capacity before starting another refresh.';
         if (code) return 'The last refresh did not publish a replacement. Review its recorded reason before authorizing a fresh run.';
         return '';
     }
@@ -424,12 +445,29 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
         try {
             const state = await getEvidenceStatus();
             if (id !== this.statusRequestId) return;
+            const wasActive = Boolean(this.evidenceState?.runId || this.evidenceState?.preparing);
             this.evidenceState = state;
+            this.evidencePollFailures = 0;
+            clearTimeout(this.evidenceTimer);
+            if (this.isConnected && (state?.preparing || state?.runId)) {
+                this.evidenceTimer = setTimeout(() => this.loadEvidenceStatus(), 5000);
+            } else if (wasActive) {
+                this.refreshResult = null;
+                this.loadHealthStatus();
+            }
             if (!state?.runId) {
                 const history = await getEvidenceHistory();
                 if (id === this.statusRequestId) this.evidenceHistory = history || [];
             }
-        } catch (error) { if (id === this.statusRequestId) { this.evidenceState = null; this.evidenceHistory = []; } }
+        } catch (error) {
+            if (id === this.statusRequestId) {
+                this.errorMessage = 'Evidence status could not be checked: ' + this.reduceError(error);
+                clearTimeout(this.evidenceTimer);
+                if (this.isConnected && this.evidencePollFailures++ < 3 && (this.evidenceState?.preparing || this.evidenceState?.runId)) {
+                    this.evidenceTimer = setTimeout(() => this.loadEvidenceStatus(), 10000);
+                } else { this.evidenceState = null; this.evidenceHistory = []; }
+            }
+        }
         finally { if (id === this.statusRequestId) this.statusLoading = false; }
     }
     handleDirectKey(event) {
@@ -529,6 +567,11 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
                 snapshots: []
             };
         } finally { if (id === this.deploymentRequestId) this.deploymentLoading = false; }
+    }
+
+    async handleCancelPreparation() {
+        await this.runOp(async () => { await cancelRefreshPreparation(); });
+        await this.loadEvidenceStatus();
     }
 
     async handleRefresh() {
@@ -737,7 +780,12 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     }
 
     async handleFreshCapture() {
+        if (!this.showCaptureRestart || this.captureRestartDisabled) return;
         await this.runOp(() => this.beginCapture(this.currentSnapshotLabel || this.baselineLabel, { mode: 'monitor' }, true));
+    }
+
+    async handleCheckCaptureAvailability() {
+        await this.loadDeploymentState(true);
     }
 
     async beginCapture(label, intent, fresh = false) {
@@ -745,7 +793,16 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
         const id = this.captureRequestId;
         this.pendingCapture = intent;
         this.capturePollFailures = 0;
-        const response = await (fresh ? restartDeploymentCaptureV1({ label }) : requestDeploymentCaptureV1({ label }));
+        let response;
+        try {
+            response = await (fresh ? restartDeploymentCaptureV1({ label }) : requestDeploymentCaptureV1({ label }));
+        } catch (error) {
+            if (id !== this.captureRequestId || !this.isConnected || this.activeTab !== 'deployment') return;
+            this.pendingCapture = undefined;
+            await this.loadDeploymentState(true);
+            if (id === this.captureRequestId && this.isConnected && this.activeTab === 'deployment') throw error;
+            return;
+        }
         if (id !== this.captureRequestId || !this.isConnected || this.activeTab !== 'deployment') return;
         this.captureReceipt = response;
         if (!response.runId) throw new Error(response.message || 'Capture was not queued.');
@@ -779,6 +836,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
         if (response.state === 'Incomplete') {
             this.pendingCapture = undefined;
             this.errorMessage = response.message || 'Capture incomplete. An authorized fresh restart is required.';
+            await this.loadDeploymentState(true);
             return;
         }
         if (response.state !== 'Completed') { this.scheduleCapturePoll(id); return; }

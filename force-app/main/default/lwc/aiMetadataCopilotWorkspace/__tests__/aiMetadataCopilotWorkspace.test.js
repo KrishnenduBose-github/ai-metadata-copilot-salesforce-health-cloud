@@ -1,3 +1,7 @@
+import evidenceStatus from '@salesforce/apex/AiMetadataCopilotController.getEvidenceStatus';
+import cancelPreparation from '@salesforce/apex/AiMetadataCopilotController.cancelRefreshPreparation';
+jest.mock('@salesforce/apex/AiMetadataCopilotController.getEvidenceStatus', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/AiMetadataCopilotController.cancelRefreshPreparation', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/customPermission/Metadata_Copilot_Administrator', () => ({ default: true }), { virtual: true });
 import { createElement } from 'lwc';
 import Workspace from 'c/aiMetadataCopilotWorkspace';
@@ -211,8 +215,8 @@ it('shows unknown diagnostic counts when verified evidence is unavailable', asyn
     expect(element.shadowRoot.textContent).toContain('Items: Unknown | Relationships: Unknown | Snapshots: 1');
 });
 
-async function deployWorkspace(snapshots = []) {
-    deployment.mockResolvedValue({ snapshotStorageReady: true, snapshots });
+async function deployWorkspace(snapshots = [], state = {}) {
+    deployment.mockResolvedValue({ snapshotStorageReady: true, snapshots, ...state });
     const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
     document.body.appendChild(element);
     element.shadowRoot.querySelector('[data-tab="deployment"]').click();
@@ -263,8 +267,13 @@ it('does not compare a capture after its baseline selection changes', async () =
     expect(compare).not.toHaveBeenCalled();
 });
 
-it('renders blocked readiness without turning a null score into zero or success', async () => {
-    const element = await deployWorkspace([{ snapshotKey: 'baseline', label: 'A' }, { snapshotKey: 'target', label: 'B' }]);
+it('allows an existing comparison while capture is blocked and leaves unknown readiness unscored', async () => {
+    const element = await deployWorkspace([{ snapshotKey: 'baseline', label: 'A' }, { snapshotKey: 'target', label: 'B' }], {
+        snapshotStorageReady: false, setupMessage: 'Insufficient storage for a new capture.'
+    });
+    expect(element.shadowRoot.textContent).toContain('Insufficient storage for a new capture.');
+    expect(deployButton(element, '1. Capture baseline').disabled).toBe(true);
+    expect(deployButton(element, '3. Compare selected').disabled).toBe(false);
     compare.mockResolvedValue({ comparisonReady: true, comparisonStatus: 'Available', readinessScore: null,
         readinessStatus: 'ReadinessBlocked', coverageStatus: 'Unknown', findings: [], summary: 'Scoped comparison only.' });
     deployButton(element, '3. Compare selected').click(); await settle();
@@ -279,14 +288,57 @@ it('requires an explicit fresh-capture click after failure and keeps the baselin
     const element = await deployWorkspace([{ snapshotKey: 'protected-baseline', label: 'Saved baseline' }]);
     capture.mockResolvedValue({ runId: 'failed-run', state: 'Queued', saved: false });
     deployButton(element, '2. Capture current + compare').click(); await settle();
+    const snapshots = [{ snapshotKey: 'protected-baseline', label: 'Saved baseline' }];
+    deployment.mockResolvedValue({ snapshotStorageReady: false, snapshotRestartReady: false, paused: true, snapshots,
+        captureBlockerCode: 'SNAPSHOT_STORAGE_MEASUREMENT_REQUIRED', setupMessage: 'Record a new verified storage reading.' });
     captureStatus.mockResolvedValue({ runId: 'failed-run', state: 'Incomplete', saved: false, message: 'Capture incomplete. Manual restart required.' });
     jest.advanceTimersByTime(2000); await settle(); await settle();
     jest.advanceTimersByTime(10000); await settle();
     expect(restartCapture).not.toHaveBeenCalled();
     expect(capture).toHaveBeenCalledTimes(1);
     expect([...element.shadowRoot.querySelectorAll('lightning-combobox')].find(box => box.label === 'Baseline snapshot').value).toBe('protected-baseline');
+    expect(element.shadowRoot.textContent).toContain('Record a new verified storage reading.');
+    expect(deployButton(element, 'Start fresh current capture').disabled).toBe(true);
+    deployment.mockResolvedValue({ snapshotStorageReady: false, snapshotRestartReady: true, paused: true, snapshots });
+    deployButton(element, 'Check capture availability').click(); await settle();
+    expect(deployButton(element, 'Start fresh current capture').disabled).toBe(false);
     restartCapture.mockResolvedValue({ runId: 'fresh-run', state: 'Queued', saved: false });
     deployButton(element, 'Start fresh current capture').click(); await settle();
     expect(restartCapture).toHaveBeenCalledTimes(1);
     expect(compare).not.toHaveBeenCalled();
+});
+
+it('shows storage preparation, blocks duplicate refresh and keeps current metadata selection usable', async () => {
+    jest.useFakeTimers();
+    evidenceStatus.mockResolvedValue({ preparing: true, paused: false, currentGenerationId: 'current', status: 'Preparing', preparationStage: 'WaitingForStorage', preparationMessage: 'Current metadata remains available.', nextCheckAt: '2026-11-18T09:00:00Z', requiredKb: 1708, availableKb: 1404 });
+    health.mockResolvedValue({ lastSuccessfulRefreshStatus: 'Published' });
+    const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace }); document.body.appendChild(element); await settle();
+    element.shadowRoot.querySelector('[data-tab="admin"]').click(); await settle();
+    expect(element.shadowRoot.textContent).toContain('Waiting for storage measurement');
+    expect(element.shadowRoot.textContent).toContain('1708 KB required');
+    expect([...element.shadowRoot.querySelectorAll('lightning-button')].find(button => button.label === 'Refresh Metadata').disabled).toBe(true);
+    expect(refresh).not.toHaveBeenCalled();
+    element.shadowRoot.querySelector('[data-tab="search"]').click(); await settle();
+    expect(element.shadowRoot.querySelector('c-metadata-target-picker')).not.toBeNull();
+});
+it('cancels preparation explicitly and polls status without starting another refresh', async () => {
+    jest.useFakeTimers(); health.mockResolvedValue({});
+    evidenceStatus.mockResolvedValue({ preparing: true, paused: false, status: 'Preparing', preparationStage: 'Cleanup' });
+    const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace }); document.body.appendChild(element); await settle();
+    element.shadowRoot.querySelector('[data-tab="admin"]').click(); await settle();
+    evidenceStatus.mockResolvedValue({ preparing: false, paused: false, status: 'Published', preparationStage: 'Cancelled', preparationMessage: 'Preparation cancelled.' });
+    [...element.shadowRoot.querySelectorAll('lightning-button')].find(button => button.label === 'Cancel preparation').click(); await settle(); await settle();
+    expect(cancelPreparation).toHaveBeenCalledTimes(1); expect(refresh).not.toHaveBeenCalled();
+    expect(element.shadowRoot.textContent).toContain('Preparation cancelled.');
+    const calls = evidenceStatus.mock.calls.length; jest.advanceTimersByTime(15000); await settle();
+    expect(evidenceStatus).toHaveBeenCalledTimes(calls);
+});
+it('polls queued preparation and stops polling when disconnected', async () => {
+    jest.useFakeTimers(); health.mockResolvedValue({});
+    evidenceStatus.mockResolvedValue({ preparing: true, paused: false, status: 'Preparing', preparationStage: 'Planning' });
+    const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace }); document.body.appendChild(element); await settle();
+    const first = evidenceStatus.mock.calls.length; jest.advanceTimersByTime(5000); await settle();
+    expect(evidenceStatus).toHaveBeenCalledTimes(first + 1);
+    element.remove(); const last = evidenceStatus.mock.calls.length; jest.advanceTimersByTime(15000); await settle();
+    expect(evidenceStatus).toHaveBeenCalledTimes(last); expect(refresh).not.toHaveBeenCalled();
 });

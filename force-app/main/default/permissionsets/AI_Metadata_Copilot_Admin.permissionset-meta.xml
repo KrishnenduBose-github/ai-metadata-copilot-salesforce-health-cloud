@@ -4,6 +4,7 @@
 <customPermissions><enabled>true</enabled><name>View_Metadata_Evidence</name></customPermissions>
 <customPermissions><enabled>true</enabled><name>Metadata_Copilot_Administrator</name></customPermissions>
 <description>G1 proposal only. Requires existing Setup visibility, explicit Org sharing and approved Apex enforcement; does not grant Setup, Author Apex or activation.</description>
+<fieldPermissions><editable>true</editable><field>Metadata_Evidence_Control__c.Refresh_Storage_Enabled__c</field><readable>true</readable></fieldPermissions>
 <fieldPermissions><editable>true</editable><field>Metadata_Evidence_Control__c.Scope_Version__c</field><readable>true</readable></fieldPermissions>
 <fieldPermissions><editable>true</editable><field>Metadata_Evidence_Control__c.Current_Generation__c</field><readable>true</readable></fieldPermissions>
 <fieldPermissions><editable>true</editable><field>Metadata_Evidence_Control__c.Previous_Generation__c</field><readable>true</readable></fieldPermissions>

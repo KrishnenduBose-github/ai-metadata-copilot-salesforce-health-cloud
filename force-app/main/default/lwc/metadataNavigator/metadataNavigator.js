@@ -1,5 +1,7 @@
 import { LightningElement } from 'lwc';
 import isMetadataAdmin from '@salesforce/customPermission/Metadata_Copilot_Administrator';
+import getEvidenceStatus from '@salesforce/apex/AiMetadataCopilotController.getEvidenceStatus';
+import cancelRefreshPreparation from '@salesforce/apex/AiMetadataCopilotController.cancelRefreshPreparation';
 import refreshMetadataIndex from '@salesforce/apex/MetadataNavigatorController.refreshMetadataIndex';
 import searchMetadata from '@salesforce/apex/MetadataNavigatorController.searchMetadata';
 import searchSelectedMetadata from '@salesforce/apex/MetadataNavigatorController.searchSelectedMetadata';
@@ -16,7 +18,7 @@ export default class MetadataNavigator extends LightningElement {
     get isPicker() { return this.mode === 'picker'; }
     get searchDisabled() { return this.isLoading || (this.isPicker && !this.target); }
     get isAdministrator() { return Boolean(isMetadataAdmin); }
-    get canRefresh() { return Boolean(isMetadataAdmin && this.catalogState?.paused === false && this.catalogState?.status !== 'Restricted'); }
+    get canRefresh() { return Boolean(isMetadataAdmin && this.catalogState?.paused === false && this.catalogState?.status !== 'Restricted' && !this.refreshState?.preparing && !this.refreshState?.runId); }
     get refreshDisabled() { return this.isLoading || !this.canRefresh; }
     get catalogMessage() { return this.catalogState?.status === 'Available' ? 'A compatible verified catalog is available. Relevant relationship coverage remains unknown.' : 'Verified catalog unavailable or restricted. Contact your metadata administrator. No refresh is started automatically.'; }
     handleMode(event) { this.mode = event.detail.value; }
@@ -27,7 +29,34 @@ export default class MetadataNavigator extends LightningElement {
     handleQueryKey(event) {
         if (event.key === 'Enter' && !this.isLoading) { event.preventDefault(); this.handleSearch(); }
     }
-    disconnectedCallback() { this.searchRequestId++; }
+    refreshState;
+    refreshTimer;
+    statusPollFailures = 0;
+    get canCancelPreparation() { return Boolean(isMetadataAdmin && this.refreshState?.preparing); }
+    connectedCallback() { this.loadRefreshStatus(); }
+    disconnectedCallback() { clearTimeout(this.refreshTimer); this.searchRequestId++; }
+    async loadRefreshStatus() {
+        try {
+            const state = await getEvidenceStatus();
+            if (!this.isConnected || !state) return;
+            const wasActive = this.refreshState?.preparing || this.refreshState?.runId;
+            this.refreshState = state; this.statusPollFailures = 0;
+            clearTimeout(this.refreshTimer);
+            if (state.preparing || state.runId || wasActive || state.preparationStage === 'Failed') {
+                this.refreshStatus = state.status;
+                this.refreshMessage = state.preparationMessage || `${state.status}: current results change only after verified publication.`;
+            }
+            if (state.preparing || state.runId) this.refreshTimer = setTimeout(() => this.loadRefreshStatus(), 5000);
+        } catch (error) {
+            this.errorMessage = 'Refresh status could not be checked: ' + this.reduceError(error);
+            if (this.isConnected && this.statusPollFailures++ < 3 && (this.refreshState?.preparing || this.refreshState?.runId))
+                this.refreshTimer = setTimeout(() => this.loadRefreshStatus(), 10000);
+        }
+    }
+    async handleCancelPreparation() {
+        try { await cancelRefreshPreparation(); await this.loadRefreshStatus(); }
+        catch (error) { this.errorMessage = this.reduceError(error); }
+    }
     queryType = 'FieldUsage';
     queryText = '';
     summary = '';
@@ -50,7 +79,7 @@ export default class MetadataNavigator extends LightningElement {
         return this.evidenceStatus && this.evidenceStatus !== 'VerifiedEvidence' ? 'Unknown' : this.matchCount;
     }
     get refreshMessageClass() {
-        return this.refreshStatus === 'Success' ? 'message success-message' : 'message warning-message';
+        return ['Success', 'Published'].includes(this.refreshStatus) ? 'message success-message' : 'message warning-message';
     }
 
     columns = [
@@ -105,7 +134,8 @@ export default class MetadataNavigator extends LightningElement {
         try {
             const result = await refreshMetadataIndex();
             this.refreshStatus = result.status || 'Unavailable';
-            this.refreshMessage = `${this.refreshStatus}: evidence becomes available only after verification and publication.`;
+            await this.loadRefreshStatus();
+            this.refreshMessage = this.refreshState?.preparing ? this.refreshState.preparationMessage : `${this.refreshStatus}: evidence becomes available only after verification and publication.`;
 
             if (result.warningSummary) {
                 this.warningMessage = result.warningSummary;

@@ -1,0 +1,344 @@
+{
+  "force-app/main/default/classes/AiAgentActionService.cls": {
+    "mtime": 1784997884.938933,
+    "seen": 1786908206.8612585,
+    "ast_hash": "a3d517def60482e9384c86655a614c11",
+    "semantic_hash": "a3d517def60482e9384c86655a614c11"
+  },
+  "force-app/main/default/classes/AiGuardrailService.cls": {
+    "mtime": 1776682678.993789,
+    "seen": 1786908206.8612585,
+    "ast_hash": "f24a39d2a7fe69bd9317c1d287a8edfe",
+    "semantic_hash": "f24a39d2a7fe69bd9317c1d287a8edfe"
+  },
+  "force-app/main/default/classes/AiMetadataCopilotController.cls": {
+    "mtime": 1784997895.2219055,
+    "seen": 1786908206.8612585,
+    "ast_hash": "ce0f7803c510b4f57eba676c730a3dd0",
+    "semantic_hash": "ce0f7803c510b4f57eba676c730a3dd0"
+  },
+  "force-app/main/default/classes/AiMetadataCopilotControllerTest.cls": {
+    "mtime": 1784997915.2218072,
+    "seen": 1786908206.8612585,
+    "ast_hash": "374d770a8253e8f7eadfb6ef51d7f8c5",
+    "semantic_hash": "374d770a8253e8f7eadfb6ef51d7f8c5"
+  },
+  "force-app/main/default/classes/AiMetadataCopilotModels.cls": {
+    "mtime": 1784997836.3715398,
+    "seen": 1786908206.8612585,
+    "ast_hash": "20d4ea1d425fe3c23cd7ef4c49433b4a",
+    "semantic_hash": "20d4ea1d425fe3c23cd7ef4c49433b4a"
+  },
+  "force-app/main/default/classes/AiPromptGroundingService.cls": {
+    "mtime": 1778404807.6429648,
+    "seen": 1786908206.8612585,
+    "ast_hash": "d329ad6942bc0153b0e74d6cc7904ab6",
+    "semantic_hash": "d329ad6942bc0153b0e74d6cc7904ab6"
+  },
+  "force-app/main/default/classes/AiResponseFormatter.cls": {
+    "mtime": 1776682524.5760913,
+    "seen": 1786908206.8612585,
+    "ast_hash": "38633f756f5d8e5bbdab684465800da5",
+    "semantic_hash": "38633f756f5d8e5bbdab684465800da5"
+  },
+  "force-app/main/default/classes/ContactTestingField2UsageDemo.cls": {
+    "mtime": 1780731989.7705438,
+    "seen": 1786908206.8612585,
+    "ast_hash": "8bd30c934a94a949465eb92ac52dfcab",
+    "semantic_hash": "8bd30c934a94a949465eb92ac52dfcab"
+  },
+  "force-app/main/default/classes/DependencyGraphService.cls": {
+    "mtime": 1784998064.0388594,
+    "seen": 1786908206.8612585,
+    "ast_hash": "72ed82c6d7d51e3a38643da85066204b",
+    "semantic_hash": "72ed82c6d7d51e3a38643da85066204b"
+  },
+  "force-app/main/default/classes/DeploymentCompareQueueable.cls": {
+    "mtime": 1778411057.2327185,
+    "seen": 1786908206.8612585,
+    "ast_hash": "029900dc1cd84a6fecb0329d8e5cadd8",
+    "semantic_hash": "029900dc1cd84a6fecb0329d8e5cadd8"
+  },
+  "force-app/main/default/classes/DeploymentRiskAssessmentService.cls": {
+    "mtime": 1784476392.6382554,
+    "seen": 1786908206.8612585,
+    "ast_hash": "6b230a4000388f5e5a54d22714b467a7",
+    "semantic_hash": "6b230a4000388f5e5a54d22714b467a7"
+  },
+  "force-app/main/default/classes/DeploymentWorkspaceService.cls": {
+    "mtime": 1784474704.9520442,
+    "seen": 1786908206.8612585,
+    "ast_hash": "32b6ff9c22d9a4f0120b5c1d15ca7e87",
+    "semantic_hash": "32b6ff9c22d9a4f0120b5c1d15ca7e87"
+  },
+  "force-app/main/default/classes/DuplicateFlowScanner.cls": {
+    "mtime": 1776682524.608105,
+    "seen": 1786908206.8612585,
+    "ast_hash": "9340a2dfd9c654ec45b4e840dfc9ee4f",
+    "semantic_hash": "9340a2dfd9c654ec45b4e840dfc9ee4f"
+  },
+  "force-app/main/default/classes/EnvironmentSnapshotService.cls": {
+    "mtime": 1776682524.5900967,
+    "seen": 1786908206.8612585,
+    "ast_hash": "9e6538f7e96a230bda31677e166398ad",
+    "semantic_hash": "9e6538f7e96a230bda31677e166398ad"
+  },
+  "force-app/main/default/classes/FieldAccessAuditService.cls": {
+    "mtime": 1778411241.3707666,
+    "seen": 1786908206.8612585,
+    "ast_hash": "dbcea987dc212149c116b1a6616cd8ef",
+    "semantic_hash": "dbcea987dc212149c116b1a6616cd8ef"
+  },
+  "force-app/main/default/classes/HardcodedIdScanner.cls": {
+    "mtime": 1776682524.6126146,
+    "seen": 1786908206.8612585,
+    "ast_hash": "0077deb05327a870ff3e744254bc61a4",
+    "semantic_hash": "0077deb05327a870ff3e744254bc61a4"
+  },
+  "force-app/main/default/classes/MetadataCompareService.cls": {
+    "mtime": 1776682524.5930958,
+    "seen": 1786908206.8612585,
+    "ast_hash": "9207372145a2a54886ddbba359b14d71",
+    "semantic_hash": "9207372145a2a54886ddbba359b14d71"
+  },
+  "force-app/main/default/classes/MetadataCopilotTestDataFactory.cls": {
+    "mtime": 1778393424.5496671,
+    "seen": 1786908206.8612585,
+    "ast_hash": "32ca6acba806ab63a603841b2d5cd088",
+    "semantic_hash": "32ca6acba806ab63a603841b2d5cd088"
+  },
+  "force-app/main/default/classes/MetadataDocumentationService.cls": {
+    "mtime": 1779113159.699468,
+    "seen": 1786908206.8612585,
+    "ast_hash": "e01e4e95fdb2114c11b60dedd52f0541",
+    "semantic_hash": "e01e4e95fdb2114c11b60dedd52f0541"
+  },
+  "force-app/main/default/classes/MetadataExplainabilityService.cls": {
+    "mtime": 1776682300.0605893,
+    "seen": 1786908206.8612585,
+    "ast_hash": "8e63a10147373154c6f8315b71e2ae50",
+    "semantic_hash": "8e63a10147373154c6f8315b71e2ae50"
+  },
+  "force-app/main/default/classes/MetadataExtractionOrchestrator.cls": {
+    "mtime": 1779113797.4509628,
+    "seen": 1786908206.8612585,
+    "ast_hash": "561640bdb70bb56ab53d096f1aa058fd",
+    "semantic_hash": "561640bdb70bb56ab53d096f1aa058fd"
+  },
+  "force-app/main/default/classes/MetadataExtractionService.cls": {
+    "mtime": 1779113934.3886738,
+    "seen": 1786908206.8612585,
+    "ast_hash": "4932c4bbaf29ae3099e9c1ac7cd39810",
+    "semantic_hash": "4932c4bbaf29ae3099e9c1ac7cd39810"
+  },
+  "force-app/main/default/classes/MetadataHealthService.cls": {
+    "mtime": 1779113175.2717872,
+    "seen": 1786908206.8612585,
+    "ast_hash": "6303a6a81c9d1ff3808a07e5a146e1ae",
+    "semantic_hash": "6303a6a81c9d1ff3808a07e5a146e1ae"
+  },
+  "force-app/main/default/classes/MetadataImpactAnalysisService.cls": {
+    "mtime": 1779113149.280937,
+    "seen": 1786908206.8612585,
+    "ast_hash": "e8f7b2b566220c7bb16ce46c354af8e7",
+    "semantic_hash": "e8f7b2b566220c7bb16ce46c354af8e7"
+  },
+  "force-app/main/default/classes/MetadataIndexerService.cls": {
+    "mtime": 1784349485.3470943,
+    "seen": 1786908206.8612585,
+    "ast_hash": "a3d42fb7449621506cf9f24cf4fde9ff",
+    "semantic_hash": "a3d42fb7449621506cf9f24cf4fde9ff"
+  },
+  "force-app/main/default/classes/MetadataLogger.cls": {
+    "mtime": 1778408556.60898,
+    "seen": 1786908206.8612585,
+    "ast_hash": "ffd6a2c74204db39493f44d277bd274b",
+    "semantic_hash": "ffd6a2c74204db39493f44d277bd274b"
+  },
+  "force-app/main/default/classes/MetadataNaturalLanguageAction.cls": {
+    "mtime": 1784474499.7217479,
+    "seen": 1786908206.8612585,
+    "ast_hash": "9f6f6fca5fac7ebdd1bf5df5a2682c8e",
+    "semantic_hash": "9f6f6fca5fac7ebdd1bf5df5a2682c8e"
+  },
+  "force-app/main/default/classes/MetadataNavigatorController.cls": {
+    "mtime": 1779113129.7911937,
+    "seen": 1786908206.8612585,
+    "ast_hash": "347832a3887fe5d607d7ff2a77f21217",
+    "semantic_hash": "347832a3887fe5d607d7ff2a77f21217"
+  },
+  "force-app/main/default/classes/MetadataNormalizationService.cls": {
+    "mtime": 1778413008.9212356,
+    "seen": 1786908206.8612585,
+    "ast_hash": "86f8fb46ed7eaa0044860a997522b913",
+    "semantic_hash": "86f8fb46ed7eaa0044860a997522b913"
+  },
+  "force-app/main/default/classes/MetadataRefreshQueueable.cls": {
+    "mtime": 1778411032.2055035,
+    "seen": 1786908206.8612585,
+    "ast_hash": "20471dfedc0a23954db39c337552fc2c",
+    "semantic_hash": "20471dfedc0a23954db39c337552fc2c"
+  },
+  "force-app/main/default/classes/MetadataRetentionService.cls": {
+    "mtime": 1779113984.6514654,
+    "seen": 1786908206.8612585,
+    "ast_hash": "43151030f8d5b3208c46f594681a3122",
+    "semantic_hash": "43151030f8d5b3208c46f594681a3122"
+  },
+  "force-app/main/default/classes/MetadataSearchService.cls": {
+    "mtime": 1784997867.0642393,
+    "seen": 1786908206.8612585,
+    "ast_hash": "6d5b6c4ef021df0902ea92a160d22d34",
+    "semantic_hash": "6d5b6c4ef021df0902ea92a160d22d34"
+  },
+  "force-app/main/default/classes/MetadataSnapshotService.cls": {
+    "mtime": 1779113019.7075982,
+    "seen": 1786908206.8612585,
+    "ast_hash": "972be105a5bc1d6a04147b45145afff8",
+    "semantic_hash": "972be105a5bc1d6a04147b45145afff8"
+  },
+  "force-app/main/default/classes/MetadataStorageUtility.cls": {
+    "mtime": 1778405177.0190194,
+    "seen": 1786908206.8612585,
+    "ast_hash": "d107c0334d60eb14300f6616f54959c6",
+    "semantic_hash": "d107c0334d60eb14300f6616f54959c6"
+  },
+  "force-app/main/default/classes/MetadataToolingApiClient.cls": {
+    "mtime": 1778410974.1400986,
+    "seen": 1786908206.8612585,
+    "ast_hash": "5febfed0dd99a36b86dca049c224da36",
+    "semantic_hash": "5febfed0dd99a36b86dca049c224da36"
+  },
+  "force-app/main/default/classes/MetadataUsageAnalyzerService.cls": {
+    "mtime": 1779113007.8538122,
+    "seen": 1786908206.8612585,
+    "ast_hash": "0f53610edb3af039ee9457c89de4f9a2",
+    "semantic_hash": "0f53610edb3af039ee9457c89de4f9a2"
+  },
+  "force-app/main/default/classes/NaturalLanguageResolutionService.cls": {
+    "mtime": 1784476551.524099,
+    "seen": 1786908206.8612585,
+    "ast_hash": "b04bfe0456e3fc692b70a31332f195fd",
+    "semantic_hash": "b04bfe0456e3fc692b70a31332f195fd"
+  },
+  "force-app/main/default/classes/OptimizationScanQueueable.cls": {
+    "mtime": 1778411062.9674327,
+    "seen": 1786908206.8612585,
+    "ast_hash": "56355a0ada99a2a86fddfb251c5a3134",
+    "semantic_hash": "56355a0ada99a2a86fddfb251c5a3134"
+  },
+  "force-app/main/default/classes/PermissionSetExposureService.cls": {
+    "mtime": 1779718403.4923215,
+    "seen": 1786908206.8612585,
+    "ast_hash": "ae160fb4879e69ac4ba2d247383b8969",
+    "semantic_hash": "ae160fb4879e69ac4ba2d247383b8969"
+  },
+  "force-app/main/default/classes/ProfileExposureService.cls": {
+    "mtime": 1779718413.2765234,
+    "seen": 1786908206.8612585,
+    "ast_hash": "b71c6703b75ca152a44a4860b9ea859f",
+    "semantic_hash": "b71c6703b75ca152a44a4860b9ea859f"
+  },
+  "force-app/main/default/classes/RegressionTestRecommendationService.cls": {
+    "mtime": 1776682524.599102,
+    "seen": 1786908206.8612585,
+    "ast_hash": "cab6b454519e66d14c2a4d93e73c8f6b",
+    "semantic_hash": "cab6b454519e66d14c2a4d93e73c8f6b"
+  },
+  "force-app/main/default/classes/ReleaseNoteGenerationService.cls": {
+    "mtime": 1776682524.6031036,
+    "seen": 1786908206.8612585,
+    "ast_hash": "a2c7d931d78ef0d5f0f1277eded114d5",
+    "semantic_hash": "a2c7d931d78ef0d5f0f1277eded114d5"
+  },
+  "force-app/main/default/classes/RollbackChecklistService.cls": {
+    "mtime": 1776682524.5970955,
+    "seen": 1786908206.8612585,
+    "ast_hash": "44a9d1380b08ac7da00dcfdf39d1ab70",
+    "semantic_hash": "44a9d1380b08ac7da00dcfdf39d1ab70"
+  },
+  "force-app/main/default/classes/SecurityAuditOrchestrator.cls": {
+    "mtime": 1779718424.7426505,
+    "seen": 1786908206.8612585,
+    "ast_hash": "a45bc4a4aa7b27b91f3a9d7a7895e225",
+    "semantic_hash": "a45bc4a4aa7b27b91f3a9d7a7895e225"
+  },
+  "force-app/main/default/classes/SecurityAuditQueueable.cls": {
+    "mtime": 1778411051.7640686,
+    "seen": 1786908206.8612585,
+    "ast_hash": "df4d1c290f611ef10d21f7c05a40ee4f",
+    "semantic_hash": "df4d1c290f611ef10d21f7c05a40ee4f"
+  },
+  "force-app/main/default/classes/SensitiveDataClassificationService.cls": {
+    "mtime": 1779715892.7975986,
+    "seen": 1786908206.8612585,
+    "ast_hash": "5f33535873677e9629162a2f24e42a14",
+    "semantic_hash": "5f33535873677e9629162a2f24e42a14"
+  },
+  "force-app/main/default/classes/SharingRiskService.cls": {
+    "mtime": 1776682524.5860963,
+    "seen": 1786908206.8612585,
+    "ast_hash": "5cb8d59539c863268f956494c3150591",
+    "semantic_hash": "5cb8d59539c863268f956494c3150591"
+  },
+  "force-app/main/default/classes/TriggerRiskScanner.cls": {
+    "mtime": 1776682524.6101055,
+    "seen": 1786908206.8612585,
+    "ast_hash": "e08f91b2275d7cafde0019f336658723",
+    "semantic_hash": "e08f91b2275d7cafde0019f336658723"
+  },
+  "force-app/main/default/classes/UnusedMetadataScanner.cls": {
+    "mtime": 1778411205.0603347,
+    "seen": 1786908206.8612585,
+    "ast_hash": "b3de72889724766624f18f2235576093",
+    "semantic_hash": "b3de72889724766624f18f2235576093"
+  },
+  "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.js": {
+    "mtime": 1784998237.5901148,
+    "seen": 1786908206.8612585,
+    "ast_hash": "2ff317c84361dea1b4545d84c52f0542",
+    "semantic_hash": "2ff317c84361dea1b4545d84c52f0542"
+  },
+  "force-app/main/default/lwc/metadataNavigator/metadataNavigator.js": {
+    "mtime": 1779718288.0516117,
+    "seen": 1786908206.8612585,
+    "ast_hash": "aaa3c1e5d69892576b0516adbceeb6d1",
+    "semantic_hash": "aaa3c1e5d69892576b0516adbceeb6d1"
+  },
+  "sfdx-project.json": {
+    "mtime": 1778413605.5033362,
+    "seen": 1786908206.8612585,
+    "ast_hash": "dbfeff64c6328b549da09080bbe57548",
+    "semantic_hash": "dbfeff64c6328b549da09080bbe57548"
+  },
+  ".github/workflows/opencode.yml": {
+    "mtime": 1778401392.0720136,
+    "seen": 1786908206.8612585,
+    "ast_hash": "57c08299e657a32a6a4f5a2826ea907c",
+    "semantic_hash": "57c08299e657a32a6a4f5a2826ea907c"
+  },
+  "README.md": {
+    "mtime": 1784998940.851754,
+    "seen": 1786908206.8612585,
+    "ast_hash": "a1d24c28806b4bf79b33968ddd726655",
+    "semantic_hash": "a1d24c28806b4bf79b33968ddd726655"
+  },
+  "docs/mvp-blueprint.md": {
+    "mtime": 1774611874.9655166,
+    "seen": 1786908206.8612585,
+    "ast_hash": "ff08c4925b3f86d482b82f24c1d4fbbf",
+    "semantic_hash": "ff08c4925b3f86d482b82f24c1d4fbbf"
+  },
+  "force-app/main/default/lwc/aiMetadataCopilotWorkspace/aiMetadataCopilotWorkspace.html": {
+    "mtime": 1784998242.7114532,
+    "seen": 1786908206.8612585,
+    "ast_hash": "afd0777f777f72ef1ee8e3c4cfdaa97d",
+    "semantic_hash": "afd0777f777f72ef1ee8e3c4cfdaa97d"
+  },
+  "force-app/main/default/lwc/metadataNavigator/metadataNavigator.html": {
+    "mtime": 1779718280.029624,
+    "seen": 1786908206.8612585,
+    "ast_hash": "76057e7da148f6b99b64a8e98e3ba1ef",
+    "semantic_hash": "76057e7da148f6b99b64a8e98e3ba1ef"
+  }
+}

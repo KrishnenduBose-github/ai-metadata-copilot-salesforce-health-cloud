@@ -1,0 +1,63 @@
+{
+  "orgId": "00Daj00001E9TBuEAN",
+  "approvedReviewSha256": "3ffca52d2a1276be4e021e3ea759e9b8226a719cee547bb98cf65a988ce1eac7",
+  "completion": {
+    "completedAt": "2026-11-11T05:45:14.3743196Z",
+    "ledgerChanged": false,
+    "refreshStarted": false,
+    "removedParts": 831,
+    "batches": 35
+  },
+  "approvedBatchReceipts": "failed-staging-cleanup-receipts.json",
+  "receiptsSha256": "e5a1462f216759a84671e1ec08238a8691c2d4bd9951a6b207c0f9ed8adec482",
+  "preservedCounts": {
+    "legacyComponentVersions": 189,
+    "legacyUsage": 521,
+    "incompleteGenerations": 4,
+    "evidenceReferences": 2,
+    "publishedParts": 156,
+    "evidenceGenerations": 5,
+    "evidenceRuns": 5,
+    "legacyItems": 189,
+    "legacySnapshots": 1
+  },
+  "postCleanupSmoke": {
+    "dml": 0,
+    "graphComplete": false,
+    "graphEdges": 8,
+    "graphNodes": 9,
+    "searchRows": 8,
+    "lastVerified": "2026-11-07T06:43:59Z",
+    "generation": "a0Caj00002wCA1aEAG",
+    "paused": true,
+    "status": "PASS"
+  },
+  "postCleanupCapacity": {
+    "dml": 0,
+    "dailyApiMaximum": 15000,
+    "dailyApiUsed": 362,
+    "retainedParts": 156,
+    "generations": 5,
+    "runs": 5,
+    "policyVersion": "pilot-2026-11-10-verification-receipts-v2",
+    "policyDigest": "054080b9af0bfffff9fdfed683c42ba06b48a119e3741a49ca07fdec192db546",
+    "previousGeneration": null,
+    "currentGeneration": "a0Caj00002wCA1aEAG",
+    "activeRun": null,
+    "paused": true,
+    "maximumMB": 5,
+    "usedMB": 2,
+    "reservedKB": 0,
+    "reserveKB": 1024,
+    "estimatedKB": 664,
+    "admittedRows": 332,
+    "admitted": false
+  },
+  "accountingFloorKb": 3714,
+  "accountingFloorChanged": false,
+  "hardDeletionPerformed": false,
+  "fullRefreshAdmission": "FAIL",
+  "ledgerReconciliation": "OPEN",
+  "refreshStarted": false,
+  "subagentsUsed": false
+}

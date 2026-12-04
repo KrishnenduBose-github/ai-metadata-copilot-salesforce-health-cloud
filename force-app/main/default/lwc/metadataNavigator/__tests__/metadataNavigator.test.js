@@ -1,3 +1,7 @@
+import refreshState from '@salesforce/apex/AiMetadataCopilotController.getEvidenceStatus';
+import cancelPreparation from '@salesforce/apex/AiMetadataCopilotController.cancelRefreshPreparation';
+jest.mock('@salesforce/apex/AiMetadataCopilotController.getEvidenceStatus', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/AiMetadataCopilotController.cancelRefreshPreparation', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/customPermission/Metadata_Copilot_Administrator', () => ({ default: true }), { virtual: true });
 import { createElement } from 'lwc';
 import MetadataNavigator from 'c/metadataNavigator';
@@ -12,7 +16,7 @@ jest.mock('@salesforce/apex/MetadataNavigatorController.getEvidenceSearchPage', 
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
 const button = (element, label) => [...element.shadowRoot.querySelectorAll('lightning-button')].find(item => item.label === label);
 
-afterEach(() => { document.body.innerHTML = ''; jest.clearAllMocks(); });
+afterEach(() => { document.body.innerHTML = ''; jest.useRealTimers(); jest.clearAllMocks(); });
 
 async function query(rows) {
     search.mockResolvedValue({ rows, summary: 'Evidence scope', impactLevel: 'Unknown', matchCount: rows.length });
@@ -97,4 +101,18 @@ it('updates the visible paused status when loading a verified continuation', asy
     await settle();
     expect(element.shadowRoot.textContent).toContain('Paused: last verified yesterday.');
     expect(element.shadowRoot.querySelector('lightning-datatable').data.map(row => row.rowKey)).toEqual(['a', 'a2']);
+});
+
+it('joins managed refresh status without starting work and supports cancellation', async () => {
+    jest.useFakeTimers();
+    refreshState.mockResolvedValue({ preparing: true, paused: false, status: 'Preparing', preparationStage: 'Planning', preparationMessage: 'Planning refresh. Current metadata remains available.' });
+    const element = createElement('c-metadata-navigator', { is: MetadataNavigator }); document.body.appendChild(element); await settle();
+    element.shadowRoot.querySelector('c-metadata-target-picker').dispatchEvent(new CustomEvent('catalogstate', { detail: { paused: false, status: 'Available' } })); await settle();
+    expect(button(element, 'Refresh Metadata Index').disabled).toBe(true);
+    expect(element.shadowRoot.textContent).toContain('Planning refresh.'); expect(refresh).not.toHaveBeenCalled();
+    refreshState.mockResolvedValue({ preparing: false, paused: false, status: 'Published', preparationStage: 'Cancelled', preparationMessage: 'Preparation cancelled.' });
+    button(element, 'Cancel preparation').click(); await settle(); await settle();
+    expect(cancelPreparation).toHaveBeenCalledTimes(1); expect(refresh).not.toHaveBeenCalled();
+    const calls = refreshState.mock.calls.length; element.remove(); jest.advanceTimersByTime(15000); await settle();
+    expect(refreshState).toHaveBeenCalledTimes(calls);
 });

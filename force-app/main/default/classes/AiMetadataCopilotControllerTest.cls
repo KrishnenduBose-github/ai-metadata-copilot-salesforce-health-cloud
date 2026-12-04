@@ -254,6 +254,7 @@ private class AiMetadataCopilotControllerTest {
 
     @IsTest
     static void analyzeImpactReturnsAssessmentAndRecommendations() {
+        MetadataRetentionService.storageMaximumMb=20; MetadataRetentionService.storageUsedMb=1;
         Test.startTest();
         AiMetadataCopilotModels.ImpactAnalysisResponse response =
             AiMetadataCopilotController.analyzeImpact(
@@ -339,6 +340,7 @@ private class AiMetadataCopilotControllerTest {
 
     @IsTest
     static void analyzeImpactPreservesExistingAssessmentForSameQuery() {
+        MetadataRetentionService.storageMaximumMb=20; MetadataRetentionService.storageUsedMb=1;
         insert new Impact_Assessment__c(
             Query_Text__c = 'Account.CustomerPriority__c',
             Query_Type__c = 'FieldUsage',
@@ -481,6 +483,7 @@ private class AiMetadataCopilotControllerTest {
 
     @IsTest
     static void runSecurityAuditPersistsAuditRun() {
+        MetadataRetentionService.storageMaximumMb=20; MetadataRetentionService.storageUsedMb=1;
         Test.startTest();
         AiMetadataCopilotModels.SecurityAuditResponse response =
             AiMetadataCopilotController.runSecurityAudit(
@@ -705,6 +708,7 @@ private class AiMetadataCopilotControllerTest {
 
     @IsTest
     static void generateDocumentationUsesIndexedMetadata() {
+        MetadataRetentionService.storageMaximumMb=20; MetadataRetentionService.storageUsedMb=1;
         System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
             Metadata_Item__c item = [
                 SELECT Metadata_Key__c

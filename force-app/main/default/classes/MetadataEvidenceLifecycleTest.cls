@@ -47,7 +47,11 @@ private class MetadataEvidenceLifecycleTest {
         }
         insert fields;
     }
-    private static User actor() { return [SELECT Id FROM User WHERE LastName='EvidenceTestActor' LIMIT 1]; }
+    private static User actor() {
+        MetadataRetentionService.storageMaximumMb=20;
+        MetadataRetentionService.storageUsedMb=1;
+        return [SELECT Id FROM User WHERE LastName='EvidenceTestActor' LIMIT 1];
+    }
 
     @IsTest
     static void viewerIntentDoesNotGrantSetupVisibility() {
@@ -247,8 +251,10 @@ private class MetadataEvidenceLifecycleTest {
         Metadata_Evidence_Control__c record=new Metadata_Evidence_Control__c(Org_Id__c=UserInfo.getOrganizationId(),
             Enabled__c=true,Paused__c=false,Fence__c=0,Scope_Version__c=MetadataEvidenceModel.VERSION,
               Policy_Version__c='test-v1',Policy__c=JSON.serialize(new Map<String,Object>{'maxItems'=>32,'maxStagingRows'=>128,
-                  'packedPlan'=>new Map<String,Object>{'model'=>'packed-staging-proposal-v1','status'=>'COMPLETE_READ_ONLY_PLAN',
+                  'packedPlan'=>new Map<String,Object>{'model'=>'packed-staging-proposal-v2','status'=>'COMPLETE_READ_ONLY_PLAN',
                       'fitsCandidateBudget'=>true,'admittedRows'=>130,'rowCap'=>400,'identityVersion'=>MetadataEvidenceModel.VERSION,
+                      'verificationReceiptFormat'=>MetadataEvidenceCapture.VERIFICATION_RECEIPT_FORMAT,
+                      'verifiedPartAllowance'=>30,'stateCharacters'=>6656,
                       'policyDigest'=>MetadataEvidenceCapture.planPolicyDigest(new List<MetadataEvidenceCoverage.Pin>()),
                       'sourceCount'=>1,'inventoryRoot'=>'a'.repeat(64),'definitionRoot'=>'b'.repeat(64),'catalogRoot'=>'c'.repeat(64),
                       'counts'=>new Map<String,Integer>{'ApexClass'=>1,'Flow'=>0,'CustomField'=>0}}}),
@@ -257,6 +263,249 @@ private class MetadataEvidenceLifecycleTest {
     }
     private static Fixture fixture(String stage) {
         return fixture(stage,null);
+    }
+    private class ReconciliationFixture {
+        public Fixture capture;
+        public List<Id> ids=new List<Id>();
+        public String digest;
+    }
+    private static ReconciliationFixture reconciliationFixture(Integer count) {
+        ReconciliationFixture result=new ReconciliationFixture(); result.capture=fixture('VERIFY');
+        List<Metadata_Evidence_Part__c> parts=new List<Metadata_Evidence_Part__c>();
+        for(Integer n=0;n<count;n++) parts.add(MetadataEvidencePacking.part(result.capture.generation.Id,result.capture.generation.Generation_Key__c,
+            'Work','reconciliation-test',null,n,new List<Object>{n}));
+        MetadataEvidenceCapture.writing=true;
+        try { insert parts; } finally { MetadataEvidenceCapture.writing=false; }
+        for(Metadata_Evidence_Part__c part:parts) result.ids.add(part.Id);
+        MetadataUsageEvidence.pause();
+        MetadataEvidenceFailedStaging.Batch batch=MetadataEvidenceFailedStaging.preview(result.capture.generation.Id);
+        MetadataEvidenceFailedStaging.removeReviewedBatch(result.capture.generation.Id,batch.digest); result.digest=batch.digest;
+        MetadataStorageBudget.reconciliationUsedMb=2; MetadataStorageBudget.reconciliationLimitMb=5;
+        MetadataStorageBudget.recordMeasuredFloor(3714);
+        MetadataStorageBudget.reconciliationNow=System.now(); return result;
+    }
+    @IsTest static void reconciliationRequiresStableMeasurementsAndNeverRestartsRefresh() {
+        System.runAs(actor()) {
+            Fixture f=fixture('VERIFY');
+            Metadata_Evidence_Part__c part=MetadataEvidencePacking.part(f.generation.Id,f.generation.Generation_Key__c,
+                'Work','reconciliation-test',null,0,new List<Object>{1});
+            MetadataEvidenceCapture.writing=true;
+            try { insert part; } finally { MetadataEvidenceCapture.writing=false; }
+            MetadataUsageEvidence.pause();
+            MetadataEvidenceFailedStaging.Batch batch=MetadataEvidenceFailedStaging.preview(f.generation.Id);
+            MetadataEvidenceFailedStaging.removeReviewedBatch(f.generation.Id,batch.digest);
+            MetadataStorageBudget.reconciliationUsedMb=2;
+            MetadataStorageBudget.reconciliationLimitMb=5;
+            MetadataStorageBudget.recordMeasuredFloor(3714);
+            MetadataRetentionService.storageMaximumMb=5; MetadataRetentionService.storageUsedMb=2;
+            System.assertEquals(false,MetadataRetentionService.canStoreEvidenceRecords(332,1024),'The stale floor must reproduce the blocked refresh.');
+            MetadataStorageBudget.reconciliationNow=System.now();
+            MetadataStorageBudget.ReconciliationReview first=MetadataStorageBudget.observeReconciliation(new List<Id>{part.Id},batch.digest);
+            try { MetadataStorageBudget.reconcile(first.observationId,first.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_MEASUREMENT_WINDOW',expected.getMessage()); }
+            MetadataStorageBudget.reconciliationNow=MetadataStorageBudget.reconciliationNow.addMinutes(15);
+            Test.startTest();
+            Integer queries=Limits.getQueries();
+            MetadataStorageBudget.ReconciliationReview applied=MetadataStorageBudget.reconcile(first.observationId,first.digest);
+            System.assert(Limits.getQueries()-queries<=50,'Reconciliation must leave at least half the synchronous query budget available.');
+            System.assertEquals(3076,applied.floorKb,'Two audit rows and 1 MB measurement headroom are additional to the reserve.');
+            System.assertEquals(3076,MetadataEvidenceCapture.storagePolicy(false).accountedKb);
+            System.assertEquals(true,MetadataRetentionService.canStoreEvidenceRecords(332,1024),'Reconciliation restores admission only with additional measurement headroom and the existing reserve.');
+            System.assertEquals(true,MetadataUsageEvidence.status().paused);
+            System.assertEquals(null,MetadataUsageEvidence.status().runId);
+            System.assertEquals(false,MetadataStorageBudget.hasSnapshotReading(f.control.Id));
+            try { MetadataStorageBudget.reconcile(first.observationId,first.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_ALREADY_APPLIED',expected.getMessage()); }
+            Test.stopTest();
+        }
+    }
+    @IsTest static void reconciliationRejectsChangedMeasurementsDigestAndExpiry() {
+        System.runAs(actor()) {
+            ReconciliationFixture f=reconciliationFixture(1);
+            MetadataStorageBudget.ReconciliationReview first=MetadataStorageBudget.observeReconciliation(f.ids,f.digest);
+            MetadataStorageBudget.reconciliationNow=MetadataStorageBudget.reconciliationNow.addMinutes(15);
+            Test.startTest();
+            MetadataStorageBudget.reconciliationUsedMb=2.1;
+            try { MetadataStorageBudget.reconcile(first.observationId,first.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_MEASUREMENT_CHANGED',expected.getMessage()); }
+            MetadataStorageBudget.reconciliationUsedMb=2;
+            try { MetadataStorageBudget.reconcile(first.observationId,'0'.repeat(64)); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_PROOF_INVALID',expected.getMessage()); }
+            MetadataStorageBudget.reconciliationNow=MetadataStorageBudget.reconciliationNow.addMinutes(46);
+            try { MetadataStorageBudget.reconcile(first.observationId,first.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_MEASUREMENT_WINDOW',expected.getMessage()); }
+            System.assertEquals(3716,MetadataEvidenceCapture.storagePolicy(false).accountedKb);
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Storage_Reconciliation__c]);
+            Test.stopTest();
+        }
+    }
+    @IsTest static void reconciliationRejectsAnInterveningAdmittedWrite() {
+        System.runAs(actor()) {
+            ReconciliationFixture f=reconciliationFixture(1);
+            MetadataStorageBudget.ReconciliationReview first=MetadataStorageBudget.observeReconciliation(f.ids,f.digest);
+            MetadataStorageBudget.reconciliationNow=MetadataStorageBudget.reconciliationNow.addMinutes(15);
+            Test.startTest();
+            MetadataStorageBudget.charge(1);
+            try { MetadataStorageBudget.reconcile(first.observationId,first.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_STATE_CHANGED',expected.getMessage()); }
+            System.assertEquals(3718,MetadataEvidenceCapture.storagePolicy(false).accountedKb);
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Storage_Reconciliation__c]);
+            Test.stopTest();
+        }
+    }
+    @IsTest static void reconciliationRequiresPausedUnreservedEvidenceAndSnapshots() {
+        System.runAs(actor()) {
+            ReconciliationFixture f=reconciliationFixture(1);
+            Test.startTest();
+            Metadata_Evidence_Control__c control=new Metadata_Evidence_Control__c(Id=f.capture.control.Id,Paused__c=false); update control;
+            try { MetadataStorageBudget.observeReconciliation(f.ids,f.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_REQUIRES_IDLE_PAUSE',expected.getMessage()); }
+            control.Paused__c=true; control.Reserved_KB__c=2;
+            MetadataEvidenceCapture.writing=true; try { update control; } finally { MetadataEvidenceCapture.writing=false; }
+            try { MetadataStorageBudget.observeReconciliation(f.ids,f.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_REQUIRES_IDLE_PAUSE',expected.getMessage()); }
+            control.Reserved_KB__c=0;
+            MetadataEvidenceCapture.writing=true; try { update control; } finally { MetadataEvidenceCapture.writing=false; }
+            Metadata_Snapshot_Control__c snapshot=new Metadata_Snapshot_Control__c(Org_Id__c=UserInfo.getOrganizationId(),
+                Enabled__c=false,Paused__c=true,Reserved_KB__c=0,Storage_Reserve_KB__c=1024); insert snapshot;
+            snapshot.Paused__c=false; update snapshot;
+            try { MetadataStorageBudget.observeReconciliation(f.ids,f.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_REQUIRES_IDLE_PAUSE',expected.getMessage()); }
+            snapshot.Paused__c=true; snapshot.Reserved_KB__c=2;
+            MetadataSnapshotLifecycle.writing=true; try { update snapshot; } finally { MetadataSnapshotLifecycle.writing=false; }
+            try { MetadataStorageBudget.observeReconciliation(f.ids,f.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_REQUIRES_IDLE_PAUSE',expected.getMessage()); }
+            System.assertEquals(0,[SELECT COUNT() FROM Metadata_Storage_Reconciliation__c]);
+            Test.stopTest();
+        }
+    }
+    @IsTest static void reconciliationRejectsIncompleteProofAndUnauditedWrites() {
+        Id observationId; String digest;
+        System.runAs(actor()) {
+            ReconciliationFixture f=reconciliationFixture(2);
+            Test.startTest();
+            try { MetadataStorageBudget.observeReconciliation(new List<Id>{f.ids[0]},f.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_CLEANUP_PROOF',expected.getMessage()); }
+            try { MetadataStorageBudget.observeReconciliation(new List<Id>{f.ids[0],f.ids[0]},f.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_CLEANUP_PROOF',expected.getMessage()); }
+            try { MetadataStorageBudget.observeReconciliation(new List<Id>{UserInfo.getUserId()},f.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_CLEANUP_PROOF',expected.getMessage()); }
+            MetadataStorageBudget.ReconciliationReview first=MetadataStorageBudget.observeReconciliation(f.ids,f.digest);
+            observationId=first.observationId; digest=first.digest;
+            Metadata_Storage_Reconciliation__c receipt=[SELECT Id,Reconciliation_Key__c,Org_Id__c,Stage__c,Proof_Digest__c,Proof__c,Floor_KB__c,Measured_At__c
+                FROM Metadata_Storage_Reconciliation__c WHERE Id=:observationId];
+            receipt.Floor_KB__c=0;
+            System.assertEquals(false,Database.update(receipt,false).isSuccess());
+            System.assertEquals(false,Database.delete(receipt,false).isSuccess());
+            Metadata_Storage_Reconciliation__c forged=receipt.clone(false,false,false,false); forged.Reconciliation_Key__c='f'.repeat(64);
+            System.assertEquals(false,Database.insert(forged,false).isSuccess());
+            System.assertEquals(false,Database.update(new Metadata_Evidence_Control__c(Id=f.capture.control.Id,Storage_High_Water_KB__c=1),false).isSuccess());
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Storage_Reconciliation__c]);
+            Test.stopTest();
+        }
+        User viewer=[SELECT Id FROM User WHERE LastName='EvidenceTestViewer' LIMIT 1];
+        System.runAs(viewer) {
+            try { MetadataStorageBudget.observeReconciliation(new List<Id>{observationId},digest); System.assert(false); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { System.assertEquals('EVIDENCE_ADMIN_REQUIRED',expected.getMessage()); }
+            try { MetadataStorageBudget.reconcile(observationId,digest); System.assert(false); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { System.assertEquals('EVIDENCE_ADMIN_REQUIRED',expected.getMessage()); }
+        }
+    }
+    @IsTest static void reconciliationRollsBackTheAuditChargeWhenInventoryOverflows() {
+        System.runAs(actor()) {
+            ReconciliationFixture f=reconciliationFixture(1);
+            Fixture overflow=fixture('ENUMERATE',f.capture.control);
+            List<Metadata_Evidence_Part__c> parts=new List<Metadata_Evidence_Part__c>();
+            for(Integer n=0;n<1001;n++) parts.add(MetadataEvidencePacking.part(overflow.generation.Id,overflow.generation.Generation_Key__c,
+                'Work','overflow-test',null,n,new List<Object>{n}));
+            MetadataEvidenceCapture.writing=true;
+            try { insert parts; } finally { MetadataEvidenceCapture.writing=false; }
+            MetadataUsageEvidence.pause();
+            Decimal before=MetadataEvidenceCapture.storagePolicy(false).accountedKb;
+            Test.startTest();
+            try { MetadataStorageBudget.observeReconciliation(f.ids,f.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_INVENTORY_BOUND',expected.getMessage()); }
+            System.assertEquals(before,MetadataEvidenceCapture.storagePolicy(false).accountedKb,'A failed observation must roll back its audit charge.');
+            System.assertEquals(0,[SELECT COUNT() FROM Metadata_Storage_Reconciliation__c]);
+            System.assertEquals(1001,[SELECT COUNT() FROM Metadata_Evidence_Part__c]);
+            Test.stopTest();
+        }
+    }
+    @IsTest static void reconciliationRejectsInsufficientHeadroomBeforeAnyWrite() {
+        System.runAs(actor()) {
+            ReconciliationFixture f=reconciliationFixture(1);
+            Test.startTest();
+            Integer writes=Limits.getDmlStatements();
+            MetadataStorageBudget.reconciliationUsedMb=3;
+            try { MetadataStorageBudget.observeReconciliation(f.ids,f.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_NO_SAFE_REDUCTION',expected.getMessage()); }
+            MetadataStorageBudget.reconciliationLimitMb=0;
+            try { MetadataStorageBudget.observeReconciliation(f.ids,f.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_STORAGE_UNAVAILABLE',expected.getMessage()); }
+            System.assertEquals(writes,Limits.getDmlStatements());
+            System.assertEquals(3714,MetadataEvidenceCapture.storagePolicy(false).accountedKb);
+            Test.stopTest();
+        }
+    }
+    @IsTest static void failedStagingCleanupIsBoundedAndPreservesDurableHistory() {
+        System.runAs(actor()) {
+            Fixture f=fixture('VERIFY');
+            List<Metadata_Evidence_Part__c> parts=new List<Metadata_Evidence_Part__c>();
+            for(Integer n=0;n<26;n++) parts.add(MetadataEvidencePacking.part(f.generation.Id,f.generation.Generation_Key__c,
+                'Work','cleanup-test',null,n,new List<Object>{n}));
+            MetadataEvidenceCapture.writing=true;
+            try { insert parts; } finally { MetadataEvidenceCapture.writing=false; }
+            MetadataUsageEvidence.pause();
+            Metadata_Evidence_Control__c beforeCleanup=[SELECT Storage_High_Water_KB__c,Reserved_KB__c,Paused__c,Current_Generation__c,Previous_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:f.control.Id];
+            MetadataEvidenceFailedStaging.Batch first=MetadataEvidenceFailedStaging.preview(f.generation.Id);
+            System.assertEquals(false,Database.delete(parts[0],false).isSuccess(),'Direct deletion must remain blocked.');
+            System.assertEquals(25,first.rows);
+            System.assertEquals(25,MetadataEvidenceFailedStaging.removeReviewedBatch(f.generation.Id,first.digest));
+            MetadataEvidenceFailedStaging.Batch last=MetadataEvidenceFailedStaging.preview(f.generation.Id);
+            System.assertEquals(1,last.rows);
+            try { MetadataEvidenceFailedStaging.removeReviewedBatch(f.generation.Id,first.digest); System.assert(false); }
+            catch(MetadataEvidenceFailedStaging.CleanupException expected) { System.assertEquals('CLEANUP_REVIEW_CHANGED',expected.getMessage()); }
+            System.assertEquals(1,MetadataEvidenceFailedStaging.removeReviewedBatch(f.generation.Id,last.digest));
+            System.assertEquals(0,MetadataEvidenceFailedStaging.preview(f.generation.Id).rows);
+            System.assertEquals('Incomplete',MetadataUsageEvidence.history()[0].status);
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Evidence_Generation__c WHERE Id=:f.generation.Id]);
+            System.assertEquals(beforeCleanup,[SELECT Storage_High_Water_KB__c,Reserved_KB__c,Paused__c,Current_Generation__c,Previous_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:f.control.Id],
+                'Cleanup must not credit storage, release the pause or change publication.');
+        }
+    }
+    @IsTest static void failedStagingCleanupRejectsViewersAndReferencedHistory() {
+        Id generationId;
+        System.runAs(actor()) {
+            Fixture f=fixture('VERIFY'); generationId=f.generation.Id;
+            MetadataUsageEvidence.pause();
+            MetadataEvidenceCapture.writing=true;
+            try {
+                insert new Metadata_Evidence_Reference__c(Generation__c=generationId,Org_Id__c=UserInfo.getOrganizationId(),
+                    Parent_Kind__c='ImpactAssessment',Parent_Record_Id__c=String.valueOf(f.evidenceRun.Id),
+                    Reference_Key__c=MetadataEvidenceModel.digest('cleanup-protected-reference'));
+            } finally { MetadataEvidenceCapture.writing=false; }
+            try { MetadataEvidenceFailedStaging.preview(generationId); System.assert(false); }
+            catch(MetadataEvidenceFailedStaging.CleanupException expected) { System.assertEquals('CLEANUP_PROTECTED_GENERATION',expected.getMessage()); }
+        }
+        User viewer=[SELECT Id FROM User WHERE LastName='EvidenceTestViewer' LIMIT 1];
+        System.runAs(viewer) {
+            try { MetadataEvidenceFailedStaging.preview(generationId); System.assert(false); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { System.assertNotEquals(null,expected.getMessage()); }
+            try { MetadataEvidenceFailedStaging.removeReviewedBatch(generationId,'unreviewed'); System.assert(false); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { System.assertNotEquals(null,expected.getMessage()); }
+        }
+    }
+    @IsTest static void failedStagingCleanupRejectsPublishedAndActiveGenerations() {
+        System.runAs(actor()) {
+            Fixture f=fixture('PUBLISH'); golden(f);
+            try { MetadataEvidenceFailedStaging.preview(f.generation.Id); System.assert(false); }
+            catch(MetadataEvidenceFailedStaging.CleanupException expected) { System.assertEquals('CLEANUP_REQUIRES_IDLE_PAUSE',expected.getMessage()); }
+            execute(f,f.evidenceRun);
+            MetadataUsageEvidence.pause();
+            try { MetadataEvidenceFailedStaging.preview(f.generation.Id); System.assert(false); }
+            catch(MetadataEvidenceFailedStaging.CleanupException expected) { System.assertEquals('CLEANUP_PROTECTED_GENERATION',expected.getMessage()); }
+            System.assertEquals(f.generation.Id,MetadataUsageEvidence.status().currentGenerationId);
+        }
     }
     private static Fixture fixture(String stage,Metadata_Evidence_Control__c existing) {
         Fixture result=new Fixture(); result.control=existing==null?control():existing;
@@ -442,7 +691,7 @@ private class MetadataEvidenceLifecycleTest {
         fixture.state.identities=members.size(); fixture.state.observations=1; fixture.state.relationships=1;
         fixture.state.kind=3;
         for(Integer index=0;index<16;index++) fixture.state.verifiedBuckets.add('0123456789abcdef'.substring(index,index+1));
-        for(Metadata_Evidence_Part__c row:parts) fixture.state.verified.put(row.Part_Key__c,row.Payload_Digest__c);
+        addVerifiedParts(fixture.state,parts);
         List<String> identities=new List<String>(); for(MetadataEvidenceModel.Identity member:members) identities.add(member.key); identities.sort();
         fixture.evidenceRun.Counters__c=JSON.serialize(new Map<String,Object>{'identities'=>EncodingUtil.base64Encode(EncodingUtil.convertFromHex(String.join(identities,'')))});
         fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state);
@@ -469,7 +718,7 @@ private class MetadataEvidenceLifecycleTest {
         // A publication fixture seals these receipts once; production seals them at recount.
         MetadataEvidenceCapture.writing=true;
         try {
-            insert parts; for(Metadata_Evidence_Part__c part:parts) fixture.state.verified.put(part.Part_Key__c,part.Payload_Digest__c);
+            insert parts; addVerifiedParts(fixture.state,parts);
             fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun;
         } finally { MetadataEvidenceCapture.writing=false; }
     }
@@ -593,6 +842,29 @@ private class MetadataEvidenceLifecycleTest {
             String serialized=JSON.serialize(own);
             System.assert(!serialized.contains('"sourceId":')); System.assert(!serialized.contains('"cursorKey":'));
             System.assert(!serialized.contains('a'.repeat(64)));
+        }
+    }
+
+    @IsTest
+    static void refreshRejectsStaleOrMisstatedReceiptPlansBeforeQueueing() {
+        System.runAs(actor()) {
+            Metadata_Evidence_Control__c control=control();
+            Map<String,Object> policy=(Map<String,Object>)JSON.deserializeUntyped(control.Policy__c);
+            Map<String,Object> plan=(Map<String,Object>)policy.get('packedPlan');
+            for(String field:new List<String>{'model','stateCharacters'}) {
+                Object original=plan.get(field);
+                if(field=='model') plan.put(field,'packed-staging-proposal-v1');
+                else plan.put(field,4096);
+                control.Policy__c=JSON.serialize(policy); update control;
+                try {
+                    MetadataUsageEvidence.requestRefresh();
+                    System.assert(false,'An incompatible verification plan must not queue a run.');
+                } catch(MetadataEvidenceCapture.CaptureException expected) {
+                    System.assertEquals('EVIDENCE_PLANNER_REQUIRED',expected.getMessage());
+                }
+                plan.put(field,original);
+            }
+            System.assertEquals(null,MetadataUsageEvidence.status().runId);
         }
     }
 
@@ -760,7 +1032,7 @@ private class MetadataEvidenceLifecycleTest {
     static void readbackVerificationChecksIdentityAndRetainsAReceipt() {
         System.runAs(actor()) {
             Fixture fixture=fixture('VERIFY'); golden(fixture);
-            fixture.state.verified.clear(); fixture.state.identities=0; fixture.state.observations=0; fixture.state.relationships=0;
+            fixture.state.verified=''; fixture.state.identities=0; fixture.state.observations=0; fixture.state.relationships=0;
             MetadataEvidenceCapture.writing=true;
             try { fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); fixture.evidenceRun.Counters__c=null; update fixture.evidenceRun; }
             finally { MetadataEvidenceCapture.writing=false; }
@@ -768,8 +1040,42 @@ private class MetadataEvidenceLifecycleTest {
             execute(fixture,row);
             Metadata_Evidence_Run__c evidenceRun=[SELECT Continuation__c,Counters__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
             MetadataEvidenceCapture.State state=(MetadataEvidenceCapture.State)JSON.deserialize(evidenceRun.Continuation__c,MetadataEvidenceCapture.State.class);
-            System.assertEquals(1,state.identities); System.assertEquals(1,state.observations); System.assertEquals(1,state.verified.size());
+            System.assertEquals(1,state.identities); System.assertEquals(1,state.observations); System.assertEquals(1,state.verificationReceipts().size());
             System.assertNotEquals(null,evidenceRun.Counters__c);
+        }
+    }
+
+    private static void addVerifiedParts(MetadataEvidenceCapture.State state,List<Metadata_Evidence_Part__c> parts) {
+        Map<String,String> receipts=state.verificationReceipts();
+        for(Metadata_Evidence_Part__c part:parts) receipts.put(part.Part_Key__c,part.Payload_Digest__c);
+        state.setVerificationReceipts(receipts);
+    }
+
+    @IsTest
+    static void workerCanResumeVerificationWithMoreThanTwoHundredPartReceipts() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('VERIFY');
+            fixture.state.maxRows=328;
+            List<Metadata_Evidence_Part__c> parts=new List<Metadata_Evidence_Part__c>();
+            for(Integer ordinal=0;ordinal<225;ordinal++) {
+                Metadata_Evidence_Part__c part=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,
+                    'Coverage','test-verification',null,ordinal,new List<Object>{new Map<String,Object>{'ordinal'=>ordinal}});
+                parts.add(part);
+            }
+            Metadata_Evidence_Part__c unverified=parts.remove(224);
+            addVerifiedParts(fixture.state,parts);
+            parts.add(unverified);
+            MetadataEvidenceCapture.writing=true;
+            try {
+                insert parts;
+                fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun;
+            } finally { MetadataEvidenceCapture.writing=false; }
+            System.assertEquals(225,MetadataEvidenceCapture.workItems(fixture.evidenceRun.Id,'VERIFY',jobId()).size(),
+                'The worker must be able to claim a large verification run within the existing continuation limit.');
+            MetadataEvidenceCapture.executeWork(fixture.evidenceRun.Id,'VERIFY',unverified,jobId());
+            Metadata_Evidence_Run__c resumed=[SELECT Continuation__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
+            MetadataEvidenceCapture.State saved=(MetadataEvidenceCapture.State)JSON.deserialize(resumed.Continuation__c,MetadataEvidenceCapture.State.class);
+            System.assertEquals(unverified.Payload_Digest__c,saved.verificationReceipts().get(unverified.Part_Key__c));
         }
     }
 
@@ -777,13 +1083,73 @@ private class MetadataEvidenceLifecycleTest {
     static void publicationRejectsMissingVerificationReceipts() {
         System.runAs(actor()) {
             Fixture fixture=fixture('PUBLISH'); golden(fixture);
-            fixture.state.verified.clear();
+            fixture.state.verified='';
             MetadataEvidenceCapture.writing=true;
             try { fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun; }
             finally { MetadataEvidenceCapture.writing=false; }
             Test.startTest(); System.enqueueJob(new Scope(fixture,fixture.evidenceRun,true)); Test.stopTest();
             System.assertEquals('Incomplete',[SELECT Status__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id].Status__c);
             System.assertEquals(null,[SELECT Current_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:fixture.control.Id].Current_Generation__c);
+        }
+    }
+
+    @IsTest
+    static void publicationRejectsCorruptOrMismatchedVerificationReceipts() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture);
+            Map<String,String> receipts=fixture.state.verificationReceipts();
+            String key=new List<String>(receipts.keySet())[0];
+            String pair=key+receipts.get(key);
+            String duplicate=EncodingUtil.base64Encode(EncodingUtil.convertFromHex(pair+pair));
+            String truncated=EncodingUtil.base64Encode(EncodingUtil.convertFromHex(pair.substring(0,126)));
+            for(String corrupt:new List<String>{duplicate,truncated,'!invalid!'}) {
+                fixture.state.verified=corrupt;
+                assertPublicationReceiptRejected(fixture,'EVIDENCE_VERIFICATION_RECEIPTS_INVALID');
+            }
+            receipts.put(key,MetadataEvidenceModel.digest('wrong digest'));
+            fixture.state.setVerificationReceipts(receipts);
+            assertPublicationReceiptRejected(fixture,'EVIDENCE_VERIFICATION_INCOMPLETE');
+        }
+    }
+
+    private static void assertPublicationReceiptRejected(Fixture fixture,String code) {
+        MetadataEvidenceCapture.writing=true;
+        try { fixture.evidenceRun.Continuation__c=JSON.serialize(fixture.state); update fixture.evidenceRun; }
+        finally { MetadataEvidenceCapture.writing=false; }
+        try {
+            MetadataEvidenceCapture.executeWork(fixture.evidenceRun.Id,'PUBLISH',fixture.evidenceRun,jobId());
+            System.assert(false,'Invalid verification receipts must not publish.');
+        } catch(MetadataEvidenceCapture.CaptureException expected) {
+            System.assertEquals(code,expected.getMessage());
+        }
+        System.assertEquals(null,[SELECT Current_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:fixture.control.Id].Current_Generation__c);
+    }
+
+    @IsTest
+    static void publishedPackedWorkV1GenerationStillAnswersSearch() {
+        System.runAs(actor()) {
+            Fixture fixture=fixture('PUBLISH'); golden(fixture);
+            List<Object> manifest=new List<Object>();
+            for(Metadata_Evidence_Part__c part:[SELECT Part_Key__c,Payload_Digest__c FROM Metadata_Evidence_Part__c
+                WHERE Generation__c=:fixture.generation.Id AND Part_Kind__c!='Work' ORDER BY Part_Key__c]) {
+                manifest.add(new List<Object>{part.Part_Key__c,part.Payload_Digest__c});
+            }
+            fixture.generation.Rule_Version__c=MetadataEvidenceStaging.RULE_VERSION;
+            fixture.generation.Status__c='Published'; fixture.generation.Verified_At__c=System.now();
+            fixture.generation.Part_Count__c=manifest.size();
+            fixture.generation.Item_Count__c=fixture.state.identities;
+            fixture.generation.Relationship_Count__c=fixture.state.relationships;
+            fixture.generation.Manifest_Digest__c=MetadataEvidenceModel.digest(JSON.serialize(manifest));
+            fixture.control.Active_Run__c=null; fixture.control.Reserved_KB__c=0;
+            fixture.control.Paused__c=true; fixture.control.Current_Generation__c=fixture.generation.Id;
+            MetadataEvidenceCapture.writing=true;
+            try { update fixture.generation; update fixture.control; }
+            finally { MetadataEvidenceCapture.writing=false; }
+            MetadataEvidenceReader.Result result=MetadataUsageEvidence.whereUsed('Object','Metadata_Item__c',null,5,null,null);
+            System.assertEquals('VerifiedEvidence',result.status,result.message);
+            System.assertEquals(fixture.generation.Id,result.generationId);
+            System.assertEquals(true,result.paused);
+            System.assertEquals(1,result.rows.size());
         }
     }
     @IsTest
@@ -938,7 +1304,7 @@ private class MetadataEvidenceLifecycleTest {
                     'pin'=>pin,'coverage'=>'Unknown','negativeClaimsAllowed'=>false}});
             MetadataEvidenceCapture.writing=true;
             try { insert work; if(!omitReceipt||ordinal!=2) insert receipt; } finally { MetadataEvidenceCapture.writing=false; }
-            if(receipt.Id!=null) { coverage.add(receipt); fixture.state.verified.put(receipt.Part_Key__c,receipt.Payload_Digest__c); }
+            if(receipt.Id!=null) { coverage.add(receipt); addVerifiedParts(fixture.state,new List<Metadata_Evidence_Part__c>{receipt}); }
         }
         fixture.state.sourceCount+=2; fixture.state.counts.put('CustomField',2);
         MetadataEvidenceCapture.writing=true;
@@ -1067,7 +1433,7 @@ private class MetadataEvidenceLifecycleTest {
     static void storageAdmissionBlocksWithoutCreatingOrDeletingEvidence() {
         System.runAs(actor()) {
             Metadata_Evidence_Control__c control=control();
-            control.Storage_Reserve_KB__c=OrgLimits.getMap().get('DataStorageMB').getLimit()*1024+1024; update control;
+            control.Storage_Reserve_KB__c=MetadataRetentionService.storageMaximumMb*1024+1024; update control;
             Boolean rejected=false;
             try { MetadataEvidenceCapture.request(); }
             catch(MetadataEvidenceCapture.CaptureException expected) { rejected=true; System.assertEquals('EVIDENCE_STORAGE_BLOCKED',expected.getMessage()); }
@@ -1104,7 +1470,7 @@ private class MetadataEvidenceLifecycleTest {
             Metadata_Evidence_Part__c index=MetadataEvidencePacking.part(fixture.generation.Id,fixture.generation.Generation_Key__c,'IncomingIndex',null,bucket,0,incoming);
             if(!existing.isEmpty()) index.Id=existing[0].Id;
             fixture.state.observations++; fixture.state.relationships++;
-            fixture.state.verified.put(updated.Part_Key__c,updated.Payload_Digest__c); fixture.state.verified.put(index.Part_Key__c,index.Payload_Digest__c);
+            addVerifiedParts(fixture.state,new List<Metadata_Evidence_Part__c>{updated,index});
             MetadataEvidenceCapture.writing=true;
             try { upsert new List<Metadata_Evidence_Part__c>{updated,index}; } finally { MetadataEvidenceCapture.writing=false; }
             sealSourceProof(fixture); execute(fixture,fixture.evidenceRun);
@@ -1129,6 +1495,459 @@ private class MetadataEvidenceLifecycleTest {
             Test.startTest(); System.enqueueJob(new Scope(fixture,source,true)); Test.stopTest();
             Metadata_Evidence_Run__c evidenceRun=[SELECT Status__c,Failure_Code__c FROM Metadata_Evidence_Run__c WHERE Id=:fixture.evidenceRun.Id];
             System.assertEquals('Incomplete',evidenceRun.Status__c); System.assertEquals('EVIDENCE_INCOMPATIBLE',evidenceRun.Failure_Code__c);
+        }
+    }
+
+    private static Fixture managedFixture(String stage) {
+        MetadataRefreshPreparation.dispatchJobs=false;
+        Fixture f=fixture(stage);
+        Metadata_Evidence_Part__c part=MetadataEvidencePacking.part(f.generation.Id,f.generation.Generation_Key__c,'Work','retention',null,0,new List<Object>{1});
+        MetadataEvidenceCapture.writing=true;
+        try { insert part; } finally { MetadataEvidenceCapture.writing=false; }
+        MetadataUsageEvidence.pause();
+        f.control=[SELECT Id,Paused__c,Fence__c,Refresh_Storage_Enabled__c,Current_Generation__c FROM Metadata_Evidence_Control__c WHERE Id=:f.control.Id];
+        f.control.Paused__c=false; f.control.Refresh_Storage_Enabled__c=true; update f.control;
+        return f;
+    }
+    @IsTest static void managedPreparationJoinsAndCancelsWithoutDeletingCurrentMetadata() {
+        System.runAs(actor()) {
+            Fixture f=managedFixture('VERIFY');
+            MetadataUsageEvidence.RunStatus first=MetadataUsageEvidence.requestRefresh();
+            System.assertEquals('Preparing',first.status); System.assert(first.preparing);
+            String token=MetadataRefreshPreparation.read().token;
+            MetadataUsageEvidence.requestRefresh(); System.assertEquals(token,MetadataRefreshPreparation.read().token);
+            System.assertEquals(false,MetadataRetentionService.optionalWritesAllowed());
+            try { MetadataEvidenceCapture.request(); System.assert(false); }
+            catch(MetadataEvidenceCapture.CaptureException expected) { System.assertEquals('EVIDENCE_PREPARATION_ACTIVE',expected.getMessage()); }
+            AiMetadataCopilotController.cancelRefreshPreparation();
+            System.assertEquals('Cancelled',MetadataRefreshPreparation.read().stage);
+            System.assert(MetadataRetentionService.optionalWritesAllowed());
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:f.generation.Id]);
+        }
+    }
+    @IsTest static void managedCleanupRetiresFailedPayloadWithoutTakingStorageCredit() {
+        System.runAs(actor()) {
+            Fixture f=managedFixture('VERIFY'); Decimal floor=MetadataEvidenceCapture.storagePolicy(false).accountedKb;
+            MetadataRefreshPreparation.request(true);
+            MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read();
+            MetadataRefreshPreparation.step(state.token,state.jobId,null);
+            System.assertEquals(0,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:f.generation.Id]);
+            System.assertNotEquals(null,[SELECT Payload_Retired_At__c FROM Metadata_Evidence_Generation__c WHERE Id=:f.generation.Id].Payload_Retired_At__c);
+            System.assertEquals('Incomplete',[SELECT Status__c FROM Metadata_Evidence_Generation__c WHERE Id=:f.generation.Id].Status__c);
+            System.assertEquals(floor,MetadataEvidenceCapture.storagePolicy(false).accountedKb);
+            MetadataRefreshPreparation.step(state.token,state.jobId,null);
+            System.assertEquals('Completed',MetadataRefreshPreparation.read().stage);
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Evidence_Run__c]);
+        }
+    }
+    @IsTest static void stalePreparationWorkerCannotDeleteDataOrChangePolicy() {
+        System.runAs(actor()) {
+            Fixture f=managedFixture('VERIFY'); MetadataRefreshPreparation.request(false);
+            MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read();
+            MetadataRefreshPreparation.step('stale',state.jobId,null);
+            MetadataRefreshPreparation.step(state.token,'stale',null);
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:f.generation.Id]);
+            Database.SaveResult changed=Database.update(new Metadata_Evidence_Control__c(Id=f.control.Id,Policy__c='{}'),false);
+            System.assertEquals(false,changed.isSuccess());
+            MetadataRefreshPreparation.cancel();
+            MetadataRefreshPreparation.step(state.token,state.jobId,null);
+            System.assertEquals('Cancelled',MetadataRefreshPreparation.read().stage);
+        }
+    }
+    @IsTest static void preparationFailureAndTimeoutReleaseMaintenanceWithoutStartingCapture() {
+        System.runAs(actor()) {
+            managedFixture('VERIFY'); MetadataRefreshPreparation.request(false);
+            MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read();
+            MetadataRefreshPreparation.failed(state.token,state.jobId,new MetadataRefreshPlan.PlanException('PLANNER_SOURCE_CHANGED'));
+            System.assertEquals('Failed',MetadataRefreshPreparation.read().stage);
+            System.assertEquals('PLANNER_SOURCE_CHANGED',MetadataRefreshPreparation.read().message);
+            System.assertEquals(null,MetadataUsageEvidence.status().runId);
+            MetadataRefreshPreparation.request(false); state=MetadataRefreshPreparation.read();
+            state.startedAt=System.now().addMinutes(-61);
+            MetadataRefreshPreparation.writing=true;
+            try { update new Metadata_Evidence_Control__c(Id=MetadataEvidenceAuthorization.visibleControl(),Refresh_Preparation__c=JSON.serialize(state)); }
+            finally { MetadataRefreshPreparation.writing=false; }
+            MetadataRefreshPreparation.wake(state.token);
+            System.assertEquals('Failed',MetadataRefreshPreparation.read().stage);
+            System.assert(MetadataRetentionService.optionalWritesAllowed());
+        }
+    }
+    @IsTest static void legacyRetirementRequiresExactArchivedContentAndKeepsVerifiedData() {
+        System.runAs(actor()) {
+            Fixture current=fixture('PUBLISH'); golden(current);
+            execute(current,current.evidenceRun);
+            MetadataUsageEvidence.pause();
+            Metadata_Item__c item=new Metadata_Item__c(Metadata_Key__c='ApexClass:ArchiveFixture',Api_Name__c='ArchiveFixture',Metadata_Type__c='ApexClass'); insert item;
+            MetadataLegacyRetirement.ArchivePage page=MetadataLegacyRetirement.review('Metadata_Item__c',new List<Id>{item.Id});
+            System.assertEquals(MetadataEvidenceModel.digest(page.payload),page.digest);
+            try { MetadataLegacyRetirement.removeReviewedBatch('Metadata_Item__c',new List<Id>{item.Id},'0'.repeat(64)); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RETIREMENT_REVIEW_CHANGED',expected.getMessage()); }
+            System.assertEquals(false,Database.delete(item,false).isSuccess());
+            Id published=MetadataUsageEvidence.status().currentGenerationId;
+            System.assertEquals(1,MetadataLegacyRetirement.removeReviewedBatch('Metadata_Item__c',new List<Id>{item.Id},page.digest));
+            System.assertEquals(published,MetadataUsageEvidence.status().currentGenerationId);
+            System.assertEquals(0,[SELECT COUNT() FROM Metadata_Item__c WHERE Id=:item.Id]);
+            System.assert([SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:published]>0);
+        }
+    }
+    private class ManagedPlannerProbe implements Queueable,Database.AllowsCallouts {
+        public void execute(QueueableContext context) {
+            Map<String,Object> report=MetadataRefreshPlannerSource.collect(0,16);
+            MetadataRefreshPlan planner=new MetadataRefreshPlan(); planner.append(report);
+            Map<String,Object> plan=planner.finish();
+            System.assertEquals(1,plan.get('sourceCount')); System.assertEquals(true,plan.get('fitsCandidateBudget'));
+            System.assertEquals(MetadataEvidenceCapture.planPolicyDigest(new List<MetadataEvidenceCoverage.Pin>()),plan.get('policyDigest'));
+            System.assertEquals(0,Limits.getDmlStatements());
+        }
+    }
+    @IsTest static void managedPlannerCollectsRealSourceAndBuildsFreshPlanWithoutDml() {
+        System.runAs(actor()) {
+            control(); Test.setMock(HttpCalloutMock.class,new SourceMock());
+            Test.startTest(); System.enqueueJob(new ManagedPlannerProbe()); Test.stopTest();
+        }
+    }
+
+    @IsTest static void managedReconciliationRequiresStableProofAndRetainsReserve() {
+        System.runAs(actor()) {
+            managedFixture('VERIFY');
+            MetadataStorageBudget.reconciliationUsedMb=2; MetadataStorageBudget.reconciliationLimitMb=5;
+            MetadataStorageBudget.reconciliationNow=System.now(); MetadataStorageBudget.recordMeasuredFloor(3716);
+            MetadataRetentionService.storageMaximumMb=5; MetadataRetentionService.storageUsedMb=2;
+            MetadataRefreshPreparation.request(false); MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read();
+            Map<String,Object> proof;
+            MetadataRefreshPreparation.writing=true;
+            try {
+                Test.startTest(); proof=MetadataStorageBudget.observeRefresh(state.token);
+                try { MetadataStorageBudget.reconcileRefresh(proof,state.token); System.assert(false); }
+                catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_MEASUREMENT_WINDOW',expected.getMessage()); }
+                MetadataStorageBudget.reconciliationNow=MetadataStorageBudget.reconciliationNow.addMinutes(15);
+                MetadataStorageBudget.reconciliationUsedMb=3;
+                try { MetadataStorageBudget.reconcileRefresh(proof,state.token); System.assert(false); }
+                catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_MEASUREMENT_CHANGED',expected.getMessage()); }
+                MetadataStorageBudget.reconciliationUsedMb=2;
+                MetadataStorageBudget.reconcileRefresh(proof,state.token); Test.stopTest();
+                System.assertEquals(3076,MetadataEvidenceCapture.storagePolicy(false).accountedKb);
+                System.assertEquals(1024,MetadataEvidenceCapture.storagePolicy(false).reserveKb);
+                System.assertEquals(2,[SELECT COUNT() FROM Metadata_Storage_Reconciliation__c]);
+                try { MetadataStorageBudget.reconcileRefresh(proof,state.token); System.assert(false); }
+                catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_PROOF_INVALID',expected.getMessage()); }
+            } finally { MetadataRefreshPreparation.writing=false; }
+            MetadataRefreshPreparation.cancel();
+            System.assertEquals(null,MetadataUsageEvidence.status().runId);
+        }
+    }
+    @IsTest static void managedReconciliationRejectsInventoryMutation() {
+        System.runAs(actor()) {
+            managedFixture('VERIFY'); MetadataStorageBudget.reconciliationUsedMb=2; MetadataStorageBudget.reconciliationLimitMb=5;
+            MetadataStorageBudget.reconciliationNow=System.now(); MetadataStorageBudget.recordMeasuredFloor(3716);
+            MetadataRefreshPreparation.request(false); MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read();
+            MetadataRefreshPreparation.writing=true;
+            try {
+                Map<String,Object> proof=MetadataStorageBudget.observeRefresh(state.token);
+                insert new Metadata_Item__c(Metadata_Key__c='ApexClass:Intervening',Metadata_Type__c='ApexClass',Api_Name__c='Intervening');
+                MetadataStorageBudget.reconciliationNow=MetadataStorageBudget.reconciliationNow.addMinutes(15);
+                Test.startTest();
+                try { MetadataStorageBudget.reconcileRefresh(proof,state.token); System.assert(false); }
+                catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_STATE_CHANGED',expected.getMessage()); }
+                Test.stopTest(); System.assert(MetadataEvidenceCapture.storagePolicy(false).accountedKb>3076);
+            } finally { MetadataRefreshPreparation.writing=false; }
+        }
+    }
+    @IsTest static void legacyRetirementRejectsViewerAndUnsupportedObjects() {
+        System.runAs(actor()) {
+            control();
+            try { MetadataLegacyRetirement.preview('Account',null); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RETIREMENT_OBJECT',expected.getMessage()); }
+        }
+        User viewer=[SELECT Id FROM User WHERE LastName='EvidenceTestViewer' LIMIT 1];
+        System.runAs(viewer) {
+            try { MetadataLegacyRetirement.preview('Metadata_Item__c',null); System.assert(false); }
+            catch(MetadataEvidenceAuthorization.AccessException expected) { System.assertEquals('EVIDENCE_ADMIN_REQUIRED',expected.getMessage()); }
+        }
+    }
+
+    private static void seedPlanning(Fixture f) {
+        MetadataRefreshPreparation.request(false); MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read(); state.stage='Planning';
+        MetadataRefreshPreparation.writing=true;
+        try { update new Metadata_Evidence_Control__c(Id=f.control.Id,Refresh_Preparation__c=JSON.serialize(state)); }
+        finally { MetadataRefreshPreparation.writing=false; }
+    }
+    private class ManagedPreparationProbe implements Queueable,Database.AllowsCallouts {
+        private String token; private String job; private Boolean waiting;
+        ManagedPreparationProbe(Boolean waiting) { MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read(); token=state.token; job=state.jobId; this.waiting=waiting; }
+        public void execute(QueueableContext context) {
+            MetadataRefreshPreparation.dispatchJobs=false;
+            MetadataRetentionService.storageMaximumMb=waiting?5:20; MetadataRetentionService.storageUsedMb=waiting?2:1;
+            MetadataStorageBudget.reconciliationUsedMb=2; MetadataStorageBudget.reconciliationLimitMb=5;
+            MetadataRefreshPreparation.step(token,job,new MetadataRefreshPlan());
+            MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read();
+            if(waiting) {
+                System.assertEquals('WaitingForStorage',state.stage); System.assertNotEquals(null,state.nextCheckAt);
+                System.assertEquals(null,MetadataUsageEvidence.status().runId); System.assertEquals(1,[SELECT COUNT() FROM Metadata_Storage_Reconciliation__c]);
+                System.assertEquals(4052,MetadataEvidenceCapture.storagePolicy(false).accountedKb);
+                MetadataStorageBudget.reconciliationNow=System.now().addMinutes(16);
+                MetadataRefreshPreparation.step(token,job,null);
+                System.assertEquals('Planning',MetadataRefreshPreparation.read().stage);
+                System.assertEquals(3076,MetadataEvidenceCapture.storagePolicy(false).accountedKb);
+                System.assertEquals(1024,MetadataEvidenceCapture.storagePolicy(false).reserveKb);
+            } else {
+                System.assertEquals('Capture',state.stage); System.assertEquals(false,MetadataUsageEvidence.status().preparing);
+                System.assertNotEquals(null,MetadataUsageEvidence.status().runId);
+                Map<String,Object> policy=(Map<String,Object>)JSON.deserializeUntyped([SELECT Policy__c FROM Metadata_Evidence_Control__c LIMIT 1].Policy__c);
+                System.assertEquals(1,((Map<String,Object>)policy.get('packedPlan')).get('sourceCount'));
+                System.assertEquals(32,policy.get('maxItems'));
+            }
+        }
+    }
+    @IsTest static void managedRefreshInstallsFreshPlanAndStartsExactlyOneCapture() {
+        System.runAs(actor()) {
+            Fixture f=managedFixture('VERIFY'); seedPlanning(f); Test.setMock(HttpCalloutMock.class,new SourceMock());
+            Test.startTest(); System.enqueueJob(new ManagedPreparationProbe(false)); Test.stopTest();
+            System.assertEquals(2,[SELECT COUNT() FROM Metadata_Evidence_Run__c]);
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:f.generation.Id]);
+        }
+    }
+    @IsTest static void managedRefreshWaitsForMeasurementsBeforeReplanning() {
+        System.runAs(actor()) {
+            Fixture f=managedFixture('VERIFY');
+            MetadataStorageBudget.reconciliationUsedMb=2; MetadataStorageBudget.reconciliationLimitMb=5;
+            MetadataStorageBudget.recordMeasuredFloor(4050); seedPlanning(f); Test.setMock(HttpCalloutMock.class,new SourceMock());
+            Test.startTest(); System.enqueueJob(new ManagedPreparationProbe(true)); Test.stopTest();
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Evidence_Run__c]);
+        }
+    }
+
+    private static void markPublishedForRetention(Fixture f) {
+        MetadataEvidenceCapture.writing=true;
+        try {
+            f.generation.Status__c='Published'; update f.generation;
+            f.evidenceRun.Status__c='Published'; update f.evidenceRun;
+            f.control.Active_Run__c=null; f.control.Reserved_KB__c=0; f.control.Current_Generation__c=f.generation.Id;
+            f.control.Refresh_Storage_Enabled__c=true; update f.control;
+        } finally { MetadataEvidenceCapture.writing=false; }
+    }
+    @IsTest static void currentAndReferencedPublishedPayloadsSurviveManagedCleanup() {
+        System.runAs(actor()) {
+            MetadataRefreshPreparation.dispatchJobs=false;
+            Fixture old=fixture('VERIFY'); work(old,'recounted'); markPublishedForRetention(old);
+            Fixture current=fixture('INDEX',old.control); work(current,'recounted'); markPublishedForRetention(current);
+            Test.startTest();
+            Impact_Assessment__c parent=new Impact_Assessment__c(Query_Text__c='Metadata_Item__c',Query_Type__c='ObjectUsage'); insert parent;
+            MetadataEvidenceCapture.retain(old.generation.Id,'ImpactAssessment',parent.Id);
+            MetadataRefreshPreparation.request(true); MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read();
+            MetadataRefreshPreparation.step(state.token,state.jobId,null);
+            System.assertEquals('Completed',MetadataRefreshPreparation.read().stage);
+            System.assert([SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:old.generation.Id]>0);
+            System.assert([SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:current.generation.Id]>0);
+            Test.stopTest();
+        }
+    }
+    @IsTest static void supersededPublishedPayloadRetiresAndRejectsFutureReferences() {
+        System.runAs(actor()) {
+            MetadataRefreshPreparation.dispatchJobs=false;
+            Fixture old=fixture('VERIFY'); work(old,'recounted'); markPublishedForRetention(old);
+            Fixture current=fixture('INDEX',old.control); work(current,'recounted'); markPublishedForRetention(current);
+            Test.startTest();
+            MetadataRefreshPreparation.request(true); MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read();
+            MetadataRefreshPreparation.step(state.token,state.jobId,null);
+            System.assertEquals(0,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:old.generation.Id]);
+            System.assert([SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:current.generation.Id]>0);
+            MetadataRefreshPreparation.cancel();
+            Impact_Assessment__c parent=new Impact_Assessment__c(Query_Text__c='Metadata_Item__c',Query_Type__c='ObjectUsage'); insert parent;
+            try { MetadataEvidenceCapture.retain(old.generation.Id,'ImpactAssessment',parent.Id); System.assert(false); }
+            catch(MetadataEvidenceCapture.CaptureException expected) { System.assertEquals('EVIDENCE_REFERENCE_UNAVAILABLE',expected.getMessage()); }
+            try { MetadataEvidenceReader.context(EncodingUtil.base64Encode(Blob.valueOf(JSON.serialize(new List<Object>{String.valueOf(old.generation.Id)})))+'.'+'a'.repeat(64)); System.assert(false); }
+            catch(MetadataEvidenceReader.ReadException expected) { System.assertEquals('EVIDENCE_HISTORY_RETIRED',expected.getMessage()); }
+            Test.stopTest();
+        }
+    }
+
+    private class ManagedCatalogMock implements HttpCalloutMock {
+        public HttpResponse respond(HttpRequest request) {
+            String endpoint=EncodingUtil.urlDecode(request.getEndpoint(),'UTF-8');
+            if(endpoint.contains('FROM ApexClass')||endpoint.contains('FROM Organization')||endpoint.endsWith('/services/oauth2/userinfo'))
+                return new SourceMock().respond(request);
+            HttpResponse response=new HttpResponse(); response.setStatusCode(200); List<Object> records=new List<Object>();
+            if(endpoint.contains('FROM EntityDefinition')) records.add(new Map<String,Object>{'DurableId'=>'01I000000000001','QualifiedApiName'=>'Metadata_Item__c','NamespacePrefix'=>null});
+            else if(endpoint.contains('FROM FieldDefinition')) records.add(new Map<String,Object>{'DurableId'=>'01I000000000001.00N000000000001','QualifiedApiName'=>'Api_Name__c'});
+            else if(endpoint.contains('FROM CustomField')) {
+                Map<String,Object> record=new Map<String,Object>{'Id'=>'00N000000000001','DeveloperName'=>'Api_Name','NamespacePrefix'=>null,'TableEnumOrId'=>'01I000000000001','LastModifiedDate'=>'2026-11-04T00:00:00.000Z'};
+                if(endpoint.contains(' WHERE Id = ')) { record.put('FullName','Metadata_Item__c.Api_Name__c'); record.put('Metadata',new Map<String,Object>{'label'=>'API Name','type'=>'Text'}); }
+                records.add(record);
+            } else if(endpoint.contains('FROM Flow')) {
+                Map<String,Object> record=new Map<String,Object>{'Id'=>'301000000000001','DefinitionId'=>'300000000000001','VersionNumber'=>1,'Status'=>'Active',
+                    'Definition'=>new Map<String,Object>{'DeveloperName'=>'Planner_Flow','NamespacePrefix'=>null},'LastModifiedDate'=>'2026-11-04T00:00:00.000Z'};
+                if(endpoint.contains(' WHERE Id = ')) { record.put('FullName','Planner_Flow-1'); record.put('Metadata',new Map<String,Object>{'label'=>'Planner Flow',
+                    'recordLookups'=>new List<Object>{new Map<String,Object>{'name'=>'ReadItem','object'=>'Metadata_Item__c','queriedFields'=>new List<Object>{'Api_Name__c'}}}}); }
+                records.add(record);
+            }
+            response.setBody(JSON.serialize(new Map<String,Object>{'totalSize'=>records.size(),'done'=>true,'records'=>records})); return response;
+        }
+    }
+    private class ManagedCatalogProbe implements Queueable,Database.AllowsCallouts {
+        public void execute(QueueableContext context) {
+            MetadataRefreshPlan planner=new MetadataRefreshPlan(); Map<String,Object> report=MetadataRefreshPlannerSource.collect(0,16); planner.append(report);
+            Map<String,Object> plan=planner.finish(); System.assertEquals(3,plan.get('sourceCount')); System.assertEquals(4,plan.get('identities'));
+            System.assertEquals(true,plan.get('fitsCandidateBudget'));
+            Map<String,Integer> rows=(Map<String,Integer>)plan.get('rows'); System.assert(rows.get('ownerReceipts')>0); System.assert(rows.get('nameIndexes')>0);
+            System.assertEquals(0,Limits.getDmlStatements());
+        }
+    }
+    @IsTest static void managedPlannerBindsNativeFieldOwnersAndVersionedFlows() {
+        System.runAs(actor()) {
+            control(); Test.setMock(HttpCalloutMock.class,new ManagedCatalogMock());
+            Test.startTest(); System.enqueueJob(new ManagedCatalogProbe()); Test.stopTest();
+        }
+    }
+    @IsTest static void measuredWakeupAndLostContinuationRemainFencedAndCancellable() {
+        System.runAs(actor()) {
+            Fixture f=managedFixture('VERIFY'); MetadataRefreshPreparation.request(false);
+            MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read(); state.stage='WaitingForStorage'; state.nextCheckAt=System.now().addMinutes(-1);
+            MetadataRefreshPreparation.writing=true;
+            try { update new Metadata_Evidence_Control__c(Id=f.control.Id,Refresh_Preparation__c=JSON.serialize(state)); }
+            finally { MetadataRefreshPreparation.writing=false; }
+            MetadataRefreshPreparation.wake('stale'); System.assertNotEquals(null,MetadataRefreshPreparation.read().nextCheckAt);
+            MetadataRefreshPreparation.wake(state.token); System.assertEquals(null,MetadataRefreshPreparation.read().nextCheckAt);
+            MetadataRefreshPreparation.wakeupFailed(state.token,new MetadataRefreshPlan.PlanException('CONTINUATION_REJECTED'));
+            System.assertEquals('Failed',MetadataRefreshPreparation.read().stage); System.assert(MetadataRetentionService.optionalWritesAllowed());
+        }
+    }
+
+    @IsTest static void documentationUsesVerifiedCatalogWithoutLegacyRows() {
+        System.runAs(actor()) {
+            Fixture f=fixture('PUBLISH'); golden(f); execute(f,f.evidenceRun);
+            System.assertEquals(0,[SELECT COUNT() FROM Metadata_Item__c]);
+            AiMetadataCopilotModels.DocumentationResponse response=new MetadataDocumentationService().generate(
+                MetadataCopilotTestDataFactory.documentationRequest('Object:Metadata_Item__c'));
+            System.assert(response.technicalSummary.contains('verified metadata catalog'));
+            System.assert(response.businessSummary.contains('Unknown'));
+            if(response.requestId!=null) System.assertEquals(1,[SELECT COUNT() FROM Metadata_Evidence_Reference__c WHERE Parent_Record_Id__c=:response.requestId]);
+            try { new MetadataDocumentationService().generate(MetadataCopilotTestDataFactory.documentationRequest('Unknown:Metadata_Item__c')); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('EVIDENCE_TARGET_KIND',expected.getMessage()); }
+        }
+    }
+
+    @IsTest static void nativeBatchSerializesPlannerStateAndRejectsStaleOwnership() {
+        System.runAs(actor()) {
+            control();
+            Map<String,Object> fixture=(Map<String,Object>)JSON.deserializeUntyped([SELECT Body FROM StaticResource WHERE Name='ManagedRefreshPlannerFixture'].Body.toString());
+            MetadataRefreshPlan planner=new MetadataRefreshPlan(); planner.append((Map<String,Object>)fixture.get('report'));
+            Test.startTest(); Id job=Database.executeBatch(new MetadataRefreshWorker('stale-owner',planner),1); Test.stopTest();
+            System.assertEquals('Completed',[SELECT Status FROM AsyncApexJob WHERE Id=:job].Status);
+            System.assertEquals(null,MetadataRefreshPreparation.read()); System.assertEquals(0,[SELECT COUNT() FROM Metadata_Evidence_Run__c]);
+        }
+    }
+
+    @IsTest static void nativeExpiredPreparationFailsWithoutDeletingPayloads() {
+        System.runAs(actor()) {
+            Fixture f=managedFixture('VERIFY'); MetadataRefreshPreparation.request(false);
+            MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read(); state.startedAt=System.now().addMinutes(-61);
+            Test.startTest(); Id job=Database.executeBatch(new MetadataRefreshWorker(state.token,null),1); state.jobId=job;
+            MetadataRefreshPreparation.writing=true;
+            try { update new Metadata_Evidence_Control__c(Id=f.control.Id,Refresh_Preparation__c=JSON.serialize(state)); }
+            finally { MetadataRefreshPreparation.writing=false; }
+            Test.stopTest();
+            System.assertEquals('Failed',MetadataRefreshPreparation.read().stage);
+            System.assertEquals('PREPARATION_TIMEOUT',MetadataRefreshPreparation.read().message);
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:f.generation.Id]);
+            System.assertEquals(null,MetadataUsageEvidence.status().runId);
+        }
+    }
+    @IsTest static void scheduledContinuationHandlesFailureAndCannotUseAnotherUsersToken() {
+        User viewer=[SELECT Id FROM User WHERE LastName='EvidenceTestViewer' LIMIT 1];
+        System.runAs(actor()) {
+            Fixture f=managedFixture('VERIFY'); MetadataRefreshPreparation.request(false);
+            MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read(); state.stage='WaitingForStorage'; state.nextCheckAt=System.now().addMinutes(-1);
+            MetadataRefreshPreparation.writing=true;
+            try { update new Metadata_Evidence_Control__c(Id=f.control.Id,Refresh_Preparation__c=JSON.serialize(state)); }
+            finally { MetadataRefreshPreparation.writing=false; }
+            System.runAs(viewer) { new MetadataRefreshWakeup(state.token).execute(null); }
+            System.assertEquals('WaitingForStorage',MetadataRefreshPreparation.read().stage);
+            new MetadataRefreshWakeup(state.token).execute(null);
+            System.assertEquals(null,MetadataRefreshPreparation.read().nextCheckAt);
+            MetadataRefreshPreparation.cancel();
+        }
+    }
+
+    private static Fixture retirementReady() {
+        Fixture f=fixture('VERIFY'); work(f,'recounted'); markPublishedForRetention(f); MetadataUsageEvidence.pause(); return f;
+    }
+    @IsTest static void legacyExportIncludesRelationshipsAndRetirementRequiresChildFirstOrder() {
+        System.runAs(actor()) {
+            Fixture f=retirementReady();
+            Metadata_Item__c item=new Metadata_Item__c(Metadata_Key__c='ApexClass:ArchiveOrder',Api_Name__c='ArchiveOrder',Metadata_Type__c='ApexClass'); insert item;
+            Metadata_Usage__c usage=new Metadata_Usage__c(Usage_Key__c='archive-order',Source_Metadata__c=item.Id,Target_Metadata__c=item.Id,
+                Source_Key__c='ApexClass:ArchiveOrder',Target_Key__c='ApexClass:ArchiveOrder',Usage_Type__c='UsesField',Source_Type__c='ApexClass',Target_Type__c='ApexClass'); insert usage;
+            Test.startTest();
+            MetadataLegacyRetirement.ArchivePage page=MetadataLegacyRetirement.preview('Metadata_Usage__c',null);
+            System.assertEquals(1,page.count); System.assert(page.payload.contains(String.valueOf(item.Id)));
+            System.assertEquals(0,MetadataLegacyRetirement.preview('Metadata_Usage__c',usage.Id).count);
+            MetadataLegacyRetirement.ArchivePage itemPage=MetadataLegacyRetirement.review('Metadata_Item__c',new List<Id>{item.Id});
+            try { MetadataLegacyRetirement.removeReviewedBatch('Metadata_Item__c',new List<Id>{item.Id},itemPage.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RETIREMENT_DEPENDENCIES',expected.getMessage()); }
+            System.assertEquals(1,MetadataLegacyRetirement.removeReviewedBatch('Metadata_Usage__c',new List<Id>{usage.Id},page.digest));
+            System.assertEquals(1,MetadataLegacyRetirement.removeReviewedBatch('Metadata_Item__c',new List<Id>{item.Id},itemPage.digest));
+            System.assertEquals(f.generation.Id,MetadataUsageEvidence.status().currentGenerationId);
+            Test.stopTest();
+        }
+    }
+    @IsTest static void legacySnapshotRetiresOnlyAfterReviewedVersions() {
+        System.runAs(actor()) {
+            retirementReady();
+            Metadata_Snapshot__c snapshot=new Metadata_Snapshot__c(Snapshot_Key__c='legacy-retirement',Snapshot_Type__c='EnvironmentCompare',Status__c='Completed'); insert snapshot;
+            Metadata_Component_Version__c version=new Metadata_Component_Version__c(Version_Key__c='legacy-retirement:Example',Snapshot_Key__c=snapshot.Snapshot_Key__c,
+                Metadata_Key__c='ApexClass:Example',Metadata_Type__c='ApexClass',Api_Name__c='Example',Checksum__c='digest'); insert version;
+            Test.startTest();
+            MetadataLegacyRetirement.ArchivePage page=MetadataLegacyRetirement.preview('Metadata_Snapshot__c',null);
+            System.assertEquals(1,page.count);
+            try { MetadataLegacyRetirement.removeReviewedBatch('Metadata_Snapshot__c',new List<Id>{snapshot.Id},page.digest); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RETIREMENT_DEPENDENCIES',expected.getMessage()); }
+            MetadataLegacyRetirement.ArchivePage versions=MetadataLegacyRetirement.review('Metadata_Component_Version__c',new List<Id>{version.Id});
+            System.assertEquals(1,MetadataLegacyRetirement.removeReviewedBatch('Metadata_Component_Version__c',new List<Id>{version.Id},versions.digest));
+            System.assertEquals(1,MetadataLegacyRetirement.removeReviewedBatch('Metadata_Snapshot__c',new List<Id>{snapshot.Id},page.digest));
+            System.assertEquals(0,[SELECT COUNT() FROM Metadata_Snapshot__c]); Test.stopTest();
+        }
+    }
+    @IsTest static void savedSnapshotDependenciesAndInvalidBatchesRejectRetirementReview() {
+        System.runAs(actor()) {
+            retirementReady();
+            Metadata_Snapshot__c snapshot=new Metadata_Snapshot__c(Snapshot_Key__c='referenced-legacy',Snapshot_Type__c='EnvironmentCompare',Status__c='Completed'); insert snapshot;
+            insert new Deployment_Assessment__c(Assessment_Key__c='legacy-dependent',Source_Snapshot__c=snapshot.Id,Target_Snapshot__c=snapshot.Id);
+            Test.startTest();
+            try { MetadataLegacyRetirement.review('Metadata_Snapshot__c',new List<Id>{snapshot.Id}); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RETIREMENT_DEPENDENCIES',expected.getMessage()); }
+            try { MetadataLegacyRetirement.review('Metadata_Item__c',new List<Id>()); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RETIREMENT_BATCH',expected.getMessage()); }
+            try { MetadataLegacyRetirement.review('Metadata_Item__c',new List<Id>{snapshot.Id}); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RETIREMENT_OBJECT',expected.getMessage()); }
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Snapshot__c]); Test.stopTest();
+        }
+    }
+
+    private class ManagedCapacityRejectionProbe implements Queueable,Database.AllowsCallouts {
+        private String token; private String job;
+        ManagedCapacityRejectionProbe() { MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read(); token=state.token; job=state.jobId; }
+        public void execute(QueueableContext context) {
+            MetadataRefreshPreparation.dispatchJobs=false;
+            MetadataRetentionService.storageMaximumMb=5; MetadataRetentionService.storageUsedMb=4;
+            MetadataStorageBudget.reconciliationUsedMb=4; MetadataStorageBudget.reconciliationLimitMb=5;
+            try { MetadataRefreshPreparation.step(token,job,new MetadataRefreshPlan()); System.assert(false); }
+            catch(MetadataSnapshotCodec.SnapshotException expected) { System.assertEquals('RECONCILIATION_NO_SAFE_REDUCTION',expected.getMessage()); }
+            MetadataRefreshPreparation.State state=MetadataRefreshPreparation.read();
+            System.assertEquals('Failed',state.stage); System.assertNotEquals(null,state.requiredKb); System.assertEquals(120,state.availableKb);
+            System.assert(state.message.contains('Insufficient verified storage capacity')); System.assert(!state.message.contains('null'));
+            System.assertEquals(null,MetadataUsageEvidence.status().runId); System.assertEquals(0,[SELECT COUNT() FROM Metadata_Storage_Reconciliation__c]);
+        }
+    }
+    @IsTest static void insufficientPhysicalCapacityReportsNumbersWithoutDeletingCurrentDataOrReducingReserve() {
+        System.runAs(actor()) {
+            Fixture f=managedFixture('VERIFY');
+            MetadataStorageBudget.reconciliationUsedMb=4; MetadataStorageBudget.reconciliationLimitMb=5;
+            MetadataStorageBudget.recordMeasuredFloor(5000); seedPlanning(f); Test.setMock(HttpCalloutMock.class,new SourceMock());
+            Test.startTest(); System.enqueueJob(new ManagedCapacityRejectionProbe()); Test.stopTest();
+            System.assertEquals(5000,MetadataEvidenceCapture.storagePolicy(false).accountedKb);
+            System.assertEquals(1024,MetadataEvidenceCapture.storagePolicy(false).reserveKb);
+            System.assertEquals(1,[SELECT COUNT() FROM Metadata_Evidence_Part__c WHERE Generation__c=:f.generation.Id]);
         }
     }
 }

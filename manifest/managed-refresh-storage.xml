@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>MetadataRefreshPlannerSource</members><members>MetadataRefreshPlan</members>
+        <members>MetadataRefreshPreparation</members><members>MetadataRefreshWorker</members><members>MetadataRefreshWakeup</members>
+        <members>MetadataEvidenceRetention</members><members>MetadataLegacyRetirement</members><members>MetadataRefreshStorageTest</members>
+        <members>MetadataEvidenceBatch</members><members>MetadataEvidenceCapture</members><members>MetadataEvidenceGuard</members><members>MetadataEvidenceReader</members>
+        <members>MetadataRetentionService</members><members>MetadataStorageBudget</members><members>MetadataDocumentationService</members>
+        <members>MetadataUsageEvidence</members><members>MetadataExtractionOrchestrator</members><members>AiMetadataCopilotController</members>
+        <members>MetadataEvidenceLifecycleTest</members><name>ApexClass</name>
+    </types>
+    <types>
+        <members>MetadataItemHistoryGuard</members><members>MetadataUsageHistoryGuard</members>
+        <members>MetadataComponentVersionHistoryGuard</members><members>MetadataSnapshotHistoryGuard</members><name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>Metadata_Evidence_Control__c.Refresh_Storage_Enabled__c</members>
+        <members>Metadata_Evidence_Control__c.Refresh_Preparation__c</members>
+        <members>Metadata_Evidence_Generation__c.Payload_Retired_At__c</members><name>CustomField</name>
+    </types>
+    <types><members>aiMetadataCopilotWorkspace</members><members>metadataNavigator</members><name>LightningComponentBundle</name></types>
+    <types><members>AI_Metadata_Copilot_Admin</members><name>PermissionSet</name></types>
+    <types><members>ManagedRefreshPlannerFixture</members><name>StaticResource</name></types>
+    <version>66.0</version>
+</Package>

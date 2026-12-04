@@ -1,0 +1,137 @@
+{
+  "validationId": "0Afaj00000rAxrVCAS",
+  "targetAlias": "metadata-copilot-new",
+  "orgId": "00Daj00001E9TBuEAN",
+  "status": "Succeeded",
+  "checkOnly": true,
+  "testsPassed": 189,
+  "testFailures": 0,
+  "componentsValidated": 12,
+  "componentErrors": 0,
+  "coverage": [
+    {
+      "name": "MetadataStorageBudget",
+      "locations": 194,
+      "uncovered": 1,
+      "percent": 99.48
+    },
+    {
+      "name": "MetadataStorageReconciliationGuard",
+      "locations": 1,
+      "uncovered": 0,
+      "percent": 100.0
+    }
+  ],
+  "newReconciliationCases": [
+    {
+      "name": "MetadataEvidenceLifecycleTest",
+      "methodName": "reconciliationRejectsAnInterveningAdmittedWrite"
+    },
+    {
+      "name": "MetadataEvidenceLifecycleTest",
+      "methodName": "reconciliationRejectsChangedMeasurementsDigestAndExpiry"
+    },
+    {
+      "name": "MetadataEvidenceLifecycleTest",
+      "methodName": "reconciliationRejectsIncompleteProofAndUnauditedWrites"
+    },
+    {
+      "name": "MetadataEvidenceLifecycleTest",
+      "methodName": "reconciliationRejectsInsufficientHeadroomBeforeAnyWrite"
+    },
+    {
+      "name": "MetadataEvidenceLifecycleTest",
+      "methodName": "reconciliationRequiresPausedUnreservedEvidenceAndSnapshots"
+    },
+    {
+      "name": "MetadataEvidenceLifecycleTest",
+      "methodName": "reconciliationRequiresStableMeasurementsAndNeverRestartsRefresh"
+    },
+    {
+      "name": "MetadataEvidenceLifecycleTest",
+      "methodName": "reconciliationRollsBackTheAuditChargeWhenInventoryOverflows"
+    }
+  ],
+  "sources": [
+    {
+      "path": "force-app/main/default/classes/MetadataStorageBudget.cls",
+      "sha256": "511ad11713132ff5cc381edfbee555f89d7a38c32784b343428464790e2ad2ba"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataStorageBudget.cls-meta.xml",
+      "sha256": "5a6a7962736b3c952d33ec0523bae961cbede81850aa090f40725ebef716f890"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls",
+      "sha256": "269f3d718e1088e0312500e984a2364ae227cbebc5ac057fcc1a95ac7a60ad02"
+    },
+    {
+      "path": "force-app/main/default/classes/MetadataEvidenceLifecycleTest.cls-meta.xml",
+      "sha256": "6e7e3ea4968d9baea543af6e7732d975c9e968c47ed5132fd136108646187c02"
+    },
+    {
+      "path": "force-app/main/default/triggers/MetadataStorageReconciliationGuard.trigger",
+      "sha256": "582ff0271ae483f8df775c8aab48a39ab11c85e99564858367194065ef73a607"
+    },
+    {
+      "path": "force-app/main/default/triggers/MetadataStorageReconciliationGuard.trigger-meta.xml",
+      "sha256": "87ea75a20ecac7b60bf805b4f7c4ad24444f8fc8bc576e6be6953fcaeb6203ef"
+    },
+    {
+      "path": "manifest/storage-reconciliation.xml",
+      "sha256": "89d42f4a66b7a8bdf38e8a5c6451e440fc7103aced2bc92840cb6cc04a44f4e2"
+    },
+    {
+      "path": "force-app/main/default/objects/Metadata_Storage_Reconciliation__c/Metadata_Storage_Reconciliation__c.object-meta.xml",
+      "sha256": "ee42da46ba6d7ca7dd4913e62280e395530b0c549d0a5ed73b7e0b4a79c49fc2"
+    },
+    {
+      "path": "force-app/main/default/objects/Metadata_Storage_Reconciliation__c/fields/Floor_KB__c.field-meta.xml",
+      "sha256": "4cc935f6e3227b871ce3e704bd96bc3dc43882cd8957376b35caa3beb351c4cd"
+    },
+    {
+      "path": "force-app/main/default/objects/Metadata_Storage_Reconciliation__c/fields/Measured_At__c.field-meta.xml",
+      "sha256": "8d64ca205f893aff7a0cc580dfd18c410c05f38dbc24ee0a429ea2a14fb12960"
+    },
+    {
+      "path": "force-app/main/default/objects/Metadata_Storage_Reconciliation__c/fields/Observation_Key__c.field-meta.xml",
+      "sha256": "d89b5e73dbe8e3dacbfbcbe1a5b527a6843090342190cc15a95c2b0d4e5e455d"
+    },
+    {
+      "path": "force-app/main/default/objects/Metadata_Storage_Reconciliation__c/fields/Org_Id__c.field-meta.xml",
+      "sha256": "eb75b84e5e149848fdb46db2e417d36ef26181e6de88f70f73827bbe3599265c"
+    },
+    {
+      "path": "force-app/main/default/objects/Metadata_Storage_Reconciliation__c/fields/Proof__c.field-meta.xml",
+      "sha256": "879b87a578aa9c33f66f5ae6e33850804f2654e1bea856e6720b13fd1e216a3c"
+    },
+    {
+      "path": "force-app/main/default/objects/Metadata_Storage_Reconciliation__c/fields/Proof_Digest__c.field-meta.xml",
+      "sha256": "8fe9bbb11ae1acd50d0749e954193af3d2a2002dde5f8bdd88e44a51d4930913"
+    },
+    {
+      "path": "force-app/main/default/objects/Metadata_Storage_Reconciliation__c/fields/Reconciliation_Key__c.field-meta.xml",
+      "sha256": "2a07ccfe47c7d4476962fe710792736c82769cc4133cd8d1b8167fcfcaf341e2"
+    },
+    {
+      "path": "force-app/main/default/objects/Metadata_Storage_Reconciliation__c/fields/Stage__c.field-meta.xml",
+      "sha256": "db5d4fd1347c5601af2dca0cdcbfdc2d2ff25e63fa592551a982761e0e185f28"
+    }
+  ],
+  "liveBaseline": {
+    "dml": 0,
+    "preservedCountsChecked": true,
+    "auditSchemaDeployed": false,
+    "refreshAdmitted": false,
+    "maximumMb": 5,
+    "usedMb": 2,
+    "ledgerKb": 3714,
+    "currentGeneration": "a0Caj00002wCA1aEAG",
+    "paused": true
+  },
+  "deployed": false,
+  "liveObservationWritten": false,
+  "liveLedgerAdjusted": false,
+  "refreshStarted": false,
+  "subagentsUsed": false
+}
