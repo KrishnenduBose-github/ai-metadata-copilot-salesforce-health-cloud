@@ -47,3 +47,11 @@ _Avoid_: Partially refreshed evidence
 **Unused Metadata Candidate**:
 A Metadata Item for which no usage is observed within explicitly complete relevant Evidence Coverage; it is a subject for review, not a declaration that deletion is safe.
 _Avoid_: Safe-to-delete metadata
+
+**Grounded Brief**:
+A bounded prompt brief that contains selected metadata evidence, its Evidence Generation context when available, and the limits on what that evidence establishes. It excludes source bodies and record values.
+_Avoid_: Complete source export, proof of impact
+
+**AI Insight**:
+An advisory explanation produced from a bounded Grounded Brief or server-read evidence. It can help prioritize review, but it does not certify impact completeness, compliance, unused metadata, or deletion safety.
+_Avoid_: Confirmed dependency, compliance certification

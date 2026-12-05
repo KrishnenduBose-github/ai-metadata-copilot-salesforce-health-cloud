@@ -1,0 +1,96 @@
+<template>
+    <section class="insight-panel" aria-labelledby="insight-title">
+        <div class="panel-heading">
+            <div>
+                <p class="eyebrow">Grounded assistance</p>
+                <h3 id="insight-title">AI Insights</h3>
+                <p class="intro">Ask an AI to explain the metadata evidence already in this workspace.</p>
+            </div>
+            <span class="read-only-mark">Read only</span>
+        </div>
+
+        <div class="control-grid">
+            <lightning-combobox
+                label="Insight preset"
+                value={preset}
+                options={presetOptions}
+                onchange={handlePresetChange}
+            ></lightning-combobox>
+            <lightning-combobox
+                label="Live API format"
+                value={providerFormat}
+                options={providerFormatOptions}
+                onchange={handleProviderFormatChange}
+            ></lightning-combobox>
+            <lightning-input
+                label="Model"
+                value={model}
+                maxlength="80"
+                placeholder="Enter a model supported by the selected provider"
+                onchange={handleModelChange}
+            ></lightning-input>
+            <lightning-input
+                class="question-input"
+                type="text"
+                label="Optional focus question"
+                value={customQuestion}
+                maxlength="300"
+                placeholder="What should QA verify before this field changes?"
+                onchange={handleQuestionChange}
+            ></lightning-input>
+        </div>
+        <p class="privacy-note">Use metadata names only. Do not enter customer records, patient details, or other personal data.</p>
+
+        <div class="actions">
+            <lightning-button
+                label={generateButtonLabel}
+                variant="brand"
+                onclick={handleGenerateLive}
+                disabled={isGenerateDisabled}
+            ></lightning-button>
+            <lightning-button label="Copy Grounded Brief" variant="neutral" onclick={handleCopyBrief}></lightning-button>
+            <lightning-button label="Ask Claude Web" variant="neutral" onclick={handleOpenClaude}></lightning-button>
+            <lightning-button label="Ask ChatGPT Web" variant="neutral" onclick={handleOpenChatGpt}></lightning-button>
+        </div>
+
+        <template if:true={isGenerating}>
+            <div class="status" role="status" aria-live="polite">
+                <lightning-spinner alternative-text="Generating a grounded insight" size="small"></lightning-spinner>
+                <span>Generating from bounded Salesforce metadata evidence...</span>
+            </div>
+        </template>
+        <template if:true={statusMessage}>
+            <div class="status-message" role="status" aria-live="polite">{statusMessage}</div>
+        </template>
+        <template if:true={errorMessage}>
+            <div class="error-message" role="alert">{errorMessage}</div>
+        </template>
+        <template if:true={showProviderHint}>
+            <p class="provider-hint">Configure the MetadataAiProvider Named Credential to use live AI. The grounded brief and web handoff buttons remain available.</p>
+        </template>
+
+        <template if:true={aiAnswer}>
+            <article class="answer-card">
+                <div class="answer-meta">
+                    <strong>Live AI Insight ({aiModel})</strong>
+                    <span>{groundingSummary}</span>
+                </div>
+                <div class="answer-body">{aiAnswer}</div>
+                <div class="disclaimer">
+                    AI-generated summary grounded in Salesforce metadata evidence; verify before release. TextMatch and Ambiguous evidence are provisional, not confirmed structural dependencies. Coverage for dynamic Apex, unsupported metadata types, Goal.OrigGoalId__c, and Metric.OrigMetricId__c is Unknown. This is advisory only and does not certify impact completeness, unused metadata, compliance, or deletion safety.
+                </div>
+            </article>
+        </template>
+
+        <template if:true={showFallbackBrief}>
+            <div class="fallback-card">
+                <p class="fallback-note">Clipboard access was blocked. Copy the read-only brief below with Ctrl+A, then Ctrl+C.</p>
+                <lightning-textarea
+                    label="Grounded Prompt Brief"
+                    value={fallbackBrief}
+                    read-only
+                ></lightning-textarea>
+            </div>
+        </template>
+    </section>
+</template>

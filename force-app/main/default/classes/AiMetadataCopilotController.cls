@@ -1,4 +1,9 @@
 public with sharing class AiMetadataCopilotController {
+    @AuraEnabled
+    public static String generateAiInsight(String requestJson) {
+        return MetadataAiInsightService.generateInsight(requestJson);
+    }
+
     // Primitive parameters/results keep the new LWC transport compatible with LWS;
     // existing public DTO signatures remain available to their original callers.
     @AuraEnabled

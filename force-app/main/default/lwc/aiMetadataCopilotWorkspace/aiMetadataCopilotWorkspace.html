@@ -192,6 +192,12 @@
 </lightning-datatable>
 <c-metadata-result-cards rows={searchResponse.matchedComponents} columns={searchColumns}>
 </c-metadata-result-cards>
+                        <c-metadata-ai-insights-panel
+                            tab="Search"
+                            target-name={searchResponse.normalizedQueryText}
+                            evidence-state={evidenceState}
+                            search-response={searchResponse}
+                        ></c-metadata-ai-insights-panel>
                     </template>
 
                     <template if:true={hasMoreSearchResults}>
@@ -404,6 +410,16 @@
                             <div class="empty-state">{impactEmptyMessage}</div>
                         </template>
                     </template>
+
+                    <template if:true={hasImpactResults}>
+                        <c-metadata-ai-insights-panel
+                            tab="Impact"
+                            target-name={impactGraph.rootKey}
+                            evidence-state={evidenceState}
+                            impact-response={impactResponse}
+                            impact-graph={impactGraph}
+                        ></c-metadata-ai-insights-panel>
+                    </template>
                 </div>
             </lightning-tab>
 
@@ -439,6 +455,12 @@
 </lightning-datatable>
 <c-metadata-result-cards rows={securityResponse.findings} columns={securityColumns}>
 </c-metadata-result-cards>
+                        <c-metadata-ai-insights-panel
+                            tab="Security"
+                            target-name={securityPrompt}
+                            evidence-state={evidenceState}
+                            security-response={securityResponse}
+                        ></c-metadata-ai-insights-panel>
                     </template>
 
                     <template if:true={securityResponse}>
@@ -552,6 +574,11 @@
 </lightning-datatable>
 <c-metadata-result-cards rows={optimizationResponse.findings} columns={optimizationColumns}>
 </c-metadata-result-cards>
+                        <c-metadata-ai-insights-panel
+                            tab="Optimize"
+                            evidence-state={evidenceState}
+                            optimization-response={optimizationResponse}
+                        ></c-metadata-ai-insights-panel>
                     </template>
                 </div>
             </lightning-tab>
