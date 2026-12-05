@@ -5,7 +5,7 @@ This integration adds two read-only paths to the Search, Impact, Security, and O
 - **Grounded brief**: copy a bounded Markdown brief into Claude Web or ChatGPT Web.
 - **Live insight**: send bounded, server-read metadata evidence to the configured provider through the `MetadataAiProvider` Named Credential.
 
-The live panel defaults to the Gemini OpenAI-compatible API format and `gemini-2.5-flash`. The panel also accepts an Anthropic Messages API format and a provider-specific model name.
+The live panel defaults to the Gemini OpenAI-compatible API format and `gemini-3.5-flash-lite`. The panel also accepts an Anthropic Messages API format and a provider-specific model name. Google lists a free standard tier for Gemini 3.5 Flash-Lite and documents its current pricing and data-use terms on the [Gemini pricing page](https://ai.google.dev/gemini-api/docs/pricing).
 
 ## Configure Gemini in Salesforce
 

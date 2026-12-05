@@ -10,7 +10,7 @@ function success(answer = 'Grounded answer from observed evidence.') {
     return JSON.stringify({
         available: true,
         providerFormat: 'OpenAICompatible',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         answer,
         groundingSummary: 'Grounded in generation generation-1 (1 reference inspected).',
         warnings: [],
@@ -85,7 +85,7 @@ it('renders a live Gemini insight with its grounding summary and mandatory discl
         tab: 'Search',
         preset: 'ExecutiveSummary',
         providerFormat: 'OpenAICompatible',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         targetName: 'Account.CustomerPriority__c',
         targetKind: 'CustomField'
     }));

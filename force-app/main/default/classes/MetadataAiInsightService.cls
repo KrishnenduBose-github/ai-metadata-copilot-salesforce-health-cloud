@@ -1,6 +1,6 @@
 public with sharing class MetadataAiInsightService {
     private static final String NAMED_CREDENTIAL = 'callout:MetadataAiProvider';
-    private static final String DEFAULT_MODEL = 'gemini-2.5-flash';
+    private static final String DEFAULT_MODEL = 'gemini-3.5-flash-lite';
     private static final String DEFAULT_PROVIDER_FORMAT = 'OpenAICompatible';
     private static final Integer MAX_REQUEST_CHARS = 16000;
     private static final Integer MAX_QUESTION_CHARS = 300;

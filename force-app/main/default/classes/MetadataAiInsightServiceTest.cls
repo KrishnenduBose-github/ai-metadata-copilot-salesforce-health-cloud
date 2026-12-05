@@ -158,7 +158,7 @@ private class MetadataAiInsightServiceTest {
             System.assertEquals(4, mockRequestBodies.size());
 
             Map<String, Object> firstRequest = decode(mockRequestBodies[0]);
-            System.assertEquals('gemini-2.5-flash', firstRequest.get('model'));
+            System.assertEquals('gemini-3.5-flash-lite', firstRequest.get('model'));
             List<Object> messages = (List<Object>) firstRequest.get('messages');
             String prompt = JSON.serialize(messages);
             System.assert(prompt.contains('TextMatch'));

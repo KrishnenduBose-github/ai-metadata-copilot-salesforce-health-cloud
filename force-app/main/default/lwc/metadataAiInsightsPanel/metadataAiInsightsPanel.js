@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import generateAiInsight from '@salesforce/apex/AiMetadataCopilotController.generateAiInsight';
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const MAX_BRIEF_CHARS = 10000;
 const MAX_BRIEF_ROWS = 25;
 const PRESETS = [
