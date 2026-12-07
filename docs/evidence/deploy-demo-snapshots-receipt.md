@@ -7,6 +7,7 @@ Evidence generation protected throughout: `a0Caj000039xm0IEAQ`, `Paused__c=false
 ## Deployments
 
 - Validated Step A package deployment: job `0Afaj00000u9RQYCA2` succeeded. Tracked code commit: `bd12071451711bca3fc13cb7b8343e39c82ccaa5`.
+- Partial-coverage comparison validation: check-only job `0Afaj00000uASlyCAG` succeeded with 234/234 Apex tests and zero component errors. Live quick deploy job `0Afaj00000uBjSzCAK` succeeded with 8/8 components and zero component errors.
 - Baseline archive deployment: job `0Afaj00000u9h0fCAA` succeeded with zero component errors.
 - Release candidate archive deployment: job `0Afaj00000u9s7NCAQ` succeeded with zero component or test errors. It created `DemoReleaseAudit`, changed `DemoReleaseGate`, and reported no deleted components. The archive's root `package.xml` required `--single-package`.
 - Snapshot Control: `a0Gaj00000cggxpEAA` (enabled with the approved 1,024 KB reserve and Goal/Metric exception pins).
@@ -24,7 +25,9 @@ The user-provided Setup → Storage Usage reading showed a 5.0 MB limit, 1.5 MB 
 
 ## Comparison
 
-`AiMetadataCopilotController.compareSnapshotsPreview` ran for the two published snapshots and used 0 DML. It returned `comparisonStatus=Restricted`, `coverageStatus=Restricted`, `readinessStatus=ReadinessBlocked`, and blocker `SNAPSHOT_RESTRICTED_COVERAGE`; `assessmentSaved=false`. The service withheld added, changed, and removed counts, findings, rollback checklist, and test checklist. The approved Goal/Metric exceptions remain Unknown under the admission policy, so this receipt does not claim a complete 1 changed / 1 added / 0 removed comparison or an assessed readiness result.
+`AiMetadataCopilotController.compareSnapshotsPreview` ran for the two published snapshots and used 0 DML. Exact response: `comparisonReady=false`, `comparisonStatus=Restricted`, `coverageStatus=Restricted`, `coverageComplete=false`, `readinessStatus=ReadinessBlocked`, `blockerCodes=[SNAPSHOT_RESTRICTED_COVERAGE]`, `assessmentSaved=false`, counts `addedCount=null`, `changedCount=null`, `removedCount=null`, and empty `findings`, `rollbackChecklist`, and `testChecklist`.
+
+A read-only diagnostic of the release-candidate snapshot found 394 included items, of which the active principal could inspect 325; 69 custom-field items were withheld by `MetadataEvidenceAuthorization.canInspect`. Its coverage manifest also contains the two approved Goal/Metric exclusions. The live snapshots therefore include an access restriction in addition to the approved exclusions, so the requested approved-exclusions-only scenario was not met. The restricted safeguard withheld the diff. This receipt does not claim a 1 changed / 1 added / 0 removed result or an assessed readiness result.
 
 The archive deployment itself reported one created class (`DemoReleaseAudit`), one changed class (`DemoReleaseGate`), and no deletions. Those deployment results do not substitute for the restricted snapshot comparison.
 
@@ -36,6 +39,7 @@ The archive deployment itself reported one created class (`DemoReleaseAudit`), o
 | Security | Preview returned 44 findings; no audit was saved. Field-permission evidence is not a compliance certification. | 0 |
 | Optimize | Preview returned 94 findings with no persistence warnings; unused candidates remained Unknown. | 0 |
 | Deploy Compare | Restricted as described above; no assessment or findings were saved. | 0 |
-| AI Insights | Attempted with the code's `gemini-3.5-flash-lite` default. Returned `AI_PROVIDER_UNAVAILABLE`; Salesforce could not access external credential `MetadataAiProviderExternal`. No credential or secret was changed. | 0 |
+| AI Insights | `available=true` with model `gemini-3.5-flash-lite`. | 0 |
+| Evidence control | `Current_Generation__c=a0Caj000039xm0IEAQ`; `Paused__c=false`; no Evidence refresh was triggered. | 0 |
 
-Final Evidence readback remained at generation `a0Caj000039xm0IEAQ`, `Paused__c=false`, and no active run. The nine pre-existing Evidence Run records remained unchanged. No existing records were deleted. The requested `demo/` directory and `docs/project-walkthrough-for-manager.md` were left untracked.
+`sf org list limits` reported `DataStorageMB` max 5 MB, remaining 4 MB. The nine pre-existing Evidence Run records remained unchanged. No existing records were deleted. The requested `demo/` directory and `docs/project-walkthrough-for-manager.md` were left untracked.

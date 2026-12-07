@@ -10,6 +10,16 @@ public with sharing class MetadataCompareService {
     }
     public static List<AiMetadataCopilotModels.DeploymentFindingRow> compareVersions(
         List<Metadata_Component_Version__c> sourceVersions,List<Metadata_Component_Version__c> targetVersions) {
+        return compareVersions(sourceVersions,targetVersions,false);
+    }
+
+    public static List<AiMetadataCopilotModels.DeploymentFindingRow> compareVersionsForPreview(
+        List<Metadata_Component_Version__c> sourceVersions,List<Metadata_Component_Version__c> targetVersions) {
+        return compareVersions(sourceVersions,targetVersions,true);
+    }
+
+    private static List<AiMetadataCopilotModels.DeploymentFindingRow> compareVersions(
+        List<Metadata_Component_Version__c> sourceVersions,List<Metadata_Component_Version__c> targetVersions,Boolean includeComponentNames) {
         Map<String, Metadata_Component_Version__c> sourceByKey =
             buildVersionMap(sourceVersions);
         Map<String, Metadata_Component_Version__c> targetByKey =
@@ -27,11 +37,14 @@ public with sharing class MetadataCompareService {
             Metadata_Component_Version__c targetVersion = targetByKey.get(metadataKey);
 
             if (sourceVersion == null) {
-                findings.add(buildFinding('MissingInSource', 'Medium', metadataKey, 'Metadata exists only in target snapshot.'));
+                findings.add(buildFinding('MissingInSource', 'Medium', metadataKey, includeComponentNames ? targetVersion.Api_Name__c : null,
+                    'Metadata exists only in target snapshot.'));
             } else if (targetVersion == null) {
-                findings.add(buildFinding('MissingInTarget', 'High', metadataKey, 'Metadata exists only in source snapshot.'));
+                findings.add(buildFinding('MissingInTarget', 'High', metadataKey, includeComponentNames ? sourceVersion.Api_Name__c : null,
+                    'Metadata exists only in source snapshot.'));
             } else if (sourceVersion.Checksum__c != targetVersion.Checksum__c) {
-                findings.add(buildFinding('ChangedMetadata', 'Medium', metadataKey, 'Metadata checksum changed between snapshots.'));
+                findings.add(buildFinding('ChangedMetadata', 'Medium', metadataKey, includeComponentNames ? targetVersion.Api_Name__c : null,
+                    'Metadata checksum changed between snapshots.'));
             }
         }
 
@@ -54,6 +67,7 @@ public with sharing class MetadataCompareService {
         String findingType,
         String severity,
         String metadataKey,
+        String componentName,
         String summary
     ) {
         AiMetadataCopilotModels.DeploymentFindingRow finding =
@@ -61,6 +75,7 @@ public with sharing class MetadataCompareService {
         finding.findingType = findingType;
         finding.severity = severity;
         finding.metadataKey = metadataKey;
+        finding.componentName = componentName;
         finding.summary = summary;
         finding.recommendation = 'Review dependencies and confirm the target org has the required metadata.';
         return finding;

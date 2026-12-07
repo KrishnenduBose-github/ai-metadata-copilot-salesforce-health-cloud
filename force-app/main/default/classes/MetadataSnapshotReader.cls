@@ -5,6 +5,8 @@ public without sharing class MetadataSnapshotReader {
         public Metadata_Snapshot__c header;
         public List<Metadata_Component_Version__c> versions=new List<Metadata_Component_Version__c>();
         public Boolean restricted=false;
+        public Boolean coverageComplete=false;
+        public Boolean approvedPartialCoverage=false;
         public String policyDigest;
     }
     public static void requireOrg() {
@@ -39,6 +41,53 @@ public without sharing class MetadataSnapshotReader {
         Map<String,Object> manifest=(Map<String,Object>)manifests[0];
         view.policyDigest=MetadataSnapshotCodec.digest(new List<Object>{view.header.Capture_Run__r.Policy_Digest__c,
             manifest.get('sourceApiVersion'),manifest.get('identityVersion'),manifest.get('checksumVersion'),manifest.get('canonicalizationVersion')});
+        List<Object> coverageEntries=MetadataSnapshotLifecycle.entries(view.header.Capture_Run__c,'Coverage');
+        MetadataSnapshotCodec.require(coverageEntries.size()==1,'SNAPSHOT_MANIFEST_MISMATCH');
+        Map<String,Object> coverage=(Map<String,Object>)coverageEntries[0];
+        String coverageStatus=(String)coverage.get('status');
+        MetadataSnapshotCodec.require(coverageStatus==view.header.Coverage_Status__c&&coverage.get('negativeClaimsAllowed')==false,
+            'SNAPSHOT_MANIFEST_MISMATCH');
+        Object excludedValue=coverage.get('excluded');
+        MetadataSnapshotCodec.require(excludedValue instanceof List<Object>,'SNAPSHOT_MANIFEST_MISMATCH');
+        List<Object> excluded=(List<Object>)excludedValue;
+        MetadataSnapshotCodec.require(manifest.get('policy') instanceof Map<String,Object>,'SNAPSHOT_MANIFEST_MISMATCH');
+        Map<String,Object> policy=(Map<String,Object>)manifest.get('policy');
+        List<MetadataEvidenceCoverage.Pin> approvedPins=new List<MetadataEvidenceCoverage.Pin>();
+        if(policy.containsKey('ownerExceptions')) {
+            MetadataSnapshotCodec.require(policy.get('exceptionVersion')=='snapshot-owner-exceptions-v1'
+                && policy.get('exceptionOrgId')==String.valueOf(UserInfo.getOrganizationId()),'SNAPSHOT_EXCEPTION_POLICY_INVALID');
+            try {
+                approvedPins=(List<MetadataEvidenceCoverage.Pin>)JSON.deserialize(JSON.serialize(policy.get('ownerExceptions')),
+                    List<MetadataEvidenceCoverage.Pin>.class);
+                MetadataEvidenceCoverage.validate(approvedPins);
+            } catch(System.JSONException malformed) {
+                throw new MetadataSnapshotCodec.SnapshotException('SNAPSHOT_EXCEPTION_POLICY_INVALID');
+            } catch(MetadataEvidenceCoverage.CoverageException invalid) {
+                throw new MetadataSnapshotCodec.SnapshotException('SNAPSHOT_EXCEPTION_POLICY_INVALID');
+            }
+        }
+        MetadataSnapshotCodec.require(MetadataSnapshotCodec.digest(excluded)==MetadataSnapshotCodec.digest(approvedPins),
+            'SNAPSHOT_MANIFEST_MISMATCH');
+        Boolean hasUnsupportedTypes=false;
+        if(coverage.containsKey('unsupportedTypes')) {
+            Object unsupportedValue=coverage.get('unsupportedTypes');
+            MetadataSnapshotCodec.require(unsupportedValue instanceof List<Object>,'SNAPSHOT_MANIFEST_MISMATCH');
+            Set<String> unsupportedTypes=new Set<String>();
+            for(Object rawType:(List<Object>)unsupportedValue) {
+                MetadataSnapshotCodec.require(rawType instanceof String&&Pattern.matches('[A-Za-z][A-Za-z0-9_]{0,79}',(String)rawType)
+                    && unsupportedTypes.add((String)rawType),'SNAPSHOT_MANIFEST_MISMATCH');
+            }
+            hasUnsupportedTypes=!unsupportedTypes.isEmpty();
+        }
+        if(coverageStatus=='Complete') {
+            MetadataSnapshotCodec.require(approvedPins.isEmpty()&&!hasUnsupportedTypes,'SNAPSHOT_MANIFEST_MISMATCH');
+            view.coverageComplete=true;
+        } else if(coverageStatus=='Unknown') {
+            MetadataSnapshotCodec.require(!approvedPins.isEmpty()||hasUnsupportedTypes,'SNAPSHOT_COVERAGE_UNSUPPORTED');
+            view.approvedPartialCoverage=true;
+        } else {
+            throw new MetadataSnapshotCodec.SnapshotException('SNAPSHOT_COVERAGE_UNSUPPORTED');
+        }
         Decimal characters=0;
         for(Metadata_Snapshot_Part__c part:parts) if(part.Part_Kind__c=='Items') characters+=part.Payload_Characters__c;
         MetadataSnapshotCodec.require(characters*4+500000<Limits.getLimitHeapSize()-Limits.getHeapSize(),'SNAPSHOT_READ_BUDGET');
@@ -114,7 +163,11 @@ public without sharing class MetadataSnapshotReader {
             new List<String>{'Assessment_Key__c','Source_Environment__c','Target_Environment__c','Summary__c','Readiness_Score__c','Severity__c'})) {
             response.blockerCodes.add('ASSESSMENT_PERSISTENCE_RESTRICTED'); return;
         }
-        List<Object> entries=new List<Object>(); for(AiMetadataCopilotModels.DeploymentFindingRow row:response.findings) entries.add(row);
+        List<Object> entries=new List<Object>();
+        for(AiMetadataCopilotModels.DeploymentFindingRow row:response.findings) entries.add(new Map<String,Object>{
+            'findingType'=>row.findingType,'severity'=>row.severity,'metadataKey'=>row.metadataKey,'summary'=>row.summary,
+            'recommendation'=>row.recommendation
+        });
         List<String> payloads=MetadataSnapshotCodec.pack(entries,4096);
         MetadataSnapshotCodec.require(entries.size()<=1024,'SNAPSHOT_FINDING_BOUND');
         Savepoint before=Database.setSavepoint(); Boolean prior=writing;

@@ -581,12 +581,34 @@
                             <template if:true={deploymentResponse.readOnlyPreview}>
                                 <span class="preview-indicator">{deploymentResponse.previewNotice}</span>
                             </template>
-                            <span>Added: <strong>{deploymentResponse.addedCount}</strong>
+                            <template if:true={hasDeploymentComparison}>
+                                <template if:true={hasPartialDeploymentCoverage}>
+                                    <div class="slds-notify slds-notify_alert slds-alert_warning slds-m-vertical_small" role="alert">
+                                        <span class="slds-assistive-text">Warning</span>
+                                        <div>
+                                            <strong>Observed (Partial/Unknown Coverage)</strong>
+                                            <p>Coverage warning: {deploymentCoverageWarningCode}. Only observed changes in visible verified components are shown.</p>
+                                            <p>Observed counts do not prove zero uncaptured changes or deployment safety. Readiness remains blocked.</p>
+                                        </div>
+                                    </div>
+                                </template>
+                                <template if:true={hasPartialDeploymentCoverage}>
+                                    <span>Observed added: <strong>{deploymentResponse.addedCount}</strong>
+                                    </span>
+                                    <span>Observed removed: <strong>{deploymentResponse.removedCount}</strong>
+                                    </span>
+                                    <span>Observed changed: <strong>{deploymentResponse.changedCount}</strong>
+                                    </span>
+                                </template>
+                                <template if:false={hasPartialDeploymentCoverage}>
+                                    <span>Added: <strong>{deploymentResponse.addedCount}</strong>
 </span>
-                            <span>Removed: <strong>{deploymentResponse.removedCount}</strong>
+                                    <span>Removed: <strong>{deploymentResponse.removedCount}</strong>
 </span>
-                            <span>Changed: <strong>{deploymentResponse.changedCount}</strong>
+                                    <span>Changed: <strong>{deploymentResponse.changedCount}</strong>
 </span>
+                                </template>
+                            </template>
                             <span class="card-summary">{deploymentResponse.summary}</span>
                         </div>
                     </template>
@@ -596,6 +618,26 @@
 </lightning-datatable>
 <c-metadata-result-cards rows={deploymentResponse.findings} columns={deploymentColumns}>
 </c-metadata-result-cards>
+                    </template>
+                    <template if:true={hasDeploymentRollbackChecklist}>
+                        <div class="card full">
+                            <h3>Advisory rollback checklist</h3>
+                            <ul>
+                                <template for:each={deploymentResponse.rollbackChecklist} for:item="item">
+                                    <li key={item}>{item}</li>
+                                </template>
+                            </ul>
+                        </div>
+                    </template>
+                    <template if:true={hasDeploymentTestChecklist}>
+                        <div class="card full">
+                            <h3>Regression test guidance</h3>
+                            <ul>
+                                <template for:each={deploymentResponse.testChecklist} for:item="item">
+                                    <li key={item}>{item}</li>
+                                </template>
+                            </ul>
+                        </div>
                     </template>
                 </div>
             </lightning-tab>

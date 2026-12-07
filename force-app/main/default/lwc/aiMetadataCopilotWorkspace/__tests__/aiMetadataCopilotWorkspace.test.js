@@ -399,6 +399,85 @@ it('allows an existing comparison while capture is blocked and leaves unknown re
     expect(element.shadowRoot.textContent).not.toContain('Readiness: 100');
 });
 
+it('renders observed component drift and advisory guidance with the restricted coverage warning', async () => {
+    const element = await deployWorkspace([
+        { snapshotKey: 'baseline', label: 'Demo baseline' },
+        { snapshotKey: 'target', label: 'Demo release candidate' }
+    ]);
+    comparePreview.mockResolvedValue(JSON.stringify({
+        comparisonReady: true,
+        comparisonStatus: 'Available',
+        readinessScore: null,
+        readinessStatus: 'ReadinessBlocked',
+        coverageStatus: 'Unknown',
+        coverageComplete: false,
+        blockerCodes: ['SNAPSHOT_RESTRICTED_COVERAGE'],
+        addedCount: 1,
+        removedCount: 0,
+        changedCount: 1,
+        findings: [
+            { findingType: 'ChangedMetadata', severity: 'Medium', metadataKey: 'key-gate', componentName: 'DemoReleaseGate', summary: 'Checksum changed.' },
+            { findingType: 'MissingInSource', severity: 'Medium', metadataKey: 'key-audit', componentName: 'DemoReleaseAudit', summary: 'Only in target.' }
+        ],
+        rollbackChecklist: ['Include DemoReleaseGate in the backout deployment package.', 'Include DemoReleaseAudit in the backout deployment package.'],
+        testChecklist: ['Test metadata path related to DemoReleaseGate.', 'Test metadata path related to DemoReleaseAudit.'],
+        summary: '2 observed changes. Coverage remains Partial/Unknown.',
+        explanation: 'Observed counts do not prove zero uncaptured changes or deployment safety. Readiness remains blocked.'
+    }));
+
+    deployButton(element, '3. Compare selected').click(); await settle();
+
+    const warning = element.shadowRoot.querySelector('[role="alert"]');
+    expect(warning.textContent).toContain('Observed (Partial/Unknown Coverage)');
+    expect(warning.textContent).toContain('SNAPSHOT_RESTRICTED_COVERAGE');
+    expect(warning.textContent).toContain('do not prove zero uncaptured changes or deployment safety');
+    expect(element.shadowRoot.textContent).toContain('Readiness blocked');
+    expect(element.shadowRoot.textContent).toContain('Observed added: 1');
+    expect(element.shadowRoot.textContent).toContain('Observed removed: 0');
+    expect(element.shadowRoot.textContent).toContain('Observed changed: 1');
+    expect(element.shadowRoot.querySelector('lightning-datatable').data.map(row => row.componentName))
+        .toEqual(['DemoReleaseGate', 'DemoReleaseAudit']);
+    expect(element.shadowRoot.textContent).toContain('Advisory rollback checklist');
+    expect(element.shadowRoot.textContent).toContain('Regression test guidance');
+    expect(element.shadowRoot.textContent).toContain('Include DemoReleaseGate in the backout deployment package.');
+    expect(element.shadowRoot.textContent).toContain('Test metadata path related to DemoReleaseAudit.');
+});
+
+it('does not render observed drift or guidance for blocked snapshot pairs', async () => {
+    const element = await deployWorkspace([
+        { snapshotKey: 'legacy', label: 'Legacy snapshot' },
+        { snapshotKey: 'verified', label: 'Verified snapshot' }
+    ]);
+    comparePreview.mockResolvedValue(JSON.stringify({
+        comparisonReady: false,
+        comparisonStatus: 'Blocked',
+        readinessScore: null,
+        readinessStatus: 'ReadinessBlocked',
+        coverageStatus: 'Restricted',
+        coverageComplete: false,
+        blockerCodes: ['SNAPSHOT_LEGACY_UNVERIFIED'],
+        addedCount: null,
+        removedCount: null,
+        changedCount: null,
+        findings: [],
+        rollbackChecklist: [],
+        testChecklist: [],
+        summary: 'Snapshot comparison is blocked.',
+        explanation: 'Verify snapshot eligibility before retrying.'
+    }));
+
+    deployButton(element, '3. Compare selected').click(); await settle();
+
+    expect(element.shadowRoot.textContent).toContain('Readiness blocked');
+    expect(element.shadowRoot.textContent).toContain('Snapshot comparison is blocked.');
+    expect(element.shadowRoot.querySelector('[role="alert"]')).toBeNull();
+    expect(element.shadowRoot.querySelector('lightning-datatable')).toBeNull();
+    expect(element.shadowRoot.textContent).not.toContain('Added:');
+    expect(element.shadowRoot.textContent).not.toContain('Observed added:');
+    expect(element.shadowRoot.textContent).not.toContain('Advisory rollback checklist');
+    expect(element.shadowRoot.textContent).not.toContain('Regression test guidance');
+});
+
 it('requires an explicit fresh-capture click after failure and keeps the baseline', async () => {
     jest.useFakeTimers();
     const element = await deployWorkspace([{ snapshotKey: 'protected-baseline', label: 'Saved baseline' }]);

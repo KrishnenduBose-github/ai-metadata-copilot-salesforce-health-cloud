@@ -15,6 +15,7 @@ public with sharing class DeploymentRiskAssessmentService {
         else MetadataEvidenceAuthorization.requireSnapshotViewer();
         AiMetadataCopilotModels.DeploymentCompareResponse response=new AiMetadataCopilotModels.DeploymentCompareResponse();
         response.contractVersion=MetadataSnapshotCodec.VERSION; response.comparisonReady=false; response.assessmentSaved=false;
+        response.coverageComplete=false;
         response.comparisonStatus='Blocked'; response.readinessStatus='ReadinessBlocked'; response.coverageStatus='Unknown';
         response.findings=new List<AiMetadataCopilotModels.DeploymentFindingRow>(); response.blockerCodes=new List<String>();
         response.rollbackChecklist=new List<String>(); response.testChecklist=new List<String>(); response.evaluatedAt=System.now();
@@ -40,26 +41,46 @@ public with sharing class DeploymentRiskAssessmentService {
             response.summary='Restricted coverage. A complete comparison and readiness score are unavailable.';
             response.blockerCodes.add('SNAPSHOT_RESTRICTED_COVERAGE'); return response;
         }
-        response.findings=MetadataCompareService.compareVersions(source.versions,target.versions);
+        if(!persistAssessment&&((!source.coverageComplete&&!source.approvedPartialCoverage)
+            ||(!target.coverageComplete&&!target.approvedPartialCoverage))) {
+            response.coverageStatus='Restricted';
+            response.summary='Coverage is not complete or covered by an approved exclusion policy. No comparison was returned.';
+            response.blockerCodes.add('SNAPSHOT_RESTRICTED_COVERAGE'); return response;
+        }
+        response.findings=persistAssessment
+            ? MetadataCompareService.compareVersions(source.versions,target.versions)
+            : MetadataCompareService.compareVersionsForPreview(source.versions,target.versions);
         response.comparisonReady=true; response.comparisonStatus='Available';
-        response.coverageStatus=source.header.Coverage_Status__c=='Complete'&&target.header.Coverage_Status__c=='Complete'?'Complete':'Unknown';
+        response.coverageComplete=source.coverageComplete&&target.coverageComplete;
+        response.coverageStatus=response.coverageComplete?'Complete':'Unknown';
         response.addedCount=0; response.removedCount=0; response.changedCount=0;
         for(AiMetadataCopilotModels.DeploymentFindingRow finding:response.findings) {
             if(finding.findingType=='MissingInSource') response.addedCount++;
             else if(finding.findingType=='MissingInTarget') response.removedCount++;
             else response.changedCount++;
         }
-        String blocked=response.coverageStatus=='Unknown'?'SNAPSHOT_UNKNOWN_COVERAGE':MetadataSnapshotReader.readiness(target);
-        if(blocked!=null) response.blockerCodes.add(blocked);
-        else {
-            response.readinessStatus='Assessed';
-            AiResponseFormatter formatter=new AiResponseFormatter();
-            response.readinessScore=Math.max(0,100-formatter.toScore(response.findings.size(),15,90));
-            response.severity=formatter.severityFromScore(100-response.readinessScore);
+        if(response.coverageComplete) {
+            String blocked=MetadataSnapshotReader.readiness(target);
+            if(blocked!=null) response.blockerCodes.add(blocked);
+            else {
+                response.readinessStatus='Assessed';
+                AiResponseFormatter formatter=new AiResponseFormatter();
+                response.readinessScore=Math.max(0,100-formatter.toScore(response.findings.size(),15,90));
+                response.severity=formatter.severityFromScore(100-response.readinessScore);
+            }
         }
-        response.summary=String.valueOf(response.findings.size())+' changes within the verified declared scope.';
-        response.explanation='Comparison uses full-definition SHA-256 checksums. It does not establish deployment or deletion safety.';
-        if(response.coverageStatus=='Unknown') response.explanation+=' Explicit exclusions leave Unknown coverage; readiness is blocked.';
+        if(!response.coverageComplete&&persistAssessment) {
+            response.blockerCodes.add('SNAPSHOT_UNKNOWN_COVERAGE');
+            response.summary=String.valueOf(response.findings.size())+' changes within the verified declared scope.';
+            response.explanation='Comparison uses full-definition SHA-256 checksums. It does not establish deployment or deletion safety. Explicit exclusions leave Unknown coverage; readiness is blocked.';
+        } else if(response.coverageComplete) {
+            response.summary=String.valueOf(response.findings.size())+' changes within the verified declared scope.';
+            response.explanation='Comparison uses full-definition SHA-256 checksums. It does not establish deployment or deletion safety.';
+        } else {
+            response.blockerCodes.add('SNAPSHOT_RESTRICTED_COVERAGE');
+            response.summary=String.valueOf(response.findings.size())+' observed changes. Coverage remains Partial/Unknown.';
+            response.explanation='Observed changes are limited to visible components in the verified snapshots. Approved exclusions or unsupported metadata leave coverage Unknown. Observed counts do not prove zero uncaptured changes or that the deployment is safe. Readiness remains blocked.';
+        }
         response.rollbackChecklist=new RollbackChecklistService().buildChecklist(response.findings);
         response.testChecklist=new RegressionTestRecommendationService().buildChecklistFromFindings(response.findings);
         if (persistAssessment) MetadataSnapshotReader.persist(response,source,target);

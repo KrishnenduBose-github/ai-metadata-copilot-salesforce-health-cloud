@@ -155,6 +155,7 @@ public with sharing class AiMetadataCopilotModels {
         @AuraEnabled public String findingType;
         @AuraEnabled public String severity;
         @AuraEnabled public String metadataKey;
+        @AuraEnabled public String componentName;
         @AuraEnabled public String summary;
         @AuraEnabled public String recommendation;
     }
@@ -181,6 +182,7 @@ public with sharing class AiMetadataCopilotModels {
         @AuraEnabled public Integer removedCount;
         @AuraEnabled public Integer changedCount;
         @AuraEnabled public Boolean comparisonReady;
+        @AuraEnabled public Boolean coverageComplete;
     }
 
     public class SnapshotSummary {

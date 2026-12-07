@@ -8,8 +8,9 @@ public with sharing class RegressionTestRecommendationService {
         };
 
         for (AiMetadataCopilotModels.DeploymentFindingRow finding : findings) {
-            if (!String.isBlank(finding.metadataKey)) {
-                recommendations.add('Test metadata path related to ' + finding.metadataKey + '.');
+            String component = String.isBlank(finding.componentName) ? finding.metadataKey : finding.componentName;
+            if (!String.isBlank(component)) {
+                recommendations.add('Test metadata path related to ' + component + '.');
             }
         }
 

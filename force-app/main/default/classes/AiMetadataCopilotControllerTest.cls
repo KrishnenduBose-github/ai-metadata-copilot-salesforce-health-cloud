@@ -9,34 +9,74 @@ private class AiMetadataCopilotControllerTest {
     private static final String PREVIEW_SNAPSHOT_CALLBACK = '707000000000001AAA';
     private static final String PREVIEW_SNAPSHOT_TOKEN = 'unit-preview-worker';
 
-    private static Map<String,Object> previewSnapshotPolicy() {
-        return new Map<String,Object>{
+    private static Map<String,Object> previewSnapshotPolicy(String orgId, Boolean includeApprovedExceptions, Integer maxAgeSeconds) {
+        Map<String,Object> policy = new Map<String,Object>{
             'format' => MetadataSnapshotCodec.VERSION,
             'maxSources' => 512,
             'rowBudget' => 96,
-            'maxReadinessAgeSeconds' => 3600
+            'maxReadinessAgeSeconds' => maxAgeSeconds
         };
+        if (includeApprovedExceptions) {
+            policy.put('exceptionVersion', 'snapshot-owner-exceptions-v1');
+            policy.put('exceptionOrgId', orgId);
+            policy.put('ownerExceptions', previewOwnerExceptionPins());
+        }
+        return policy;
     }
 
-    private static Map<String,Object> previewSnapshotSummary() {
+    private static List<MetadataEvidenceCoverage.Pin> previewOwnerExceptionPins() {
+        MetadataEvidenceCoverage.Pin goalPin = new MetadataEvidenceCoverage.Pin();
+        goalPin.sourceId = '00N000000000001AAA';
+        goalPin.fullName = 'Goal.OrigGoalId__c';
+        goalPin.summaryDigest = MetadataSnapshotCodec.digest('approved Goal summary');
+        goalPin.definitionDigest = MetadataSnapshotCodec.digest('approved Goal definition');
+        MetadataEvidenceCoverage.Pin metricPin = new MetadataEvidenceCoverage.Pin();
+        metricPin.sourceId = '00N000000000002AAA';
+        metricPin.fullName = 'Metric.OrigMetricId__c';
+        metricPin.summaryDigest = MetadataSnapshotCodec.digest('approved Metric summary');
+        metricPin.definitionDigest = MetadataSnapshotCodec.digest('approved Metric definition');
+        return new List<MetadataEvidenceCoverage.Pin>{goalPin, metricPin};
+    }
+
+    private static Map<String,Object> previewSnapshotSummary(String name, String sourceId) {
         return new Map<String,Object>{
-            'Id' => '01p000000000001AAA',
-            'Name' => 'SnapshotPreviewExample',
+            'Id' => sourceId,
+            'Name' => name,
             'NamespacePrefix' => null,
             'Status' => 'Active',
             'LastModifiedDate' => '2026-11-08T00:00:00.000Z'
         };
     }
 
-    private static Map<String,Object> previewSnapshotDefinition(String body) {
-        Map<String,Object> value = previewSnapshotSummary();
+    private static Map<String,Object> previewSnapshotSummary() {
+        return previewSnapshotSummary('SnapshotPreviewExample', '01p000000000001AAA');
+    }
+
+    private static Map<String,Object> previewSnapshotDefinition(String name, String sourceId, String body) {
+        Map<String,Object> value = previewSnapshotSummary(name, sourceId);
         value.remove('Status');
         value.put('Body', body);
         return value;
     }
 
+    private static Map<String,Object> previewSnapshotDefinition(String body) {
+        return previewSnapshotDefinition('SnapshotPreviewExample', '01p000000000001AAA', body);
+    }
+
     private static String insertVerifiedPreviewSnapshot(String label, String body) {
+        return insertVerifiedPreviewSnapshot(label, new Map<String,String>{'SnapshotPreviewExample' => body}, false, 3600);
+    }
+
+    private static String insertVerifiedPreviewSnapshot(
+        String label,
+        Map<String,String> components,
+        Boolean includeApprovedExceptions,
+        Integer maxAgeSeconds
+    ) {
         String orgId = UserInfo.getOrganizationId();
+        List<MetadataEvidenceCoverage.Pin> exceptionPins = includeApprovedExceptions
+            ? previewOwnerExceptionPins() : new List<MetadataEvidenceCoverage.Pin>();
+        Map<String,Object> policy = previewSnapshotPolicy(orgId, includeApprovedExceptions, maxAgeSeconds);
         List<Metadata_Evidence_Control__c> evidenceControls = [
             SELECT Id FROM Metadata_Evidence_Control__c WHERE Org_Id__c = :orgId
         ];
@@ -58,7 +98,7 @@ private class AiMetadataCopilotControllerTest {
             control = new Metadata_Snapshot_Control__c(
                 Org_Id__c = orgId,
                 Policy_Version__c = 'unit-preview-only',
-                Policy__c = JSON.serialize(previewSnapshotPolicy()),
+                Policy__c = JSON.serialize(policy),
                 Heartbeat_Timeout_Seconds__c = 600,
                 Queue_Timeout_Seconds__c = 3600,
                 Storage_Reserve_KB__c = 1024
@@ -69,28 +109,43 @@ private class AiMetadataCopilotControllerTest {
         }
 
         MetadataSnapshotLifecycle.State state = new MetadataSnapshotLifecycle.State();
-        state.policyJson = JSON.serialize(previewSnapshotPolicy());
+        state.policyJson = JSON.serialize(policy);
         state.label = label;
-        state.sourceCount = 1;
-        state.included = 1;
-        state.counts = new Map<String,Integer>{'ApexClass' => 1, 'Flow' => 0, 'CustomField' => 0};
+        state.pins = exceptionPins;
+        state.sourceCount = components.size() + exceptionPins.size();
+        state.included = components.size();
+        state.excluded = exceptionPins.size();
+        state.counts = new Map<String,Integer>{'ApexClass' => components.size(), 'Flow' => 0, 'CustomField' => exceptionPins.size()};
 
-        MetadataEvidenceModel.Identity identity = MetadataEvidenceModel.normalize(
-            orgId,
-            'ApexClass',
-            previewSnapshotSummary(),
-            previewSnapshotDefinition(body),
-            null
-        );
-        identity.key = MetadataSnapshotCodec.identityKey(identity);
-        Map<String,Object> item = new Map<String,Object>{
-            'identity' => JSON.deserializeUntyped(JSON.serialize(identity)),
-            'definitionDigest' => MetadataSnapshotCodec.digest(previewSnapshotDefinition(body)),
-            'summaryDigest' => MetadataSnapshotCodec.digest(previewSnapshotSummary()),
-            'checksum' => MetadataSnapshotCodec.definitionHash('ApexClass', previewSnapshotSummary(), previewSnapshotDefinition(body)),
-            'excerpt' => MetadataSnapshotCodec.excerpt('ApexClass', previewSnapshotDefinition(body))
-        };
-        item.put('entryDigest', MetadataSnapshotCodec.digest(item));
+        List<Object> inventoryEntries = new List<Object>();
+        List<Object> itemEntries = new List<Object>();
+        List<Object> revalidationEntries = new List<Object>();
+        Map<String,String> inventoryDigests = new Map<String,String>();
+        Map<String,String> definitionDigests = new Map<String,String>();
+        List<String> componentNames = new List<String>(components.keySet());
+        componentNames.sort();
+        for (Integer index = 0; index < componentNames.size(); index++) {
+            String sourceId = index == 0 ? '01p000000000001AAA' : '01p000000000002AAA';
+            String componentName = componentNames[index];
+            Map<String,Object> summary = previewSnapshotSummary(componentName, sourceId);
+            Map<String,Object> definition = previewSnapshotDefinition(componentName, sourceId, components.get(componentName));
+            MetadataEvidenceModel.Identity identity = MetadataEvidenceModel.normalize(orgId, 'ApexClass', summary, definition, null);
+            identity.key = MetadataSnapshotCodec.identityKey(identity);
+            Map<String,Object> item = new Map<String,Object>{
+                'identity' => JSON.deserializeUntyped(JSON.serialize(identity)),
+                'definitionDigest' => MetadataSnapshotCodec.digest(definition),
+                'summaryDigest' => MetadataSnapshotCodec.digest(summary),
+                'checksum' => MetadataSnapshotCodec.definitionHash('ApexClass', summary, definition),
+                'excerpt' => MetadataSnapshotCodec.excerpt('ApexClass', definition)
+            };
+            item.put('entryDigest', MetadataSnapshotCodec.digest(item));
+            inventoryEntries.add(new Map<String,Object>{'kind' => 'ApexClass', 'summary' => summary});
+            itemEntries.add(item);
+            revalidationEntries.add(new Map<String,Object>{'sourceId' => sourceId,
+                'definitionDigest' => MetadataSnapshotCodec.digest(definition), 'summaryDigest' => MetadataSnapshotCodec.digest(summary)});
+            inventoryDigests.put(sourceId, MetadataSnapshotCodec.digest(summary));
+            definitionDigests.put(sourceId, MetadataSnapshotCodec.digest(definition));
+        }
 
         Map<String,Object> manifest = new Map<String,Object>{
             'format' => MetadataSnapshotCodec.VERSION,
@@ -104,20 +159,16 @@ private class AiMetadataCopilotControllerTest {
             'canonicalizationVersion' => 'snapshot-json-v1',
             'excerptCharacters' => 512
         };
-        Map<String,Object> content = new Map<String,Object>{
-            'Inventory' => new Map<String,Object>{'kind' => 'ApexClass', 'summary' => previewSnapshotSummary()},
-            'Items' => item,
-            'Revalidation' => new Map<String,Object>{
-                'sourceId' => '01p000000000001AAA',
-                'definitionDigest' => MetadataSnapshotCodec.digest(previewSnapshotDefinition(body)),
-                'summaryDigest' => MetadataSnapshotCodec.digest(previewSnapshotSummary())
-            },
-            'Manifest' => manifest,
-            'Coverage' => new Map<String,Object>{
-                'status' => 'Complete',
-                'excluded' => new List<Object>(),
+        Map<String,List<Object>> content = new Map<String,List<Object>>{
+            'Inventory' => inventoryEntries,
+            'Items' => itemEntries,
+            'Revalidation' => revalidationEntries,
+            'Manifest' => new List<Object>{manifest},
+            'Coverage' => new List<Object>{new Map<String,Object>{
+                'status' => exceptionPins.isEmpty() ? 'Complete' : 'Unknown',
+                'excluded' => exceptionPins,
                 'negativeClaimsAllowed' => false
-            }
+            }}
         };
 
         Metadata_Snapshot_Run__c run = new Metadata_Snapshot_Run__c(
@@ -141,22 +192,26 @@ private class AiMetadataCopilotControllerTest {
         try {
             insert run;
             for (String kind : new List<String>{'Inventory', 'Items', 'Revalidation', 'Manifest', 'Coverage'}) {
-                String payload = MetadataSnapshotCodec.pack(new List<Object>{content.get(kind)}, 59998)[0];
-                parts.add(new Metadata_Snapshot_Part__c(
-                    Run__c = run.Id,
-                    Org_Id__c = orgId,
-                    Part_Kind__c = kind,
-                    Sequence__c = 0,
-                    Part_Key__c = MetadataSnapshotCodec.digest(
-                        new List<Object>{MetadataSnapshotCodec.VERSION, orgId, 'Run', run.Run_Key__c, kind, 0}
-                    ),
-                    Payload__c = payload,
-                    Payload_Digest__c = MetadataEvidenceModel.digest(payload),
-                    Entry_Count__c = 1,
-                    Payload_Characters__c = payload.length(),
-                    Payload_Bytes__c = Blob.valueOf(payload).size(),
-                    Format_Version__c = MetadataSnapshotCodec.VERSION
-                ));
+                List<Object> entries = content.get(kind);
+                List<String> payloads = MetadataSnapshotCodec.pack(entries, 59998);
+                for (Integer sequence = 0; sequence < payloads.size(); sequence++) {
+                    String payload = payloads[sequence];
+                    parts.add(new Metadata_Snapshot_Part__c(
+                        Run__c = run.Id,
+                        Org_Id__c = orgId,
+                        Part_Kind__c = kind,
+                        Sequence__c = sequence,
+                        Part_Key__c = MetadataSnapshotCodec.digest(
+                            new List<Object>{MetadataSnapshotCodec.VERSION, orgId, 'Run', run.Run_Key__c, kind, sequence}
+                        ),
+                        Payload__c = payload,
+                        Payload_Digest__c = MetadataEvidenceModel.digest(payload),
+                        Entry_Count__c = entries.size(),
+                        Payload_Characters__c = payload.length(),
+                        Payload_Bytes__c = Blob.valueOf(payload).size(),
+                        Format_Version__c = MetadataSnapshotCodec.VERSION
+                    ));
+                }
             }
             insert parts;
             state.rowsUsed = parts.size() + 1;
@@ -167,17 +222,15 @@ private class AiMetadataCopilotControllerTest {
             run.Part_Count__c = parts.size();
             run.Content_Root__c = MetadataSnapshotCodec.root(parts);
             run.Manifest_Digest__c = MetadataSnapshotCodec.digest(manifest);
-            run.Inventory_Root__c = MetadataSnapshotCodec.digest(new Map<String,Object>{
-                '01p000000000001AAA' => MetadataSnapshotCodec.digest(previewSnapshotSummary())
-            });
-            run.Definition_Root__c = MetadataSnapshotCodec.digest(new Map<String,Object>{
-                '01p000000000001AAA' => MetadataSnapshotCodec.digest(previewSnapshotDefinition(body))
-            });
+            run.Inventory_Root__c = MetadataSnapshotCodec.digest(inventoryDigests);
+            run.Definition_Root__c = MetadataSnapshotCodec.digest(definitionDigests);
             update run;
             control.Active_Run__c = run.Id;
             control.Fence__c = run.Fence__c;
             control.Enabled__c = true;
             control.Paused__c = false;
+            control.Policy_Version__c = 'unit-preview-only';
+            control.Policy__c = JSON.serialize(policy);
             control.Reserved_KB__c = (96 - state.rowsUsed) * 2;
             update control;
         } finally {
@@ -981,12 +1034,137 @@ private class AiMetadataCopilotControllerTest {
             System.assertEquals(true, response.comparisonReady);
             System.assertEquals('Available', response.comparisonStatus);
             System.assertEquals('Assessed', response.readinessStatus);
+            System.assertEquals(true, response.coverageComplete);
             System.assertEquals(1, response.changedCount);
             System.assertEquals(null, response.assessmentKey);
             System.assertEquals(false, response.assessmentSaved);
             System.assert(response.explanation.contains('Read-only preview; no assessment or findings were saved.'));
             System.assertEquals(assessmentsBefore, [SELECT COUNT() FROM Deployment_Assessment__c]);
             System.assertEquals(findingsBefore, [SELECT COUNT() FROM Deployment_Finding__c]);
+        }
+    }
+
+    @IsTest
+    static void compareSnapshotsPreviewReturnsObservedDiffWithApprovedUnknownCoverage() {
+        User viewer = MetadataCopilotTestDataFactory.evidenceViewer();
+        List<PermissionSetAssignment> setupAssignments = new List<PermissionSetAssignment>{
+            new PermissionSetAssignment(
+                AssigneeId = viewer.Id,
+                PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'AI_Metadata_Snapshot_Viewer'].Id
+            ),
+            new PermissionSetAssignment(
+                AssigneeId = viewer.Id,
+                PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'AI_Metadata_Copilot_Admin'].Id
+            )
+        };
+        insert setupAssignments;
+        String baselineKey;
+        String targetKey;
+        System.runAs(viewer) {
+            baselineKey = insertVerifiedPreviewSnapshot('Demo baseline',
+                new Map<String,String>{'DemoReleaseGate' => 'before'}, true, 3600);
+            targetKey = insertVerifiedPreviewSnapshot('Demo release candidate',
+                new Map<String,String>{'DemoReleaseGate' => 'after', 'DemoReleaseAudit' => 'new'}, true, 3600);
+        }
+        delete setupAssignments[1];
+
+        System.runAs(viewer) {
+            Test.startTest();
+            String payload = AiMetadataCopilotController.compareSnapshotsPreview(baselineKey, targetKey);
+            System.assertEquals(0, Limits.getDmlStatements());
+            Test.stopTest();
+
+            AiMetadataCopilotModels.DeploymentCompareResponse response =
+                (AiMetadataCopilotModels.DeploymentCompareResponse)JSON.deserialize(
+                    payload, AiMetadataCopilotModels.DeploymentCompareResponse.class
+                );
+            System.assertEquals(true, response.comparisonReady);
+            System.assertEquals('Available', response.comparisonStatus);
+            System.assertEquals('ReadinessBlocked', response.readinessStatus);
+            System.assertEquals('Unknown', response.coverageStatus);
+            System.assertEquals(false, response.coverageComplete);
+            System.assert(response.blockerCodes.contains('SNAPSHOT_RESTRICTED_COVERAGE'));
+            System.assertEquals(1, response.addedCount);
+            System.assertEquals(0, response.removedCount);
+            System.assertEquals(1, response.changedCount);
+            System.assertEquals(2, response.findings.size());
+            Map<String,AiMetadataCopilotModels.DeploymentFindingRow> findingsByName =
+                new Map<String,AiMetadataCopilotModels.DeploymentFindingRow>();
+            for (AiMetadataCopilotModels.DeploymentFindingRow finding : response.findings) {
+                findingsByName.put(finding.componentName, finding);
+            }
+            System.assertEquals('ChangedMetadata', findingsByName.get('DemoReleaseGate').findingType);
+            System.assertEquals('MissingInSource', findingsByName.get('DemoReleaseAudit').findingType);
+            System.assert(response.rollbackChecklist.toString().contains('DemoReleaseGate'));
+            System.assert(response.rollbackChecklist.toString().contains('DemoReleaseAudit'));
+            System.assert(response.testChecklist.toString().contains('DemoReleaseGate'));
+            System.assert(response.testChecklist.toString().contains('DemoReleaseAudit'));
+            System.assert(response.explanation.contains('do not prove zero uncaptured changes'));
+            System.assert(response.explanation.contains('Readiness remains blocked'));
+            System.assertEquals(null, response.readinessScore);
+            System.assertEquals(null, response.assessmentKey);
+            System.assertEquals(false, response.assessmentSaved);
+        }
+    }
+
+    @IsTest
+    static void compareSnapshotsPreviewBlocksInvalidUnverifiedAndIncompatibleInputs() {
+        User viewer = MetadataCopilotTestDataFactory.evidenceViewer();
+        List<PermissionSetAssignment> setupAssignments = new List<PermissionSetAssignment>{
+            new PermissionSetAssignment(
+                AssigneeId = viewer.Id,
+                PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'AI_Metadata_Snapshot_Viewer'].Id
+            ),
+            new PermissionSetAssignment(
+                AssigneeId = viewer.Id,
+                PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'AI_Metadata_Copilot_Admin'].Id
+            )
+        };
+        insert setupAssignments;
+        String verifiedKey;
+        String incompatibleKey;
+        String legacyKey;
+        System.runAs(viewer) {
+            verifiedKey = insertVerifiedPreviewSnapshot('Verified baseline', 'unchanged');
+            incompatibleKey = insertVerifiedPreviewSnapshot('Different policy',
+                new Map<String,String>{'SnapshotPreviewExample' => 'different policy'}, false, 7200);
+            legacyKey = [SELECT Snapshot_Key__c FROM Metadata_Snapshot__c WHERE Format_Version__c = null LIMIT 1].Snapshot_Key__c;
+        }
+        delete setupAssignments[1];
+
+        System.runAs(viewer) {
+            Test.startTest();
+            List<AiMetadataCopilotModels.DeploymentCompareResponse> responses =
+                new List<AiMetadataCopilotModels.DeploymentCompareResponse>();
+            for (List<String> pair : new List<List<String>>{
+                new List<String>{verifiedKey, verifiedKey},
+                new List<String>{legacyKey, verifiedKey},
+                new List<String>{verifiedKey, incompatibleKey}
+            }) {
+                responses.add((AiMetadataCopilotModels.DeploymentCompareResponse)JSON.deserialize(
+                    AiMetadataCopilotController.compareSnapshotsPreview(pair[0], pair[1]),
+                    AiMetadataCopilotModels.DeploymentCompareResponse.class
+                ));
+            }
+            System.assertEquals(0, Limits.getDmlStatements());
+            Test.stopTest();
+
+            System.assert(responses[0].blockerCodes.contains('SNAPSHOT_SELECTION_REQUIRED'));
+            System.assert(responses[1].blockerCodes.contains('SNAPSHOT_LEGACY_UNVERIFIED'));
+            System.assert(responses[2].blockerCodes.contains('SNAPSHOT_SCOPE_INCOMPATIBLE'));
+            for (AiMetadataCopilotModels.DeploymentCompareResponse response : responses) {
+                System.assertEquals(false, response.comparisonReady);
+                System.assertEquals(false, response.coverageComplete);
+                System.assertEquals('ReadinessBlocked', response.readinessStatus);
+                System.assertEquals(null, response.readinessScore);
+                System.assertEquals(null, response.addedCount);
+                System.assertEquals(null, response.removedCount);
+                System.assertEquals(null, response.changedCount);
+                System.assertEquals(0, response.findings.size());
+                System.assertEquals(0, response.rollbackChecklist.size());
+                System.assertEquals(0, response.testChecklist.size());
+                System.assertEquals(false, response.assessmentSaved);
+            }
         }
     }
 

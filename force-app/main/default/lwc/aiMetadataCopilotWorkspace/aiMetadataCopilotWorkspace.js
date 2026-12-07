@@ -116,7 +116,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     deploymentColumns = [
         { label: 'Finding Type', fieldName: 'findingType' },
         { label: 'Severity', fieldName: 'severity' },
-        { label: 'Metadata Key', fieldName: 'metadataKey' },
+        { label: 'Component', fieldName: 'componentName' },
         { label: 'Summary', fieldName: 'summary' },
         { label: 'Recommendation', fieldName: 'recommendation' }
     ];
@@ -251,6 +251,28 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
 
     get hasDeploymentResults() {
         return this.deploymentResponse && this.deploymentResponse.findings && this.deploymentResponse.findings.length > 0;
+    }
+
+    get hasPartialDeploymentCoverage() {
+        return this.deploymentResponse?.comparisonReady === true && this.deploymentResponse?.coverageComplete === false;
+    }
+
+    get hasDeploymentComparison() {
+        return this.deploymentResponse?.comparisonReady === true;
+    }
+
+    get deploymentCoverageWarningCode() {
+        return this.deploymentResponse?.blockerCodes?.includes('SNAPSHOT_RESTRICTED_COVERAGE')
+            ? 'SNAPSHOT_RESTRICTED_COVERAGE'
+            : 'SNAPSHOT_UNKNOWN_COVERAGE';
+    }
+
+    get hasDeploymentRollbackChecklist() {
+        return Boolean(this.deploymentResponse?.rollbackChecklist?.length);
+    }
+
+    get hasDeploymentTestChecklist() {
+        return Boolean(this.deploymentResponse?.testChecklist?.length);
     }
 
     get deploymentSnapshots() {
@@ -409,6 +431,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     get deploymentSeverityLabel() { return this.deploymentResponse?.severity || 'Unknown'; }
     get deploymentPersistenceMessage() {
         if (this.deploymentResponse?.assessmentSaved === true) return 'Assessment saved.';
+        if (this.hasPartialDeploymentCoverage) return 'Observed partial comparison calculated; assessment was not saved.';
         return this.deploymentResponse?.comparisonStatus === 'Available' ? 'Comparison calculated; assessment was not saved.' : '';
     }
     get deploymentReadinessLabel() {
