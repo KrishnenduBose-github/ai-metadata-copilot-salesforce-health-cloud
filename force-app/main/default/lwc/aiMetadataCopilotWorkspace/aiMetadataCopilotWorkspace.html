@@ -316,7 +316,39 @@
                         <div class="card">
                             <span class="badge">{impactResponse.severity}</span>
                             <span class="card-summary">{impactResponse.summary}</span>
+                            <template if:true={impactResponse.readOnlyPreview}>
+                                <span class="preview-indicator">{impactResponse.previewNotice}</span>
+                            </template>
                         </div>
+                    </template>
+
+                    <template if:true={hasImpactGuidance}>
+                        <section class="impact-guidance" aria-label="Change planning guidance">
+                            <template if:true={impactResponse.rollbackChecklist}>
+                                <h3>Rollback checklist</h3>
+                                <ul>
+                                    <template for:each={impactResponse.rollbackChecklist} for:item="item">
+                                        <li key={item}>{item}</li>
+                                    </template>
+                                </ul>
+                            </template>
+                            <template if:true={impactResponse.regressionTestAreas}>
+                                <h3>Regression test areas</h3>
+                                <ul>
+                                    <template for:each={impactResponse.regressionTestAreas} for:item="item">
+                                        <li key={item}>{item}</li>
+                                    </template>
+                                </ul>
+                            </template>
+                            <template if:true={impactResponse.deploymentCautions}>
+                                <h3>Deployment cautions</h3>
+                                <ul>
+                                    <template for:each={impactResponse.deploymentCautions} for:item="item">
+                                        <li key={item}>{item}</li>
+                                    </template>
+                                </ul>
+                            </template>
+                        </section>
                     </template>
 
                     <template if:true={impactInterpretation}>
@@ -460,6 +492,9 @@
                         <div class="card">
                             <span class="badge">{securityResponse.severity}</span>
                             <span class="card-summary">{securityResponse.summary}</span>
+                            <template if:true={securityResponse.readOnlyPreview}>
+                                <span class="preview-indicator">{securityResponse.previewNotice}</span>
+                            </template>
                         </div>
                     </template>
 
@@ -543,6 +578,9 @@
                             <span>Coverage: {deploymentResponse.coverageStatus}</span>
                             <span>{deploymentPersistenceMessage}</span>
                             <span>{deploymentResponse.explanation}</span>
+                            <template if:true={deploymentResponse.readOnlyPreview}>
+                                <span class="preview-indicator">{deploymentResponse.previewNotice}</span>
+                            </template>
                             <span>Added: <strong>{deploymentResponse.addedCount}</strong>
 </span>
                             <span>Removed: <strong>{deploymentResponse.removedCount}</strong>
@@ -581,6 +619,9 @@
                         <div class="card">
                             <span class="badge">{optimizationResponse.severity}</span>
                             <span class="card-summary">{optimizationResponse.summary}</span>
+                            <template if:true={optimizationResponse.readOnlyPreview}>
+                                <span class="preview-indicator">{optimizationResponse.previewNotice}</span>
+                            </template>
                         </div>
                     </template>
 

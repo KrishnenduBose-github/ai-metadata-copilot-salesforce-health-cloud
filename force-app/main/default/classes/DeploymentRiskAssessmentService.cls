@@ -1,6 +1,18 @@
 public with sharing class DeploymentRiskAssessmentService {
     public AiMetadataCopilotModels.DeploymentCompareResponse assess(AiMetadataCopilotModels.DeploymentCompareRequest request) {
-        MetadataEvidenceAuthorization.requireViewer();
+        return assess(request, true);
+    }
+
+    public AiMetadataCopilotModels.DeploymentCompareResponse assessPreview(AiMetadataCopilotModels.DeploymentCompareRequest request) {
+        return assess(request, false);
+    }
+
+    private AiMetadataCopilotModels.DeploymentCompareResponse assess(
+        AiMetadataCopilotModels.DeploymentCompareRequest request,
+        Boolean persistAssessment
+    ) {
+        if (persistAssessment) MetadataEvidenceAuthorization.requireViewer();
+        else MetadataEvidenceAuthorization.requireSnapshotViewer();
         AiMetadataCopilotModels.DeploymentCompareResponse response=new AiMetadataCopilotModels.DeploymentCompareResponse();
         response.contractVersion=MetadataSnapshotCodec.VERSION; response.comparisonReady=false; response.assessmentSaved=false;
         response.comparisonStatus='Blocked'; response.readinessStatus='ReadinessBlocked'; response.coverageStatus='Unknown';
@@ -50,6 +62,8 @@ public with sharing class DeploymentRiskAssessmentService {
         if(response.coverageStatus=='Unknown') response.explanation+=' Explicit exclusions leave Unknown coverage; readiness is blocked.';
         response.rollbackChecklist=new RollbackChecklistService().buildChecklist(response.findings);
         response.testChecklist=new RegressionTestRecommendationService().buildChecklistFromFindings(response.findings);
-        MetadataSnapshotReader.persist(response,source,target); return response;
+        if (persistAssessment) MetadataSnapshotReader.persist(response,source,target);
+        else response.explanation += ' Read-only preview; no assessment or findings were saved.';
+        return response;
     }
 }

@@ -49,6 +49,55 @@ public with sharing class MetadataImpactAnalysisService {
         return buildAndStoreSummary(objectApiName, 'ObjectUsage', rows);
     }
 
+    public ImpactSummaryResult previewFieldUsage(
+        List<MetadataSearchService.SearchResultRow> rows,
+        String fieldApiName
+    ) {
+        return buildPreviewSummary(fieldApiName, 'FieldUsage', rows);
+    }
+
+    public ImpactSummaryResult previewObjectUsage(
+        List<MetadataSearchService.SearchResultRow> rows,
+        String objectApiName
+    ) {
+        return buildPreviewSummary(objectApiName, 'ObjectUsage', rows);
+    }
+
+    private static ImpactSummaryResult buildPreviewSummary(
+        String queryText,
+        String queryType,
+        List<MetadataSearchService.SearchResultRow> rows
+    ) {
+        Integer matchCount = rows == null ? 0 : rows.size();
+        ImpactSummaryResult result = new ImpactSummaryResult();
+        result.queryText = queryText;
+        result.queryType = queryType;
+        result.matchCount = matchCount;
+
+        if (MetadataEvidenceCapture.configured()) {
+            MetadataEvidenceReader.Result evidence = MetadataUsageEvidence.whereUsed(
+                queryType == 'ObjectUsage' ? 'Object' : 'CustomField',
+                queryText,
+                null,
+                100,
+                null,
+                null
+            );
+            result.matchCount = evidence.rows.size();
+            result.impactLevel = 'Unknown';
+            result.summary = evidence.message;
+            if (evidence.status == 'VerifiedEvidence') {
+                result.summary += ' Generation ' + evidence.generationKey + '; '
+                    + String.valueOf(result.matchCount) + ' relationship(s) on this page. Relevant coverage remains unknown.';
+            }
+            return result;
+        }
+
+        result.impactLevel = calculateImpactLevel(matchCount);
+        result.summary = buildSummaryText(queryText, queryType, rows, result.impactLevel);
+        return result;
+    }
+
     private static ImpactSummaryResult buildAndStoreSummary(
         String queryText,
         String queryType,

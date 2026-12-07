@@ -9,6 +9,18 @@ public with sharing class MetadataEvidenceAuthorization {
         }
     }
 
+    public static void requireSnapshotViewer() {
+        requireViewer();
+        List<PermissionSetAssignment> assignments = [
+            SELECT Id
+            FROM PermissionSetAssignment
+            WHERE AssigneeId = :UserInfo.getUserId()
+                AND PermissionSet.Name = 'AI_Metadata_Snapshot_Viewer'
+            LIMIT 1
+        ];
+        if (assignments.isEmpty()) throw new AccessException('SNAPSHOT_VIEWER_REQUIRED');
+    }
+
     public static void requireAdministrator() {
         if (!FeatureManagement.checkPermission('Metadata_Copilot_Administrator') || !hasSetupVisibility()) {
             throw new AccessException('EVIDENCE_ADMIN_REQUIRED');

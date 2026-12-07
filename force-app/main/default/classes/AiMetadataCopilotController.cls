@@ -112,6 +112,34 @@ public with sharing class AiMetadataCopilotController {
     }
 
     @AuraEnabled
+    public static String analyzeImpactPreview(
+        String queryText,
+        String queryType,
+        String userPrompt,
+        Id expectedGenerationId,
+        String expectedIdentityKey
+    ) {
+        MetadataEvidenceAuthorization.requireMetadataAction();
+        if (expectedGenerationId != null || !String.isBlank(expectedIdentityKey)) {
+            if (expectedGenerationId == null || String.isBlank(expectedIdentityKey)) {
+                throw new AuraHandledException('Choose a current metadata target before previewing impact.');
+            }
+            MetadataUsageEvidence.validateSelection(
+                expectedGenerationId,
+                expectedIdentityKey,
+                queryType == 'ObjectUsage' ? 'Object' : 'CustomField',
+                queryText
+            );
+        }
+        AiMetadataCopilotModels.ImpactAnalysisRequest request =
+            new AiMetadataCopilotModels.ImpactAnalysisRequest();
+        request.queryText = trimToNull(queryText);
+        request.queryType = trimToNull(queryType);
+        request.userPrompt = trimToNull(userPrompt);
+        return serializeReadOnlyPreview(new AiAgentActionService().analyzeImpactPreview(request));
+    }
+
+    @AuraEnabled
     public static AiMetadataCopilotModels.DependencyGraphResponse getDependencyGraph(
         String rootKey,
         Integer depth,
@@ -146,10 +174,24 @@ public with sharing class AiMetadataCopilotController {
     }
 
     @AuraEnabled
+    public static String runSecurityAuditPreview(String promptText) {
+        return serializeReadOnlyPreview(new AiAgentActionService().runSecurityAuditPreview(promptText));
+    }
+
+    @AuraEnabled
     public static AiMetadataCopilotModels.DeploymentCompareResponse compareEnvironments(
         AiMetadataCopilotModels.DeploymentCompareRequest request
     ) {
         return new AiAgentActionService().compareEnvironments(request);
+    }
+
+    @AuraEnabled
+    public static String compareSnapshotsPreview(String baselineSnapshotId, String targetSnapshotId) {
+        AiMetadataCopilotModels.DeploymentCompareRequest request =
+            new AiMetadataCopilotModels.DeploymentCompareRequest();
+        request.sourceSnapshotKey = trimToNull(baselineSnapshotId);
+        request.targetSnapshotKey = trimToNull(targetSnapshotId);
+        return serializeReadOnlyPreview(new DeploymentRiskAssessmentService().assessPreview(request));
     }
 
     @AuraEnabled
@@ -212,11 +254,23 @@ public with sharing class AiMetadataCopilotController {
     }
 
     @AuraEnabled
+    public static String runOptimizationPreview() {
+        return serializeReadOnlyPreview(new AiAgentActionService().runOptimizationPreview());
+    }
+
+    @AuraEnabled
     public static MetadataHealthService.HealthStatus checkHealth() {
         return MetadataHealthService.check();
     }
 
     private static String trimToNull(String value) {
         return String.isBlank(value) ? null : value.trim();
+    }
+
+    private static String serializeReadOnlyPreview(Object response) {
+        if (Limits.getDmlStatements() != 0) {
+            throw new AuraHandledException('A read-only preview attempted to save records.');
+        }
+        return JSON.serialize(response);
     }
 }

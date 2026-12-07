@@ -6,6 +6,314 @@ private class AiMetadataCopilotControllerTest {
         System.runAs(current) { MetadataCopilotTestDataFactory.createFullScenario(); }
     }
 
+    private static final String PREVIEW_SNAPSHOT_CALLBACK = '707000000000001AAA';
+    private static final String PREVIEW_SNAPSHOT_TOKEN = 'unit-preview-worker';
+
+    private static Map<String,Object> previewSnapshotPolicy() {
+        return new Map<String,Object>{
+            'format' => MetadataSnapshotCodec.VERSION,
+            'maxSources' => 512,
+            'rowBudget' => 96,
+            'maxReadinessAgeSeconds' => 3600
+        };
+    }
+
+    private static Map<String,Object> previewSnapshotSummary() {
+        return new Map<String,Object>{
+            'Id' => '01p000000000001AAA',
+            'Name' => 'SnapshotPreviewExample',
+            'NamespacePrefix' => null,
+            'Status' => 'Active',
+            'LastModifiedDate' => '2026-11-08T00:00:00.000Z'
+        };
+    }
+
+    private static Map<String,Object> previewSnapshotDefinition(String body) {
+        Map<String,Object> value = previewSnapshotSummary();
+        value.remove('Status');
+        value.put('Body', body);
+        return value;
+    }
+
+    private static String insertVerifiedPreviewSnapshot(String label, String body) {
+        String orgId = UserInfo.getOrganizationId();
+        List<Metadata_Evidence_Control__c> evidenceControls = [
+            SELECT Id FROM Metadata_Evidence_Control__c WHERE Org_Id__c = :orgId
+        ];
+        if (evidenceControls.isEmpty()) {
+            insert new Metadata_Evidence_Control__c(
+                Org_Id__c = orgId,
+                Enabled__c = false,
+                Paused__c = true,
+                Storage_Reserve_KB__c = 1024,
+                Reserved_KB__c = 0
+            );
+        }
+
+        List<Metadata_Snapshot_Control__c> controls = [
+            SELECT Id, Fence__c FROM Metadata_Snapshot_Control__c WHERE Org_Id__c = :orgId
+        ];
+        Metadata_Snapshot_Control__c control;
+        if (controls.isEmpty()) {
+            control = new Metadata_Snapshot_Control__c(
+                Org_Id__c = orgId,
+                Policy_Version__c = 'unit-preview-only',
+                Policy__c = JSON.serialize(previewSnapshotPolicy()),
+                Heartbeat_Timeout_Seconds__c = 600,
+                Queue_Timeout_Seconds__c = 3600,
+                Storage_Reserve_KB__c = 1024
+            );
+            insert control;
+        } else {
+            control = controls[0];
+        }
+
+        MetadataSnapshotLifecycle.State state = new MetadataSnapshotLifecycle.State();
+        state.policyJson = JSON.serialize(previewSnapshotPolicy());
+        state.label = label;
+        state.sourceCount = 1;
+        state.included = 1;
+        state.counts = new Map<String,Integer>{'ApexClass' => 1, 'Flow' => 0, 'CustomField' => 0};
+
+        MetadataEvidenceModel.Identity identity = MetadataEvidenceModel.normalize(
+            orgId,
+            'ApexClass',
+            previewSnapshotSummary(),
+            previewSnapshotDefinition(body),
+            null
+        );
+        identity.key = MetadataSnapshotCodec.identityKey(identity);
+        Map<String,Object> item = new Map<String,Object>{
+            'identity' => JSON.deserializeUntyped(JSON.serialize(identity)),
+            'definitionDigest' => MetadataSnapshotCodec.digest(previewSnapshotDefinition(body)),
+            'summaryDigest' => MetadataSnapshotCodec.digest(previewSnapshotSummary()),
+            'checksum' => MetadataSnapshotCodec.definitionHash('ApexClass', previewSnapshotSummary(), previewSnapshotDefinition(body)),
+            'excerpt' => MetadataSnapshotCodec.excerpt('ApexClass', previewSnapshotDefinition(body))
+        };
+        item.put('entryDigest', MetadataSnapshotCodec.digest(item));
+
+        Map<String,Object> manifest = new Map<String,Object>{
+            'format' => MetadataSnapshotCodec.VERSION,
+            'policy' => state.policy(),
+            'counts' => state.counts,
+            'principal' => UserInfo.getUserId(),
+            'orgId' => orgId,
+            'sourceApiVersion' => MetadataToolingApiClient.sourceApiVersion(),
+            'identityVersion' => 'snapshot-identity-v1',
+            'checksumVersion' => 'snapshot-definition-sha256-v1',
+            'canonicalizationVersion' => 'snapshot-json-v1',
+            'excerptCharacters' => 512
+        };
+        Map<String,Object> content = new Map<String,Object>{
+            'Inventory' => new Map<String,Object>{'kind' => 'ApexClass', 'summary' => previewSnapshotSummary()},
+            'Items' => item,
+            'Revalidation' => new Map<String,Object>{
+                'sourceId' => '01p000000000001AAA',
+                'definitionDigest' => MetadataSnapshotCodec.digest(previewSnapshotDefinition(body)),
+                'summaryDigest' => MetadataSnapshotCodec.digest(previewSnapshotSummary())
+            },
+            'Manifest' => manifest,
+            'Coverage' => new Map<String,Object>{
+                'status' => 'Complete',
+                'excluded' => new List<Object>(),
+                'negativeClaimsAllowed' => false
+            }
+        };
+
+        Metadata_Snapshot_Run__c run = new Metadata_Snapshot_Run__c(
+            Run_Key__c = EncodingUtil.convertToHex(Crypto.generateAesKey(256)),
+            Org_Id__c = orgId,
+            Control__c = control.Id,
+            Status__c = 'Queued',
+            Stage__c = 'PUBLISH',
+            Job_Id__c = PREVIEW_SNAPSHOT_CALLBACK,
+            Worker_Token__c = PREVIEW_SNAPSHOT_TOKEN,
+            Fence__c = control.Fence__c == null ? 1 : control.Fence__c + 1,
+            Requested_By__c = UserInfo.getUserId(),
+            Principal_Id__c = UserInfo.getUserId(),
+            Started_At__c = System.now(),
+            Heartbeat_At__c = System.now(),
+            Policy_Digest__c = MetadataSnapshotCodec.digest(state.policy()),
+            Cleanup_State__c = 'NotNeeded'
+        );
+        List<Metadata_Snapshot_Part__c> parts = new List<Metadata_Snapshot_Part__c>();
+        MetadataSnapshotLifecycle.writing = true;
+        try {
+            insert run;
+            for (String kind : new List<String>{'Inventory', 'Items', 'Revalidation', 'Manifest', 'Coverage'}) {
+                String payload = MetadataSnapshotCodec.pack(new List<Object>{content.get(kind)}, 59998)[0];
+                parts.add(new Metadata_Snapshot_Part__c(
+                    Run__c = run.Id,
+                    Org_Id__c = orgId,
+                    Part_Kind__c = kind,
+                    Sequence__c = 0,
+                    Part_Key__c = MetadataSnapshotCodec.digest(
+                        new List<Object>{MetadataSnapshotCodec.VERSION, orgId, 'Run', run.Run_Key__c, kind, 0}
+                    ),
+                    Payload__c = payload,
+                    Payload_Digest__c = MetadataEvidenceModel.digest(payload),
+                    Entry_Count__c = 1,
+                    Payload_Characters__c = payload.length(),
+                    Payload_Bytes__c = Blob.valueOf(payload).size(),
+                    Format_Version__c = MetadataSnapshotCodec.VERSION
+                ));
+            }
+            insert parts;
+            state.rowsUsed = parts.size() + 1;
+            run.Continuation__c = JSON.serialize(state);
+            run.Inserted_Rows__c = state.rowsUsed;
+            run.Source_Count__c = state.sourceCount;
+            run.Status__c = 'Verifying';
+            run.Part_Count__c = parts.size();
+            run.Content_Root__c = MetadataSnapshotCodec.root(parts);
+            run.Manifest_Digest__c = MetadataSnapshotCodec.digest(manifest);
+            run.Inventory_Root__c = MetadataSnapshotCodec.digest(new Map<String,Object>{
+                '01p000000000001AAA' => MetadataSnapshotCodec.digest(previewSnapshotSummary())
+            });
+            run.Definition_Root__c = MetadataSnapshotCodec.digest(new Map<String,Object>{
+                '01p000000000001AAA' => MetadataSnapshotCodec.digest(previewSnapshotDefinition(body))
+            });
+            update run;
+            control.Active_Run__c = run.Id;
+            control.Fence__c = run.Fence__c;
+            control.Enabled__c = true;
+            control.Paused__c = false;
+            control.Reserved_KB__c = (96 - state.rowsUsed) * 2;
+            update control;
+        } finally {
+            MetadataSnapshotLifecycle.writing = false;
+        }
+        MetadataSnapshotLifecycle.execute(
+            run.Id,
+            'PUBLISH',
+            PREVIEW_SNAPSHOT_CALLBACK.substring(0, 15),
+            PREVIEW_SNAPSHOT_TOKEN,
+            new Metadata_Snapshot_Part__c(Sequence__c = 0)
+        );
+        return [SELECT Snapshot_Key__c FROM Metadata_Snapshot__c WHERE Capture_Run__c = :run.Id].Snapshot_Key__c;
+    }
+
+    @IsTest
+    static void analyzeImpactPreviewDoesNotSaveOrPinEvidence() {
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            Integer assessmentsBefore = [SELECT COUNT() FROM Impact_Assessment__c];
+            Integer referencesBefore = [SELECT COUNT() FROM Metadata_Evidence_Reference__c];
+            Test.startTest();
+            String payload = AiMetadataCopilotController.analyzeImpactPreview(
+                'Account.CustomerPriority__c', 'FieldUsage', null, null, null
+            );
+            System.assertEquals(0, Limits.getDmlStatements());
+            Test.stopTest();
+
+            AiMetadataCopilotModels.ImpactAnalysisResponse response =
+                (AiMetadataCopilotModels.ImpactAnalysisResponse)JSON.deserialize(
+                    payload, AiMetadataCopilotModels.ImpactAnalysisResponse.class
+                );
+            System.assertNotEquals(null, response.summary);
+            System.assertNotEquals(null, response.impactedComponents);
+            System.assertEquals(null, response.assessmentId);
+            System.assert(response.rollbackChecklist.contains('Keep a recent metadata snapshot before deployment.'));
+            System.assertEquals(assessmentsBefore, [SELECT COUNT() FROM Impact_Assessment__c]);
+            System.assertEquals(referencesBefore, [SELECT COUNT() FROM Metadata_Evidence_Reference__c]);
+        }
+    }
+
+    @IsTest
+    static void securityAuditPreviewIsReadOnlyAndStatesFieldPermissionLimits() {
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            Integer runsBefore = [SELECT COUNT() FROM Security_Audit_Run__c];
+            Integer findingsBefore = [SELECT COUNT() FROM Security_Finding__c];
+            Test.startTest();
+            String payload = AiMetadataCopilotController.runSecurityAuditPreview('Account.CustomerPriority__c');
+            System.assertEquals(0, Limits.getDmlStatements());
+            Test.stopTest();
+
+            AiMetadataCopilotModels.SecurityAuditResponse response =
+                (AiMetadataCopilotModels.SecurityAuditResponse)JSON.deserialize(
+                    payload, AiMetadataCopilotModels.SecurityAuditResponse.class
+                );
+            System.assertNotEquals(null, response.summary);
+            System.assertEquals(null, response.runKey);
+            System.assert(response.explanation.contains('FieldPermissions alone do not prove effective access or compliance.'));
+            System.assertEquals(runsBefore, [SELECT COUNT() FROM Security_Audit_Run__c]);
+            System.assertEquals(findingsBefore, [SELECT COUNT() FROM Security_Finding__c]);
+        }
+    }
+
+    @IsTest
+    static void optimizationPreviewIsReadOnlyAndKeepsCoverageUnknown() {
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            Test.setMock(HttpCalloutMock.class, new ToolingApiMock());
+            Integer findingsBefore = [SELECT COUNT() FROM Optimization_Finding__c];
+            Test.startTest();
+            String payload = AiMetadataCopilotController.runOptimizationPreview();
+            System.assertEquals(0, Limits.getDmlStatements());
+            Test.stopTest();
+
+            AiMetadataCopilotModels.OptimizationScanResponse response =
+                (AiMetadataCopilotModels.OptimizationScanResponse)JSON.deserialize(
+                    payload, AiMetadataCopilotModels.OptimizationScanResponse.class
+                );
+            System.assertNotEquals(null, response.summary);
+            System.assert(!response.findings.isEmpty());
+            System.assert(response.explanation.contains('Unused candidates are unavailable until relevant verified coverage exists.'));
+            System.assertEquals(0, response.persistenceWarnings.size());
+            System.assertEquals(findingsBefore, [SELECT COUNT() FROM Optimization_Finding__c]);
+        }
+    }
+
+    @IsTest
+    static void unauthorizedPreviewEndpointsRejectBeforeDml() {
+        User unauthorized = new User(
+            LastName = 'MetadataPreviewNoViewer',
+            Alias = 'noview',
+            Email = 'no-viewer@example.invalid',
+            Username = EncodingUtil.convertToHex(Crypto.generateAesKey(128)) + '@no-viewer.example.invalid',
+            ProfileId = [SELECT ProfileId FROM User WHERE Id = :UserInfo.getUserId()].ProfileId,
+            TimeZoneSidKey = 'Asia/Kolkata',
+            LocaleSidKey = 'en_US',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US'
+        );
+        insert unauthorized;
+
+        System.runAs(unauthorized) {
+            Integer rejected = 0;
+            Test.startTest();
+            try {
+                AiMetadataCopilotController.analyzeImpactPreview('Account.CustomerPriority__c', 'FieldUsage', null, null, null);
+            } catch (MetadataEvidenceAuthorization.AccessException expected) { rejected++; }
+            try {
+                AiMetadataCopilotController.runSecurityAuditPreview('Account.CustomerPriority__c');
+            } catch (MetadataEvidenceAuthorization.AccessException expected) { rejected++; }
+            try {
+                AiMetadataCopilotController.runOptimizationPreview();
+            } catch (MetadataEvidenceAuthorization.AccessException expected) { rejected++; }
+            try {
+                AiMetadataCopilotController.compareSnapshotsPreview('baseline', 'target');
+            } catch (MetadataEvidenceAuthorization.AccessException expected) { rejected++; }
+            System.assertEquals(0, Limits.getDmlStatements());
+            Test.stopTest();
+            System.assertEquals(4, rejected);
+        }
+    }
+
+    @IsTest
+    static void compareSnapshotsPreviewRequiresSnapshotViewerAssignment() {
+        System.runAs(MetadataCopilotTestDataFactory.evidenceViewer()) {
+            Boolean rejected = false;
+            Test.startTest();
+            try {
+                AiMetadataCopilotController.compareSnapshotsPreview('baseline', 'target');
+            } catch (MetadataEvidenceAuthorization.AccessException expected) {
+                rejected = expected.getMessage() == 'SNAPSHOT_VIEWER_REQUIRED';
+            }
+            System.assertEquals(0, Limits.getDmlStatements());
+            Test.stopTest();
+            System.assert(rejected, 'Snapshot comparison requires the explicit Snapshot Viewer permission set.');
+        }
+    }
+
     @IsTest
     static void searchMetadataReturnsGroundedFieldUsage() {
         Test.startTest();
@@ -635,6 +943,54 @@ private class AiMetadataCopilotControllerTest {
     }
 
     @IsTest
+    static void compareSnapshotsPreviewCalculatesWithoutSavingAssessmentOrFindings() {
+        User viewer = MetadataCopilotTestDataFactory.evidenceViewer();
+        List<PermissionSetAssignment> setupAssignments = new List<PermissionSetAssignment>{
+            new PermissionSetAssignment(
+                AssigneeId = viewer.Id,
+                PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'AI_Metadata_Snapshot_Viewer'].Id
+            ),
+            new PermissionSetAssignment(
+                AssigneeId = viewer.Id,
+                PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'AI_Metadata_Copilot_Admin'].Id
+            )
+        };
+        insert setupAssignments;
+        String baselineKey;
+        String targetKey;
+        System.runAs(viewer) {
+            baselineKey = insertVerifiedPreviewSnapshot('Preview baseline', 'class body one');
+            targetKey = insertVerifiedPreviewSnapshot('Preview target', 'class body two');
+        }
+        delete setupAssignments[1];
+
+        System.runAs(viewer) {
+            Test.setMock(HttpCalloutMock.class, new PreviewSnapshotSourceMock('class body two'));
+            Integer assessmentsBefore = [SELECT COUNT() FROM Deployment_Assessment__c];
+            Integer findingsBefore = [SELECT COUNT() FROM Deployment_Finding__c];
+
+            Test.startTest();
+            String payload = AiMetadataCopilotController.compareSnapshotsPreview(baselineKey, targetKey);
+            System.assertEquals(0, Limits.getDmlStatements());
+            Test.stopTest();
+
+            AiMetadataCopilotModels.DeploymentCompareResponse response =
+                (AiMetadataCopilotModels.DeploymentCompareResponse)JSON.deserialize(
+                    payload, AiMetadataCopilotModels.DeploymentCompareResponse.class
+                );
+            System.assertEquals(true, response.comparisonReady);
+            System.assertEquals('Available', response.comparisonStatus);
+            System.assertEquals('Assessed', response.readinessStatus);
+            System.assertEquals(1, response.changedCount);
+            System.assertEquals(null, response.assessmentKey);
+            System.assertEquals(false, response.assessmentSaved);
+            System.assert(response.explanation.contains('Read-only preview; no assessment or findings were saved.'));
+            System.assertEquals(assessmentsBefore, [SELECT COUNT() FROM Deployment_Assessment__c]);
+            System.assertEquals(findingsBefore, [SELECT COUNT() FROM Deployment_Finding__c]);
+        }
+    }
+
+    @IsTest
     static void deploymentWorkspaceListsCompletedSnapshots() {
         Test.startTest();
         AiMetadataCopilotModels.DeploymentWorkspaceState state =
@@ -864,6 +1220,43 @@ private class AiMetadataCopilotControllerTest {
                     }
                 }
             });
+        }
+    }
+
+    private class PreviewSnapshotSourceMock implements HttpCalloutMock {
+        private String targetBody;
+        PreviewSnapshotSourceMock(String targetBody) { this.targetBody = targetBody; }
+
+        public HttpResponse respond(HttpRequest request) {
+            HttpResponse response = new HttpResponse();
+            response.setStatusCode(200);
+            response.setHeader('Content-Type', 'application/json');
+            String endpoint = EncodingUtil.urlDecode(request.getEndpoint(), 'UTF-8');
+            if (endpoint.endsWith('/userinfo')) {
+                response.setBody(JSON.serialize(new Map<String,Object>{
+                    'user_id' => UserInfo.getUserId(),
+                    'organization_id' => UserInfo.getOrganizationId()
+                }));
+                return response;
+            }
+            if (endpoint.contains('/describe')) {
+                String kind = endpoint.substringBefore('/describe').substringAfterLast('/');
+                response.setBody(JSON.serialize(new Map<String,Object>{'name' => kind, 'queryable' => true}));
+                return response;
+            }
+
+            List<Object> records = new List<Object>();
+            if (endpoint.contains('FROM Organization')) {
+                records.add(new Map<String,Object>{'Id' => UserInfo.getOrganizationId()});
+            } else if (endpoint.contains('FROM UserPermissionAccess')) {
+                records.add(new Map<String,Object>{'PermissionsViewSetup' => true});
+            } else if (endpoint.contains('FROM ApexClass')) {
+                records.add(endpoint.toLowerCase().contains(' where id')
+                    ? previewSnapshotDefinition(targetBody)
+                    : previewSnapshotSummary());
+            }
+            response.setBody(JSON.serialize(new Map<String,Object>{'done' => true, 'totalSize' => records.size(), 'records' => records}));
+            return response;
         }
     }
 }

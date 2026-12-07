@@ -18,6 +18,19 @@ public with sharing class SecurityAuditOrchestrator {
     public AiMetadataCopilotModels.SecurityAuditResponse runAudit(
         AiMetadataCopilotModels.SecurityAuditRequest request
     ) {
+        return runAudit(request, true);
+    }
+
+    public AiMetadataCopilotModels.SecurityAuditResponse runAuditPreview(
+        AiMetadataCopilotModels.SecurityAuditRequest request
+    ) {
+        return runAudit(request, false);
+    }
+
+    private AiMetadataCopilotModels.SecurityAuditResponse runAudit(
+        AiMetadataCopilotModels.SecurityAuditRequest request,
+        Boolean persistResults
+    ) {
         request = normalizeRequestScope(request);
         List<SensitiveDataClassificationService.SensitiveTarget> targets =
             classificationService.getSensitiveTargets(request.objectApiName, request.fieldApiName);
@@ -53,11 +66,11 @@ public with sharing class SecurityAuditOrchestrator {
         normalizeFindingScopes(findings);
 
         String runKey = 'SecurityAudit:' + String.valueOf(System.now().getTime());
-        persistAudit(runKey, request, findings);
+        if (persistResults) persistAudit(runKey, request, findings);
 
         AiMetadataCopilotModels.SecurityAuditResponse response =
             new AiMetadataCopilotModels.SecurityAuditResponse();
-        response.runKey = runKey;
+        response.runKey = persistResults ? runKey : null;
         response.findings = findings;
         response.score = responseFormatter.toScore(findings.size(), 12, 100);
         response.severity = responseFormatter.severityFromScore(response.score);
@@ -71,6 +84,7 @@ public with sharing class SecurityAuditOrchestrator {
             'Prefer permission sets over broad profile exposure where possible.',
             'Validate that PHI-related fields are only visible to approved personas.'
         };
+        if (!persistResults) response.explanation += ' Read-only preview; no audit records were saved.';
         return response;
     }
 

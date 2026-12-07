@@ -84,6 +84,13 @@
     margin: 0;
 }
 
+.preview-indicator {
+    color: #53666d;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.015em;
+}
+
 .feature-guide {
     align-items: center;
     background: #eef8f8;
@@ -683,6 +690,9 @@
 .reference-help { font-size: .85rem; color: #425e72; }
 .reference-help > summary { cursor: pointer; padding: .25rem 0; }
 .reference-help .feature-guide { margin-top: .6rem; }
+.impact-guidance { display: grid; gap: .45rem; margin: .75rem 0; padding: .8rem 1rem; border: 1px solid var(--workspace-line); border-radius: .4rem; background: #f8fafb; }
+.impact-guidance h3 { margin: .3rem 0 0; color: #425466; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.impact-guidance ul { margin: 0; padding-left: 1.2rem; }
 @media (max-width: 760px) {
     .header { flex-direction: row; align-items: flex-start; gap: .6rem; }
     .header-brand { gap: .5rem; }

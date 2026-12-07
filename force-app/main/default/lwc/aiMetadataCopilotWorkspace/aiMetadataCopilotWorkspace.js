@@ -3,7 +3,7 @@ import isMetadataAdmin from '@salesforce/customPermission/Metadata_Copilot_Admin
 import getEvidenceStatus from '@salesforce/apex/AiMetadataCopilotController.getEvidenceStatus';
 import getEvidenceHistory from '@salesforce/apex/AiMetadataCopilotController.getEvidenceHistory';
 import searchMetadataSelected from '@salesforce/apex/AiMetadataCopilotController.searchMetadataSelected';
-import analyzeImpactSelected from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactSelected';
+import analyzeImpactPreview from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactPreview';
 import { readSelectionResult } from 'c/metadataSelectionWire';
 import cancelRefreshPreparation from '@salesforce/apex/AiMetadataCopilotController.cancelRefreshPreparation';
 import refreshMetadataIndex from '@salesforce/apex/AiMetadataCopilotController.refreshMetadataIndex';
@@ -11,17 +11,14 @@ import searchMetadata from '@salesforce/apex/AiMetadataCopilotController.searchM
 import searchMetadataDirect from '@salesforce/apex/AiMetadataCopilotController.searchMetadataDirect';
 import searchMetadataDirectFiltered from '@salesforce/apex/AiMetadataCopilotController.searchMetadataDirectFiltered';
 import getEvidenceSearchPage from '@salesforce/apex/AiMetadataCopilotController.getEvidenceSearchPage';
-import analyzeImpact from '@salesforce/apex/AiMetadataCopilotController.analyzeImpact';
-import analyzeImpactDirect from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactDirect';
 import getDependencyGraph from '@salesforce/apex/AiMetadataCopilotController.getDependencyGraph';
-import runSecurityAudit from '@salesforce/apex/AiMetadataCopilotController.runSecurityAudit';
-import runSecurityAuditDirect from '@salesforce/apex/AiMetadataCopilotController.runSecurityAuditDirect';
-import compareEnvironments from '@salesforce/apex/AiMetadataCopilotController.compareEnvironments';
+import runSecurityAuditPreview from '@salesforce/apex/AiMetadataCopilotController.runSecurityAuditPreview';
+import compareSnapshotsPreview from '@salesforce/apex/AiMetadataCopilotController.compareSnapshotsPreview';
 import getDeploymentWorkspaceState from '@salesforce/apex/AiMetadataCopilotController.getDeploymentWorkspaceState';
 import requestDeploymentCaptureV1 from '@salesforce/apex/AiMetadataCopilotController.requestDeploymentCaptureV1';
 import getDeploymentCaptureStatusV1 from '@salesforce/apex/AiMetadataCopilotController.getDeploymentCaptureStatusV1';
 import restartDeploymentCaptureV1 from '@salesforce/apex/AiMetadataCopilotController.restartDeploymentCaptureV1';
-import runOptimizationScan from '@salesforce/apex/AiMetadataCopilotController.runOptimizationScan';
+import runOptimizationPreview from '@salesforce/apex/AiMetadataCopilotController.runOptimizationPreview';
 import checkHealth from '@salesforce/apex/AiMetadataCopilotController.checkHealth';
 
 export default class AiMetadataCopilotWorkspace extends LightningElement {
@@ -210,6 +207,13 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
 
     get hasImpactGraph() {
         return Boolean(this.impactGraph && this.impactGraph.nodes && this.impactGraph.nodes.length > 0);
+    }
+
+    get hasImpactGuidance() {
+        const response = this.impactResponse;
+        return Boolean(response && (
+            response.deploymentCautions?.length || response.rollbackChecklist?.length || response.regressionTestAreas?.length
+        ));
     }
 
     get graphLevels() {
@@ -645,24 +649,35 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
     async handleImpact() {
         await this.runOp(async () => {
             this.syncCurrentInputs();
+            let parameters;
             if (this.isImpactSimple || this.isImpactPicker) {
                 const queryText = this.isImpactPicker ? this.impactTarget?.qualifiedName : (this.impactQueryText ? this.impactQueryText.trim() : '');
                 const queryType = this.isImpactPicker ? (this.impactTarget?.kind === 'Object' ? 'ObjectUsage' : 'FieldUsage') : this.impactQueryType;
                 if (!queryText) {
                     throw new Error('Enter a field or object API name.');
                 }
-                this.impactResponse = this.isImpactPicker
-                    ? readSelectionResult(await analyzeImpactSelected({ queryText, queryType, expectedGenerationId: this.impactTarget.generationId, expectedIdentityKey: this.impactTarget.key }))
-                    : await analyzeImpactDirect({ queryText, queryType });
+                const selection = this.isImpactPicker ? this.impactTarget : null;
+                parameters = {
+                    queryText,
+                    queryType,
+                    userPrompt: null,
+                    expectedGenerationId: selection?.generationId || null,
+                    expectedIdentityKey: selection?.key || null
+                };
             } else {
                 const userPrompt = this.impactPrompt ? this.impactPrompt.trim() : '';
                 if (!userPrompt) {
                     throw new Error('Enter an impact question.');
                 }
-                this.impactResponse = await analyzeImpact({
-                    request: { userPrompt }
-                });
+                parameters = {
+                    queryText: null,
+                    queryType: null,
+                    userPrompt,
+                    expectedGenerationId: null,
+                    expectedIdentityKey: null
+                };
             }
+            this.impactResponse = this.toReadOnlyPreview(await analyzeImpactPreview(parameters));
             this.selectedGraphNode = this.impactGraph && this.impactGraph.nodes
                 ? this.impactGraph.nodes.find((node) => node.depth === 0)
                 : null;
@@ -673,6 +688,20 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
                 this.template.querySelector('[data-picker="impact"]')?.resetSelection();
             }
         });
+    }
+
+    toReadOnlyPreview(serializedResponse) {
+        const response = typeof serializedResponse === 'string'
+            ? JSON.parse(serializedResponse)
+            : serializedResponse;
+        if (!response || typeof response !== 'object' || Array.isArray(response)) {
+            throw new Error('The preview endpoint returned an invalid response.');
+        }
+        return {
+            ...response,
+            readOnlyPreview: true,
+            previewNotice: 'Read-only preview - 0 records saved'
+        };
     }
 
     async handleGraphNodeClick(event) {
@@ -735,7 +764,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
             if (!userPrompt) {
                 throw new Error('Enter a security question or field name.');
             }
-            this.securityResponse = await runSecurityAuditDirect({ userPrompt });
+            this.securityResponse = this.toReadOnlyPreview(await runSecurityAuditPreview({ promptText: userPrompt }));
         }, () => { this.securityResponse = null; });
     }
 
@@ -744,14 +773,10 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
             if (!this.selectedBaselineKey || !this.selectedTargetKey) {
                 throw new Error('Choose a baseline and a current snapshot before comparing.');
             }
-            this.deploymentResponse = await compareEnvironments({
-                request: {
-                    sourceEnvironment: this.baselineLabel,
-                    targetEnvironment: this.currentSnapshotLabel,
-                    sourceSnapshotKey: this.selectedBaselineKey,
-                    targetSnapshotKey: this.selectedTargetKey
-                }
-            });
+            this.deploymentResponse = this.toReadOnlyPreview(await compareSnapshotsPreview({
+                baselineSnapshotId: this.selectedBaselineKey,
+                targetSnapshotId: this.selectedTargetKey
+            }));
         }, () => { this.deploymentResponse = null; });
     }
 
@@ -851,9 +876,10 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
             this.deploymentResponse = null;
         } else if (intent?.mode === 'current' && this.selectedBaselineKey === intent.baseline) {
             this.selectedTargetKey = response.snapshot.snapshotKey;
-            const comparison = await compareEnvironments({ request: {
-                sourceSnapshotKey: intent.baseline, targetSnapshotKey: response.snapshot.snapshotKey
-            } });
+            const comparison = this.toReadOnlyPreview(await compareSnapshotsPreview({
+                baselineSnapshotId: intent.baseline,
+                targetSnapshotId: response.snapshot.snapshotKey
+            }));
             if (id === this.captureRequestId && this.selectedBaselineKey === intent.baseline && this.activeTab === 'deployment') this.deploymentResponse = comparison;
         }
     }
@@ -868,7 +894,7 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
 
     async handleOptimization() {
         await this.runOp(async () => {
-            this.optimizationResponse = await runOptimizationScan({ request: { scanType: 'Full' } });
+            this.optimizationResponse = this.toReadOnlyPreview(await runOptimizationPreview());
         }, () => { this.optimizationResponse = null; });
     }
 

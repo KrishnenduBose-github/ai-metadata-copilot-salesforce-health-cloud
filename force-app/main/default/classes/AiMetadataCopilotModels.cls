@@ -57,6 +57,7 @@ public with sharing class AiMetadataCopilotModels {
         @AuraEnabled public String explanation;
         @AuraEnabled public Decimal score;
         @AuraEnabled public List<String> deploymentCautions;
+        @AuraEnabled public List<String> rollbackChecklist;
         @AuraEnabled public List<String> regressionTestAreas;
         @AuraEnabled public List<MatchedComponent> impactedComponents;
         @AuraEnabled public Id assessmentId;

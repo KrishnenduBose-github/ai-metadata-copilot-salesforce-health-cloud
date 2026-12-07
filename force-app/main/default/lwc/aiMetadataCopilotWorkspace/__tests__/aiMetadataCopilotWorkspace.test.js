@@ -11,18 +11,22 @@ import deployment from '@salesforce/apex/AiMetadataCopilotController.getDeployme
 import capture from '@salesforce/apex/AiMetadataCopilotController.requestDeploymentCaptureV1';
 import captureStatus from '@salesforce/apex/AiMetadataCopilotController.getDeploymentCaptureStatusV1';
 import restartCapture from '@salesforce/apex/AiMetadataCopilotController.restartDeploymentCaptureV1';
-import compare from '@salesforce/apex/AiMetadataCopilotController.compareEnvironments';
+import comparePreview from '@salesforce/apex/AiMetadataCopilotController.compareSnapshotsPreview';
 jest.mock('@salesforce/apex/AiMetadataCopilotController.requestDeploymentCaptureV1', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.getDeploymentCaptureStatusV1', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.restartDeploymentCaptureV1', () => ({ default: jest.fn() }), { virtual: true });
 import nextPage from '@salesforce/apex/AiMetadataCopilotController.getEvidenceSearchPage';
 import selectedSearch from '@salesforce/apex/AiMetadataCopilotController.searchMetadataSelected';
 import impact from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactSelected';
-import analyzeImpactDirect from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactDirect';
-import runSecurityAuditDirect from '@salesforce/apex/AiMetadataCopilotController.runSecurityAuditDirect';
-import runOptimizationScan from '@salesforce/apex/AiMetadataCopilotController.runOptimizationScan';
+import analyzeImpactPreview from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactPreview';
+import runSecurityAuditPreview from '@salesforce/apex/AiMetadataCopilotController.runSecurityAuditPreview';
+import runOptimizationPreview from '@salesforce/apex/AiMetadataCopilotController.runOptimizationPreview';
 jest.mock('@salesforce/apex/AiMetadataCopilotController.searchMetadataSelected', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.analyzeImpactSelected', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/AiMetadataCopilotController.analyzeImpactPreview', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/AiMetadataCopilotController.runSecurityAuditPreview', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/AiMetadataCopilotController.compareSnapshotsPreview', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/AiMetadataCopilotController.runOptimizationPreview', () => ({ default: jest.fn() }), { virtual: true });
 import refresh from '@salesforce/apex/AiMetadataCopilotController.refreshMetadataIndex';
 import targets from '@salesforce/apex/MetadataNavigatorController.getMetadataTargets';
 jest.mock('@salesforce/apex/MetadataNavigatorController.getMetadataTargets', () => ({ default: jest.fn() }), { virtual: true });
@@ -32,15 +36,11 @@ jest.mock('@salesforce/apex/AiMetadataCopilotController.searchMetadata', () => (
 jest.mock('@salesforce/apex/AiMetadataCopilotController.searchMetadataDirect', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.searchMetadataDirectFiltered', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.analyzeImpact', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/AiMetadataCopilotController.analyzeImpactDirect', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.getDependencyGraph', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.runSecurityAudit', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/AiMetadataCopilotController.runSecurityAuditDirect', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/AiMetadataCopilotController.compareEnvironments', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.getDeploymentWorkspaceState', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.captureDeploymentSnapshot', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.captureAndCompareDeployment', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/AiMetadataCopilotController.runOptimizationScan', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.checkHealth', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.getEvidenceSearchPage', () => ({ default: jest.fn() }), { virtual: true });
 
@@ -113,9 +113,12 @@ it('keeps each AI insight hidden until results arrive and places it before that 
         sourceTypeCounts: [],
         usageTypeCounts: []
     });
-    analyzeImpactDirect.mockResolvedValue({
+    analyzeImpactPreview.mockResolvedValue(JSON.stringify({
         severity: 'Medium',
         summary: 'Impact result',
+        deploymentCautions: ['Review dynamic reference coverage.'],
+        rollbackChecklist: ['Keep a recent metadata snapshot before deployment.'],
+        regressionTestAreas: ['Account automation'],
         impactedComponents: [{ metadataType: 'ApexClass', metadataName: 'SampleClass' }],
         dependencyGraph: {
             rootKey: 'Account.Sample__c',
@@ -125,9 +128,9 @@ it('keeps each AI insight hidden until results arrive and places it before that 
             directDependencyCount: 0,
             transitiveDependencyCount: 0
         }
-    });
-    runSecurityAuditDirect.mockResolvedValue({ severity: 'Low', summary: 'Security result', findings: [{ summary: 'Sample access finding' }] });
-    runOptimizationScan.mockResolvedValue({ severity: 'Low', summary: 'Optimization result', findings: [{ metadataKey: 'ApexClass:SampleClass', findingType: 'Review', severity: 'Low', summary: 'Sample finding' }] });
+    }));
+    runSecurityAuditPreview.mockResolvedValue(JSON.stringify({ severity: 'Low', summary: 'Security result', findings: [{ summary: 'Sample access finding' }] }));
+    runOptimizationPreview.mockResolvedValue(JSON.stringify({ severity: 'Low', summary: 'Optimization result', findings: [{ metadataKey: 'ApexClass:SampleClass', findingType: 'Review', severity: 'Low', summary: 'Sample finding' }] }));
 
     const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
     document.body.appendChild(element);
@@ -150,6 +153,13 @@ it('keeps each AI insight hidden until results arrive and places it before that 
     impactTab.querySelector('[data-action="analyze"]').click();
     await settle();
     expectInsightAboveSummary(element, 'Impact', 'Impact result');
+    expect(analyzeImpactPreview).toHaveBeenCalledWith({
+        queryText: 'Account.Sample__c', queryType: 'FieldUsage', userPrompt: null,
+        expectedGenerationId: null, expectedIdentityKey: null
+    });
+    expect(element.shadowRoot.textContent).toContain('Read-only preview - 0 records saved');
+    expect(element.shadowRoot.textContent).toContain('Keep a recent metadata snapshot before deployment.');
+    expect(element.shadowRoot.textContent).toContain('Account automation');
 
     const securityTab = await activateTab(element, 'security');
     expectInsightHidden(element, 'Security');
@@ -157,12 +167,15 @@ it('keeps each AI insight hidden until results arrive and places it before that 
     [...securityTab.querySelectorAll('lightning-button')].find(item => item.label === 'Audit').click();
     await settle();
     expectInsightAboveSummary(element, 'Security', 'Security result');
+    expect(runSecurityAuditPreview).toHaveBeenCalledWith({ promptText: 'Account.Sample__c' });
 
     const optimizeTab = await activateTab(element, 'optimization');
     expectInsightHidden(element, 'Optimize');
     [...optimizeTab.querySelectorAll('lightning-button')].find(item => item.label === 'Run Scan').click();
     await settle();
     expectInsightAboveSummary(element, 'Optimize', 'Optimization result');
+    expect(runOptimizationPreview).toHaveBeenCalledTimes(1);
+    expect(element.shadowRoot.textContent).toContain('Read-only preview - 0 records saved');
 });
 
 it('loads the selected picker from tab activation without requiring event bubbling', async () => {
@@ -180,7 +193,7 @@ it('loads the selected picker from tab activation without requiring event bubbli
     expect(search).not.toHaveBeenCalled(); expect(impact).not.toHaveBeenCalled(); expect(refresh).not.toHaveBeenCalled();
 });
 
-it('hands the completed selected target to Impact without running it or using a later draft', async () => {
+it('hands the completed selected target to Impact and validates it through the preview endpoint', async () => {
     health.mockResolvedValue({});
     targets.mockImplementation(({ kind }) => Promise.resolve({ status: 'Available', generationId: 'generation-1', paused: false,
         options: kind === 'Object' ? [{ key: 'object-1', kind, label: 'Account', qualifiedName: 'Account' }]
@@ -199,6 +212,14 @@ it('hands the completed selected target to Impact without running it or using a 
     [...element.shadowRoot.querySelectorAll('lightning-button')].find(item => item.label === 'Explore impact for this target').click(); await settle();
     expect(element.shadowRoot.querySelector('c-metadata-target-picker').value).toEqual(target);
     expect(impact).not.toHaveBeenCalled();
+    expect(analyzeImpactPreview).not.toHaveBeenCalled();
+    element.shadowRoot.querySelector('[data-tab="impact"]').click(); await settle();
+    const analyzeButton = [...element.shadowRoot.querySelectorAll('lightning-button')].find(item => item.label === 'Analyze');
+    analyzeButton.click(); await settle();
+    expect(analyzeImpactPreview).toHaveBeenCalledWith({
+        queryText: target.qualifiedName, queryType: 'FieldUsage', userPrompt: null,
+        expectedGenerationId: 'generation-1', expectedIdentityKey: 'field-1'
+    });
 });
 
 it('keeps failed health checks unknown instead of inventing zero counts', async () => {
@@ -324,14 +345,14 @@ it('shows queued capture as pending and only selects a verified saved baseline',
     const element = await deployWorkspace();
     deployButton(element, '1. Capture baseline').click(); await settle();
     expect(element.shadowRoot.textContent).toContain('Snapshot queued.');
-    expect(compare).not.toHaveBeenCalled();
+    expect(comparePreview).not.toHaveBeenCalled();
     const snapshot = { snapshotKey: 'snapshot-1', label: 'Baseline', verified: true };
     deployment.mockResolvedValue({ snapshotStorageReady: true, snapshots: [snapshot] });
     captureStatus.mockResolvedValue({ runId: 'run-1', state: 'Completed', saved: true, verified: true, snapshot, message: 'Verified snapshot saved.' });
     jest.advanceTimersByTime(2000); await settle(); await settle();
     expect(captureStatus).toHaveBeenCalledWith({ runId: 'run-1' });
     expect([...element.shadowRoot.querySelectorAll('lightning-combobox')].find(box => box.label === 'Baseline snapshot').value).toBe('snapshot-1');
-    expect(compare).not.toHaveBeenCalled();
+    expect(comparePreview).not.toHaveBeenCalled();
 });
 
 it('stops capture polling on navigation and disconnect', async () => {
@@ -357,7 +378,7 @@ it('does not compare a capture after its baseline selection changes', async () =
         .dispatchEvent(new CustomEvent('change', { detail: { value: 'baseline-b' } }));
     captureStatus.mockResolvedValue({ runId: 'run-3', state: 'Completed', saved: true, verified: true, snapshot: { snapshotKey: 'new-target' } });
     jest.advanceTimersByTime(2000); await settle(); await settle();
-    expect(compare).not.toHaveBeenCalled();
+    expect(comparePreview).not.toHaveBeenCalled();
 });
 
 it('allows an existing comparison while capture is blocked and leaves unknown readiness unscored', async () => {
@@ -367,12 +388,14 @@ it('allows an existing comparison while capture is blocked and leaves unknown re
     expect(element.shadowRoot.textContent).toContain('Insufficient storage for a new capture.');
     expect(deployButton(element, '1. Capture baseline').disabled).toBe(true);
     expect(deployButton(element, '3. Compare selected').disabled).toBe(false);
-    compare.mockResolvedValue({ comparisonReady: true, comparisonStatus: 'Available', readinessScore: null,
-        readinessStatus: 'ReadinessBlocked', coverageStatus: 'Unknown', findings: [], summary: 'Scoped comparison only.' });
+    comparePreview.mockResolvedValue(JSON.stringify({ comparisonReady: true, comparisonStatus: 'Available', readinessScore: null,
+        readinessStatus: 'ReadinessBlocked', coverageStatus: 'Unknown', findings: [], summary: 'Scoped comparison only.' }));
     deployButton(element, '3. Compare selected').click(); await settle();
+    expect(comparePreview).toHaveBeenCalledWith({ baselineSnapshotId: 'baseline', targetSnapshotId: 'target' });
     expect(element.shadowRoot.textContent).toContain('Not assessed');
     expect(element.shadowRoot.textContent).toContain('Readiness blocked');
     expect(element.shadowRoot.textContent).toContain('Comparison calculated; assessment was not saved.');
+    expect(element.shadowRoot.textContent).toContain('Read-only preview - 0 records saved');
     expect(element.shadowRoot.textContent).not.toContain('Readiness: 100');
 });
 
@@ -398,7 +421,7 @@ it('requires an explicit fresh-capture click after failure and keeps the baselin
     restartCapture.mockResolvedValue({ runId: 'fresh-run', state: 'Queued', saved: false });
     deployButton(element, 'Start fresh current capture').click(); await settle();
     expect(restartCapture).toHaveBeenCalledTimes(1);
-    expect(compare).not.toHaveBeenCalled();
+    expect(comparePreview).not.toHaveBeenCalled();
 });
 
 it('shows storage preparation, blocks duplicate refresh and keeps current metadata selection usable', async () => {

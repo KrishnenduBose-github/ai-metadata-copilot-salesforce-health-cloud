@@ -224,6 +224,113 @@ public with sharing class AiAgentActionService {
         return response;
     }
 
+    public AiMetadataCopilotModels.ImpactAnalysisResponse analyzeImpactPreview(
+        AiMetadataCopilotModels.ImpactAnalysisRequest request
+    ) {
+        MetadataEvidenceAuthorization.requireMetadataAction();
+        if (request == null) request = new AiMetadataCopilotModels.ImpactAnalysisRequest();
+        AiMetadataCopilotModels.NaturalLanguageInterpretation interpretation;
+
+        if (String.isBlank(request.queryText)) {
+            if (String.isBlank(request.userPrompt)) {
+                AiMetadataCopilotModels.ImpactAnalysisResponse empty = emptyImpactResponse('No impact analysis input provided.');
+                empty.explanation += ' Read-only preview; nothing was saved.';
+                return empty;
+            }
+            guardrailService.validateReadOnlyPrompt(request.userPrompt);
+            interpretation = new NaturalLanguageResolutionService().resolve(request.userPrompt, 'Impact');
+            if (interpretation.isAmbiguous == true) {
+                AiMetadataCopilotModels.ImpactAnalysisResponse empty = emptyImpactResponse(
+                    'More than one metadata item matched your question. Choose one of the suggested targets and try again.',
+                    interpretation
+                );
+                empty.explanation += ' Read-only preview; nothing was saved.';
+                return empty;
+            }
+            if (String.isBlank(interpretation.targetApiName)) {
+                AiMetadataCopilotModels.ImpactAnalysisResponse empty = emptyImpactResponse(interpretation.reason, interpretation);
+                empty.explanation += ' Read-only preview; nothing was saved.';
+                return empty;
+            }
+            request.queryText = interpretation.targetApiName;
+            request.queryType = interpretation.queryType;
+        } else {
+            guardrailService.validateReadOnlyPrompt(request.queryText);
+        }
+
+        if (String.isBlank(request.queryText)) {
+            AiMetadataCopilotModels.ImpactAnalysisResponse empty = emptyImpactResponse(
+                'Could not identify a metadata token for impact analysis. Use explicit API name syntax.'
+            );
+            empty.explanation += ' Read-only preview; nothing was saved.';
+            return empty;
+        }
+
+        if (String.isBlank(request.queryType)) request.queryType = 'FieldUsage';
+        MetadataSearchService.SearchFilterResult impactSearch = 'ObjectUsage' == request.queryType
+            ? searchService.searchObjectUsageDetailed(request.queryText, null, null)
+            : searchService.searchFieldUsageDetailed(request.queryText, null, null);
+        if (impactSearch.evidenceStatus != null && impactSearch.evidenceStatus != 'VerifiedEvidence') {
+            AiMetadataCopilotModels.ImpactAnalysisResponse empty = emptyImpactResponse(impactSearch.evidenceMessage, interpretation);
+            empty.deploymentCautions = new List<String>{
+                'Usage coverage is not verified; do not treat this preview as deployment or deletion approval.'
+            };
+            empty.rollbackChecklist = new RollbackChecklistService().buildChecklist(
+                new List<AiMetadataCopilotModels.DeploymentFindingRow>()
+            );
+            empty.regressionTestAreas = new List<String>{
+                'Validate affected metadata references against current verified coverage.'
+            };
+            empty.explanation += ' Read-only preview; nothing was saved.';
+            return empty;
+        }
+
+        List<MetadataSearchService.SearchResultRow> rows = impactSearch.rows;
+        MetadataImpactAnalysisService.ImpactSummaryResult summaryResult = 'ObjectUsage' == request.queryType
+            ? metadataImpactAnalysisService.previewObjectUsage(rows, request.queryText)
+            : metadataImpactAnalysisService.previewFieldUsage(rows, request.queryText);
+        List<AiMetadataCopilotModels.MatchedComponent> impactedComponents =
+            promptGroundingService.buildGroundedComponents(rows);
+
+        AiMetadataCopilotModels.ImpactAnalysisResponse response =
+            new AiMetadataCopilotModels.ImpactAnalysisResponse();
+        response.summary = summaryResult.summary;
+        response.severity = summaryResult.impactLevel;
+        response.score = responseFormatter.toScore(rows.size(), 12, 100);
+        response.explanation = rows.isEmpty()
+            ? 'No matches observed for "' + request.queryText + '"; coverage is unknown.'
+            : explainabilityService.buildSearchExplanation(impactedComponents);
+        response.explanation += ' Usage coverage remains unknown; this result does not establish deployment or deletion safety.';
+        response.impactedComponents = impactedComponents;
+        response.assessmentId = null;
+        response.deploymentCautions = explainabilityService.buildImpactRecommendations(summaryResult.impactLevel);
+        response.rollbackChecklist = new RollbackChecklistService().buildChecklist(
+            new List<AiMetadataCopilotModels.DeploymentFindingRow>()
+        );
+        response.regressionTestAreas = new RegressionTestRecommendationService().buildImpactAreas(
+            request.queryText,
+            impactedComponents
+        );
+        response.interpretation = interpretation;
+        response.dependencyGraph = new DependencyGraphService().buildForQuery(
+            request.queryText,
+            request.queryType,
+            2,
+            'Both',
+            null,
+            false
+        );
+        if (MetadataEvidenceCapture.configured()) {
+            response.severity = 'Unknown';
+            response.score = null;
+            response.explanation = 'Impact uses the same published evidence generation as Search. '
+                + 'Relevant coverage remains unknown; this is not an impact-complete or deletion-safe result.';
+            response.deploymentCautions = new List<String>{'Review dynamic and unsupported reference coverage before change.'};
+        }
+        response.explanation += ' Read-only preview; no assessment or evidence reference was saved.';
+        return response;
+    }
+
     private static AiMetadataCopilotModels.MetadataSearchResponse emptySearchResponse(String message) {
         return emptySearchResponse(message, null);
     }
@@ -295,6 +402,20 @@ public with sharing class AiAgentActionService {
         return new SecurityAuditOrchestrator().runAudit(request);
     }
 
+    public AiMetadataCopilotModels.SecurityAuditResponse runSecurityAuditPreview(String promptText) {
+        MetadataEvidenceAuthorization.requireMetadataAction();
+        String normalizedPrompt = String.isBlank(promptText) ? null : promptText.trim();
+        if (normalizedPrompt != null) guardrailService.validateReadOnlyPrompt(normalizedPrompt);
+        AiMetadataCopilotModels.SecurityAuditRequest request =
+            normalizationService.normalizeSecurityRequest(normalizedPrompt);
+        AiMetadataCopilotModels.SecurityAuditResponse response =
+            new SecurityAuditOrchestrator().runAuditPreview(request);
+        response.explanation += ' FieldPermissions alone do not prove effective access or compliance. '
+            + 'This read-only preview was not saved.';
+        response.recommendations.add('Validate effective access, sharing, integrations, and applicable compliance controls separately.');
+        return response;
+    }
+
     public AiMetadataCopilotModels.DeploymentCompareResponse compareEnvironments(
         AiMetadataCopilotModels.DeploymentCompareRequest request
     ) {
@@ -315,19 +436,8 @@ public with sharing class AiAgentActionService {
         AiMetadataCopilotModels.OptimizationScanRequest request
     ) {
         MetadataEvidenceAuthorization.requireMetadataAction();
-        MetadataToolingApiClient client=new MetadataToolingApiClient();
-        if(String.valueOf((Id)client.readOrganizationId())!=String.valueOf(UserInfo.getOrganizationId())) {
-            throw new MetadataEvidenceAuthorization.AccessException('EVIDENCE_SOURCE_ORG_MISMATCH');
-        }
-        List<MetadataExtractionService.ExtractedMetadataItem> extractedItems =
-            new MetadataExtractionService(client).extractAllSupportedMetadata();
-        List<AiMetadataCopilotModels.OptimizationFindingRow> findings =
-            new List<AiMetadataCopilotModels.OptimizationFindingRow>();
-
-        findings.addAll(new UnusedMetadataScanner().scan());
-        findings.addAll(new DuplicateFlowScanner().scan(extractedItems));
-        findings.addAll(new TriggerRiskScanner().scan(extractedItems));
-        findings.addAll(new HardcodedIdScanner().scan(extractedItems));
+        MetadataToolingApiClient client = new MetadataToolingApiClient();
+        List<AiMetadataCopilotModels.OptimizationFindingRow> findings = scanOptimizationFindings(client);
 
         List<String> persistenceWarnings = persistOptimizationFindings(findings);
 
@@ -347,6 +457,46 @@ public with sharing class AiAgentActionService {
             response.explanation += ' ' + String.join(persistenceWarnings, ' ');
         }
         return response;
+    }
+
+    public AiMetadataCopilotModels.OptimizationScanResponse runOptimizationPreview() {
+        MetadataEvidenceAuthorization.requireMetadataAction();
+        MetadataToolingApiClient client = new MetadataToolingApiClient();
+        List<AiMetadataCopilotModels.OptimizationFindingRow> findings = scanOptimizationFindings(client);
+
+        AiMetadataCopilotModels.OptimizationScanResponse response =
+            new AiMetadataCopilotModels.OptimizationScanResponse();
+        response.findings = findings;
+        response.persistenceWarnings = new List<String>();
+        response.score = responseFormatter.toScore(findings.size(), 10, 100);
+        response.severity = responseFormatter.severityFromScore(response.score);
+        response.summary = 'Optimization scanner found ' + String.valueOf(findings.size()) + ' issue(s).';
+        response.explanation = findings.isEmpty()
+            ? 'No grounded optimization findings were detected in this scan.'
+            : 'Findings use legacy unverified history and freshly extracted Apex/Flow excerpts.';
+        response.explanation += ' Unused candidates are unavailable until relevant verified coverage exists.';
+        if (MetadataEvidenceCapture.configured()) {
+            response.explanation += ' Other scanner findings use separate fresh extraction and are not published usage evidence.';
+        }
+        response.explanation += ' Read-only preview; no optimization findings were saved.';
+        return response;
+    }
+
+    private List<AiMetadataCopilotModels.OptimizationFindingRow> scanOptimizationFindings(
+        MetadataToolingApiClient client
+    ) {
+        if (String.valueOf((Id)client.readOrganizationId()) != String.valueOf(UserInfo.getOrganizationId())) {
+            throw new MetadataEvidenceAuthorization.AccessException('EVIDENCE_SOURCE_ORG_MISMATCH');
+        }
+        List<MetadataExtractionService.ExtractedMetadataItem> extractedItems =
+            new MetadataExtractionService(client).extractAllSupportedMetadata();
+        List<AiMetadataCopilotModels.OptimizationFindingRow> findings =
+            new List<AiMetadataCopilotModels.OptimizationFindingRow>();
+        findings.addAll(new UnusedMetadataScanner().scan());
+        findings.addAll(new DuplicateFlowScanner().scan(extractedItems));
+        findings.addAll(new TriggerRiskScanner().scan(extractedItems));
+        findings.addAll(new HardcodedIdScanner().scan(extractedItems));
+        return findings;
     }
 
     private List<String> persistOptimizationFindings(
