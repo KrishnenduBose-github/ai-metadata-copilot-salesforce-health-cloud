@@ -42,6 +42,104 @@ function generationState(value) {
     return value && typeof value === 'object' ? value : {};
 }
 
+function parseInlineMarkdown(value, keyPrefix) {
+    const segments = [];
+    const inlineMarkdown = /\*\*([^*]+?)\*\*|`([^`]+?)`/g;
+    let cursor = 0;
+    let match;
+
+    while ((match = inlineMarkdown.exec(value)) !== null) {
+        if (match.index > cursor) {
+            segments.push({ key: `${keyPrefix}-${segments.length}`, text: value.slice(cursor, match.index), isPlainText: true });
+        }
+        const isBold = match[1] !== undefined;
+        segments.push({
+            key: `${keyPrefix}-${segments.length}`,
+            text: isBold ? match[1] : match[2],
+            isBold,
+            isCode: !isBold
+        });
+        cursor = match.index + match[0].length;
+    }
+
+    if (cursor < value.length) {
+        segments.push({ key: `${keyPrefix}-${segments.length}`, text: value.slice(cursor), isPlainText: true });
+    }
+
+    if (!segments.length && value) {
+        segments.push({ key: `${keyPrefix}-0`, text: value, isPlainText: true });
+    }
+    return segments;
+}
+
+function parseMarkdownBlocks(markdown) {
+    const blocks = [];
+    let paragraphLines = [];
+    let listBlock;
+
+    const pushBlock = (block) => {
+        block.key = `block-${blocks.length}`;
+        blocks.push(block);
+    };
+    const flushParagraph = () => {
+        if (!paragraphLines.length) return;
+        const text = paragraphLines.join('\n');
+        pushBlock({ isParagraph: true, segments: parseInlineMarkdown(text, `paragraph-${blocks.length}`) });
+        paragraphLines = [];
+    };
+    const flushList = () => {
+        if (!listBlock) return;
+        pushBlock(listBlock);
+        listBlock = undefined;
+    };
+    const flushText = () => {
+        flushParagraph();
+        flushList();
+    };
+
+    const lines = typeof markdown === 'string' ? markdown.replace(/\r\n?/g, '\n').split('\n') : [];
+    lines.forEach((line) => {
+        const heading = line.match(/^\s{0,3}(#{1,4})(?:\s+(.*)|\s*)$/);
+        const divider = /^\s{0,3}(?:-{3,}|\*{3,})\s*$/.test(line);
+        const unorderedItem = line.match(/^\s{0,3}[*-]\s+(.+)$/);
+        const orderedItem = line.match(/^\s{0,3}\d+\.\s+(.+)$/);
+        const itemType = unorderedItem ? 'unordered' : orderedItem ? 'ordered' : '';
+
+        if (!line.trim()) {
+            flushText();
+        } else if (heading) {
+            flushText();
+            const text = heading[2] || '';
+            pushBlock({ isHeading: true, segments: parseInlineMarkdown(text, `heading-${blocks.length}`) });
+        } else if (divider) {
+            flushText();
+            pushBlock({ isDivider: true });
+        } else if (itemType) {
+            flushParagraph();
+            const match = unorderedItem || orderedItem;
+            if (listBlock && listBlock.listType !== itemType) flushList();
+            if (!listBlock) {
+                listBlock = {
+                    listType: itemType,
+                    isUnorderedList: itemType === 'unordered',
+                    isOrderedList: itemType === 'ordered',
+                    items: []
+                };
+            }
+            listBlock.items.push({
+                key: `item-${blocks.length}-${listBlock.items.length}`,
+                segments: parseInlineMarkdown(match[1], `item-${blocks.length}-${listBlock.items.length}`)
+            });
+        } else {
+            flushList();
+            paragraphLines.push(line);
+        }
+    });
+
+    flushText();
+    return blocks;
+}
+
 export default class MetadataAiInsightsPanel extends LightningElement {
     @api tab = 'Search';
     @api targetName;
@@ -61,6 +159,7 @@ export default class MetadataAiInsightsPanel extends LightningElement {
     aiAnswer = '';
     aiModel = '';
     groundingSummary = '';
+    answerCopyStatus = '';
     statusMessage = '';
     errorMessage = '';
     showProviderHint = false;
@@ -121,6 +220,10 @@ export default class MetadataAiInsightsPanel extends LightningElement {
         return FORMATS;
     }
 
+    get answerBlocks() {
+        return parseMarkdownBlocks(this.aiAnswer);
+    }
+
     get generateButtonLabel() {
         if (this.providerFormat === 'Anthropic') return 'Generate Live AI Insights (Anthropic)';
         return this.model === DEFAULT_MODEL
@@ -160,6 +263,7 @@ export default class MetadataAiInsightsPanel extends LightningElement {
         this.aiAnswer = '';
         this.aiModel = '';
         this.groundingSummary = '';
+        this.answerCopyStatus = '';
         this.statusMessage = '';
         this.errorMessage = '';
         this.showProviderHint = false;
@@ -278,6 +382,11 @@ export default class MetadataAiInsightsPanel extends LightningElement {
         if (!this.canShareBrief()) return;
         const copied = await this.copyText(this.buildGroundedBrief());
         this.showCopyResult(copied, 'Claude Web or ChatGPT Web');
+    }
+
+    async handleCopyAnswer() {
+        const copied = await this.copyText(this.aiAnswer);
+        this.answerCopyStatus = copied ? 'AI answer copied.' : 'Clipboard access was blocked.';
     }
 
     async handleOpenClaude() {

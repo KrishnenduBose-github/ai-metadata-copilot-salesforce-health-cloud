@@ -97,6 +97,58 @@ it('renders a live Gemini insight with its grounding summary and mandatory discl
     expect(element.shadowRoot.textContent).toContain('does not certify impact completeness');
 });
 
+it('renders structured Markdown blocks and keeps untrusted HTML as text', async () => {
+    const unsafeText = '<img src=x onerror=alert(1)>';
+    const answer = [
+        '### Executive Summary',
+        '',
+        '**Business Impact:** Review `Account.CustomerPriority__c`.',
+        '',
+        '---',
+        '',
+        '* First finding',
+        '- Second **important** finding',
+        '',
+        '1. Confirm coverage',
+        '2. Review release',
+        '',
+        `Provider text remains visible: ${unsafeText}`
+    ].join('\n');
+    generateAiInsight.mockResolvedValue(success(answer));
+    const element = await mount();
+
+    button(element, 'Generate Live AI Insights (Gemini)').click();
+    await settle();
+
+    const answerBody = element.shadowRoot.querySelector('.ai-answer-body');
+    expect(answerBody.querySelector('h4').textContent).toBe('Executive Summary');
+    expect(answerBody.querySelector('strong').textContent).toBe('Business Impact:');
+    expect(answerBody.querySelector('code.ai-md-code').textContent).toBe('Account.CustomerPriority__c');
+    expect(answerBody.querySelectorAll('ul > li')).toHaveLength(2);
+    expect(answerBody.querySelectorAll('ol > li')).toHaveLength(2);
+    expect(answerBody.querySelector('hr.ai-md-divider')).not.toBeNull();
+    expect(answerBody.querySelector('img')).toBeNull();
+    expect(answerBody.textContent).toContain(unsafeText);
+    expect(answerBody.textContent).not.toContain('###');
+    expect(answerBody.textContent).not.toContain('**');
+});
+
+it('copies the rendered live AI answer and reports clipboard status', async () => {
+    const answer = 'Grounded answer to copy.';
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    configureClipboard(writeText);
+    generateAiInsight.mockResolvedValue(success(answer));
+    const element = await mount();
+
+    button(element, 'Generate Live AI Insights (Gemini)').click();
+    await settle();
+    button(element, 'Copy Answer').click();
+    await settle();
+
+    expect(writeText).toHaveBeenCalledWith(answer);
+    expect(element.shadowRoot.querySelector('.answer-copy-status').textContent).toContain('AI answer copied');
+});
+
 it('drops a late AI response after a result setter invalidates the request', async () => {
     let resolveRequest;
     generateAiInsight.mockImplementation(() => new Promise((resolve) => { resolveRequest = resolve; }));

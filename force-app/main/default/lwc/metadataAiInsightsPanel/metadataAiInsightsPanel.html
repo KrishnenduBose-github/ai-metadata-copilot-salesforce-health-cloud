@@ -70,13 +70,70 @@
         </template>
 
         <template if:true={aiAnswer}>
-            <article class="answer-card">
-                <div class="answer-meta">
-                    <strong>Live AI Insight ({aiModel})</strong>
-                    <span>{groundingSummary}</span>
+            <article class="ai-answer-box">
+                <div class="answer-header">
+                    <div class="answer-title-row">
+                        <strong>Live AI Insight</strong>
+                        <span class="model-badge">{aiModel}</span>
+                    </div>
+                    <lightning-button label="Copy Answer" variant="neutral" onclick={handleCopyAnswer}></lightning-button>
+                    <p class="grounding-summary">{groundingSummary}</p>
+                    <template if:true={answerCopyStatus}>
+                        <span class="answer-copy-status" role="status" aria-live="polite">{answerCopyStatus}</span>
+                    </template>
                 </div>
-                <div class="answer-body">{aiAnswer}</div>
-                <div class="disclaimer">
+                <div class="ai-answer-body">
+                    <template for:each={answerBlocks} for:item="block">
+                        <template if:true={block.isHeading}>
+                            <h4 key={block.key} class="ai-md-heading">
+                                <template for:each={block.segments} for:item="segment">
+                                    <template if:true={segment.isBold}><strong key={segment.key} class="ai-md-bold">{segment.text}</strong></template>
+                                    <template if:true={segment.isCode}><code key={segment.key} class="ai-md-code">{segment.text}</code></template>
+                                    <template if:true={segment.isPlainText}><span key={segment.key}>{segment.text}</span></template>
+                                </template>
+                            </h4>
+                        </template>
+                        <template if:true={block.isDivider}>
+                            <hr key={block.key} class="ai-md-divider" />
+                        </template>
+                        <template if:true={block.isParagraph}>
+                            <p key={block.key} class="ai-md-paragraph">
+                                <template for:each={block.segments} for:item="segment">
+                                    <template if:true={segment.isBold}><strong key={segment.key} class="ai-md-bold">{segment.text}</strong></template>
+                                    <template if:true={segment.isCode}><code key={segment.key} class="ai-md-code">{segment.text}</code></template>
+                                    <template if:true={segment.isPlainText}><span key={segment.key}>{segment.text}</span></template>
+                                </template>
+                            </p>
+                        </template>
+                        <template if:true={block.isUnorderedList}>
+                            <ul key={block.key} class="ai-md-list">
+                                <template for:each={block.items} for:item="item">
+                                    <li key={item.key}>
+                                        <template for:each={item.segments} for:item="segment">
+                                            <template if:true={segment.isBold}><strong key={segment.key} class="ai-md-bold">{segment.text}</strong></template>
+                                            <template if:true={segment.isCode}><code key={segment.key} class="ai-md-code">{segment.text}</code></template>
+                                            <template if:true={segment.isPlainText}><span key={segment.key}>{segment.text}</span></template>
+                                        </template>
+                                    </li>
+                                </template>
+                            </ul>
+                        </template>
+                        <template if:true={block.isOrderedList}>
+                            <ol key={block.key} class="ai-md-ordered-list">
+                                <template for:each={block.items} for:item="item">
+                                    <li key={item.key}>
+                                        <template for:each={item.segments} for:item="segment">
+                                            <template if:true={segment.isBold}><strong key={segment.key} class="ai-md-bold">{segment.text}</strong></template>
+                                            <template if:true={segment.isCode}><code key={segment.key} class="ai-md-code">{segment.text}</code></template>
+                                            <template if:true={segment.isPlainText}><span key={segment.key}>{segment.text}</span></template>
+                                        </template>
+                                    </li>
+                                </template>
+                            </ol>
+                        </template>
+                    </template>
+                </div>
+                <div class="ai-disclaimer">
                     AI-generated summary grounded in Salesforce metadata evidence; verify before release. TextMatch and Ambiguous evidence are provisional, not confirmed structural dependencies. Coverage for dynamic Apex, unsupported metadata types, Goal.OrigGoalId__c, and Metric.OrigMetricId__c is Unknown. This is advisory only and does not certify impact completeness, unused metadata, compliance, or deletion safety.
                 </div>
             </article>

@@ -18,6 +18,9 @@ jest.mock('@salesforce/apex/AiMetadataCopilotController.restartDeploymentCapture
 import nextPage from '@salesforce/apex/AiMetadataCopilotController.getEvidenceSearchPage';
 import selectedSearch from '@salesforce/apex/AiMetadataCopilotController.searchMetadataSelected';
 import impact from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactSelected';
+import analyzeImpactDirect from '@salesforce/apex/AiMetadataCopilotController.analyzeImpactDirect';
+import runSecurityAuditDirect from '@salesforce/apex/AiMetadataCopilotController.runSecurityAuditDirect';
+import runOptimizationScan from '@salesforce/apex/AiMetadataCopilotController.runOptimizationScan';
 jest.mock('@salesforce/apex/AiMetadataCopilotController.searchMetadataSelected', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/AiMetadataCopilotController.analyzeImpactSelected', () => ({ default: jest.fn() }), { virtual: true });
 import refresh from '@salesforce/apex/AiMetadataCopilotController.refreshMetadataIndex';
@@ -60,6 +63,30 @@ async function query(response) {
     return element;
 }
 
+async function activateTab(element, value) {
+    const tab = [...element.shadowRoot.querySelectorAll('lightning-tab')].find(item => item.value === value);
+    tab.dispatchEvent(new CustomEvent('active'));
+    await settle();
+    return tab;
+}
+
+function expectInsightHidden(element, insightTab) {
+    const insightPanel = [...element.shadowRoot.querySelectorAll('c-metadata-ai-insights-panel')]
+        .find(item => item.tab === insightTab);
+    expect(insightPanel).toBeUndefined();
+}
+
+function expectInsightAboveSummary(element, insightTab, summary) {
+    const insightPanel = [...element.shadowRoot.querySelectorAll('c-metadata-ai-insights-panel')]
+        .find(item => item.tab === insightTab);
+    const resultSummary = [...element.shadowRoot.querySelectorAll('.card-summary')]
+        .find(item => item.textContent.trim() === summary);
+    const resultCard = resultSummary && resultSummary.closest('.card');
+    expect(insightPanel).toBeDefined();
+    expect(resultCard).toBeDefined();
+    expect(insightPanel.compareDocumentPosition(resultCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+}
+
 it('starts on the guided Home screen and never runs work when navigating', async () => {
     health.mockResolvedValue({});
     const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
@@ -70,6 +97,72 @@ it('starts on the guided Home screen and never runs work when navigating', async
     element.shadowRoot.querySelector('[data-tab="impact"]').click(); await settle();
     expect(element.shadowRoot.querySelector('lightning-tabset').activeTabValue).toBe('impact');
     expect(impact).not.toHaveBeenCalled(); expect(refresh).not.toHaveBeenCalled(); expect(search).not.toHaveBeenCalled();
+});
+
+it('keeps each AI insight hidden until results arrive and places it before that tab results', async () => {
+    health.mockResolvedValue({});
+    deployment.mockResolvedValue({ schemaReady: true, snapshots: [] });
+    search.mockResolvedValue({
+        evidenceStatus: 'VerifiedEvidence',
+        evidenceGenerationId: 'generation-1',
+        normalizedQueryType: 'FieldUsage',
+        normalizedQueryText: 'Account.Sample__c',
+        severity: 'Low',
+        summary: 'Search result',
+        matchedComponents: [{ rowKey: 'apex:SampleClass', metadataType: 'ApexClass', metadataName: 'SampleClass', usageType: 'UsesField', confidence: 'Structural' }],
+        sourceTypeCounts: [],
+        usageTypeCounts: []
+    });
+    analyzeImpactDirect.mockResolvedValue({
+        severity: 'Medium',
+        summary: 'Impact result',
+        impactedComponents: [{ metadataType: 'ApexClass', metadataName: 'SampleClass' }],
+        dependencyGraph: {
+            rootKey: 'Account.Sample__c',
+            nodes: [{ key: 'root', depth: 0, metadataType: 'CustomField', apiName: 'Account.Sample__c', label: 'Account.Sample__c', category: 'Root', direction: 'Root', confidence: 'Structural', evidence: 'Captured relationship' }],
+            edges: [],
+            maxDepth: 0,
+            directDependencyCount: 0,
+            transitiveDependencyCount: 0
+        }
+    });
+    runSecurityAuditDirect.mockResolvedValue({ severity: 'Low', summary: 'Security result', findings: [{ summary: 'Sample access finding' }] });
+    runOptimizationScan.mockResolvedValue({ severity: 'Low', summary: 'Optimization result', findings: [{ metadataKey: 'ApexClass:SampleClass', findingType: 'Review', severity: 'Low', summary: 'Sample finding' }] });
+
+    const element = createElement('c-ai-metadata-copilot-workspace', { is: Workspace });
+    document.body.appendChild(element);
+    await settle();
+
+    const searchTab = await activateTab(element, 'search');
+    expectInsightHidden(element, 'Search');
+    searchTab.querySelector('lightning-radio-group').dispatchEvent(new CustomEvent('change', { detail: { value: 'simple' } }));
+    await settle();
+    searchTab.querySelector('[data-field="searchQueryText"]').value = 'Account.Sample__c';
+    [...searchTab.querySelectorAll('lightning-button')].find(item => item.label === 'Search').click();
+    await settle();
+    expectInsightAboveSummary(element, 'Search', 'Search result');
+
+    const impactTab = await activateTab(element, 'impact');
+    expectInsightHidden(element, 'Impact');
+    impactTab.querySelector('lightning-radio-group').dispatchEvent(new CustomEvent('change', { detail: { value: 'simple' } }));
+    await settle();
+    impactTab.querySelector('[data-field="impactQueryText"]').value = 'Account.Sample__c';
+    impactTab.querySelector('[data-action="analyze"]').click();
+    await settle();
+    expectInsightAboveSummary(element, 'Impact', 'Impact result');
+
+    const securityTab = await activateTab(element, 'security');
+    expectInsightHidden(element, 'Security');
+    securityTab.querySelector('[data-field="securityPrompt"]').value = 'Account.Sample__c';
+    [...securityTab.querySelectorAll('lightning-button')].find(item => item.label === 'Audit').click();
+    await settle();
+    expectInsightAboveSummary(element, 'Security', 'Security result');
+
+    const optimizeTab = await activateTab(element, 'optimization');
+    expectInsightHidden(element, 'Optimize');
+    [...optimizeTab.querySelectorAll('lightning-button')].find(item => item.label === 'Run Scan').click();
+    await settle();
+    expectInsightAboveSummary(element, 'Optimize', 'Optimization result');
 });
 
 it('loads the selected picker from tab activation without requiring event bubbling', async () => {

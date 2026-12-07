@@ -170,6 +170,15 @@
                     </template>
 
                     <template if:true={searchResponse}>
+                        <c-metadata-ai-insights-panel
+                            tab="Search"
+                            target-name={searchResponse.normalizedQueryText}
+                            evidence-state={evidenceState}
+                            search-response={searchResponse}
+                        ></c-metadata-ai-insights-panel>
+                    </template>
+
+                    <template if:true={searchResponse}>
                         <div class="card">
                             <span class="badge">{searchResponse.severity}</span>
                             <span class="card-summary">{searchResponse.summary}</span>
@@ -192,12 +201,6 @@
 </lightning-datatable>
 <c-metadata-result-cards rows={searchResponse.matchedComponents} columns={searchColumns}>
 </c-metadata-result-cards>
-                        <c-metadata-ai-insights-panel
-                            tab="Search"
-                            target-name={searchResponse.normalizedQueryText}
-                            evidence-state={evidenceState}
-                            search-response={searchResponse}
-                        ></c-metadata-ai-insights-panel>
                     </template>
 
                     <template if:true={hasMoreSearchResults}>
@@ -297,6 +300,16 @@
                             <lightning-button data-action="analyze" label="Analyze" variant="brand" onclick={handleImpact} disabled={isLoading} class="btn-action">
 </lightning-button>
                         </div>
+                    </template>
+
+                    <template if:true={impactResponse}>
+                        <c-metadata-ai-insights-panel
+                            tab="Impact"
+                            target-name={impactGraph.rootKey}
+                            evidence-state={evidenceState}
+                            impact-response={impactResponse}
+                            impact-graph={impactGraph}
+                        ></c-metadata-ai-insights-panel>
                     </template>
 
                     <template if:true={impactResponse}>
@@ -411,15 +424,6 @@
                         </template>
                     </template>
 
-                    <template if:true={hasImpactResults}>
-                        <c-metadata-ai-insights-panel
-                            tab="Impact"
-                            target-name={impactGraph.rootKey}
-                            evidence-state={evidenceState}
-                            impact-response={impactResponse}
-                            impact-graph={impactGraph}
-                        ></c-metadata-ai-insights-panel>
-                    </template>
                 </div>
             </lightning-tab>
 
@@ -444,6 +448,15 @@
                     <p class="help-text">Enter a field name (e.g. <code>Patient_Status__c</code>), an object (e.g. <code>Account</code>), Object.Field syntax, or a natural language question.</p>
 
                     <template if:true={securityResponse}>
+                        <c-metadata-ai-insights-panel
+                            tab="Security"
+                            target-name={securityPrompt}
+                            evidence-state={evidenceState}
+                            security-response={securityResponse}
+                        ></c-metadata-ai-insights-panel>
+                    </template>
+
+                    <template if:true={securityResponse}>
                         <div class="card">
                             <span class="badge">{securityResponse.severity}</span>
                             <span class="card-summary">{securityResponse.summary}</span>
@@ -455,12 +468,6 @@
 </lightning-datatable>
 <c-metadata-result-cards rows={securityResponse.findings} columns={securityColumns}>
 </c-metadata-result-cards>
-                        <c-metadata-ai-insights-panel
-                            tab="Security"
-                            target-name={securityPrompt}
-                            evidence-state={evidenceState}
-                            security-response={securityResponse}
-                        ></c-metadata-ai-insights-panel>
                     </template>
 
                     <template if:true={securityResponse}>
@@ -563,6 +570,14 @@
 </lightning-button>
 
                     <template if:true={optimizationResponse}>
+                        <c-metadata-ai-insights-panel
+                            tab="Optimize"
+                            evidence-state={evidenceState}
+                            optimization-response={optimizationResponse}
+                        ></c-metadata-ai-insights-panel>
+                    </template>
+
+                    <template if:true={optimizationResponse}>
                         <div class="card">
                             <span class="badge">{optimizationResponse.severity}</span>
                             <span class="card-summary">{optimizationResponse.summary}</span>
@@ -574,11 +589,6 @@
 </lightning-datatable>
 <c-metadata-result-cards rows={optimizationResponse.findings} columns={optimizationColumns}>
 </c-metadata-result-cards>
-                        <c-metadata-ai-insights-panel
-                            tab="Optimize"
-                            evidence-state={evidenceState}
-                            optimization-response={optimizationResponse}
-                        ></c-metadata-ai-insights-panel>
                     </template>
                 </div>
             </lightning-tab>
