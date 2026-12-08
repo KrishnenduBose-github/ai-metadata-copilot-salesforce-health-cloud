@@ -36,7 +36,8 @@ public with sharing class DeploymentRiskAssessmentService {
             response.blockerCodes.add('SNAPSHOT_INPUT_RESTRICTED'); return response;
         }
         if(source.policyDigest!=target.policyDigest) { response.blockerCodes.add('SNAPSHOT_SCOPE_INCOMPATIBLE'); return response; }
-        if(source.restricted||target.restricted) {
+        Boolean accessRestricted=source.restricted||target.restricted;
+        if(accessRestricted&&persistAssessment) {
             response.comparisonStatus='Restricted'; response.coverageStatus='Restricted';
             response.summary='Restricted coverage. A complete comparison and readiness score are unavailable.';
             response.blockerCodes.add('SNAPSHOT_RESTRICTED_COVERAGE'); return response;
@@ -51,7 +52,7 @@ public with sharing class DeploymentRiskAssessmentService {
             ? MetadataCompareService.compareVersions(source.versions,target.versions)
             : MetadataCompareService.compareVersionsForPreview(source.versions,target.versions);
         response.comparisonReady=true; response.comparisonStatus='Available';
-        response.coverageComplete=source.coverageComplete&&target.coverageComplete;
+        response.coverageComplete=source.coverageComplete&&target.coverageComplete&&!accessRestricted;
         response.coverageStatus=response.coverageComplete?'Complete':'Unknown';
         response.addedCount=0; response.removedCount=0; response.changedCount=0;
         for(AiMetadataCopilotModels.DeploymentFindingRow finding:response.findings) {
@@ -79,7 +80,12 @@ public with sharing class DeploymentRiskAssessmentService {
         } else {
             response.blockerCodes.add('SNAPSHOT_RESTRICTED_COVERAGE');
             response.summary=String.valueOf(response.findings.size())+' observed changes. Coverage remains Partial/Unknown.';
-            response.explanation='Observed changes are limited to visible components in the verified snapshots. Approved exclusions or unsupported metadata leave coverage Unknown. Observed counts do not prove zero uncaptured changes or that the deployment is safe. Readiness remains blocked.';
+            if(accessRestricted&&!persistAssessment) {
+                response.blockerCodes.add('SNAPSHOT_ACCESS_RESTRICTED');
+                response.explanation='Only accessible snapshot items were compared. Some snapshot items were withheld by your metadata access permissions. Partial coverage means observed counts do not prove zero uncaptured or inaccessible changes or deployment safety. Readiness remains blocked.';
+            } else {
+                response.explanation='Approved exclusions or unsupported metadata leave coverage Unknown. Observed counts do not prove zero uncaptured or inaccessible changes or deployment safety. Readiness remains blocked.';
+            }
         }
         response.rollbackChecklist=new RollbackChecklistService().buildChecklist(response.findings);
         response.testChecklist=new RegressionTestRecommendationService().buildChecklistFromFindings(response.findings);

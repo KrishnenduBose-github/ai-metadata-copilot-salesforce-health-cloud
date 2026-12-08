@@ -257,6 +257,10 @@ export default class AiMetadataCopilotWorkspace extends LightningElement {
         return this.deploymentResponse?.comparisonReady === true && this.deploymentResponse?.coverageComplete === false;
     }
 
+    get hasAccessRestrictedDeploymentCoverage() {
+        return this.deploymentResponse?.blockerCodes?.includes('SNAPSHOT_ACCESS_RESTRICTED') === true;
+    }
+
     get hasDeploymentComparison() {
         return this.deploymentResponse?.comparisonReady === true;
     }

@@ -73,6 +73,16 @@ private class AiMetadataCopilotControllerTest {
         Boolean includeApprovedExceptions,
         Integer maxAgeSeconds
     ) {
+        return insertVerifiedPreviewSnapshot(label, components, includeApprovedExceptions, maxAgeSeconds, new List<String>());
+    }
+
+    private static String insertVerifiedPreviewSnapshot(
+        String label,
+        Map<String,String> components,
+        Boolean includeApprovedExceptions,
+        Integer maxAgeSeconds,
+        List<String> inaccessibleFieldNames
+    ) {
         String orgId = UserInfo.getOrganizationId();
         List<MetadataEvidenceCoverage.Pin> exceptionPins = includeApprovedExceptions
             ? previewOwnerExceptionPins() : new List<MetadataEvidenceCoverage.Pin>();
@@ -112,10 +122,13 @@ private class AiMetadataCopilotControllerTest {
         state.policyJson = JSON.serialize(policy);
         state.label = label;
         state.pins = exceptionPins;
-        state.sourceCount = components.size() + exceptionPins.size();
-        state.included = components.size();
+        state.sourceCount = components.size() + exceptionPins.size() + inaccessibleFieldNames.size();
+        state.included = components.size() + inaccessibleFieldNames.size();
         state.excluded = exceptionPins.size();
-        state.counts = new Map<String,Integer>{'ApexClass' => components.size(), 'Flow' => 0, 'CustomField' => exceptionPins.size()};
+        state.counts = new Map<String,Integer>{
+            'ApexClass' => components.size(), 'Flow' => 0,
+            'CustomField' => exceptionPins.size() + inaccessibleFieldNames.size()
+        };
 
         List<Object> inventoryEntries = new List<Object>();
         List<Object> itemEntries = new List<Object>();
@@ -143,6 +156,44 @@ private class AiMetadataCopilotControllerTest {
             itemEntries.add(item);
             revalidationEntries.add(new Map<String,Object>{'sourceId' => sourceId,
                 'definitionDigest' => MetadataSnapshotCodec.digest(definition), 'summaryDigest' => MetadataSnapshotCodec.digest(summary)});
+            inventoryDigests.put(sourceId, MetadataSnapshotCodec.digest(summary));
+            definitionDigests.put(sourceId, MetadataSnapshotCodec.digest(definition));
+        }
+        for (Integer index = 0; index < inaccessibleFieldNames.size(); index++) {
+            String fullName = inaccessibleFieldNames[index];
+            String objectName = fullName.substringBefore('.');
+            String sourceId = index == 0 ? '00N000000000101AAA' : '00N000000000102AAA';
+            MetadataEvidenceModel.Identity owner = MetadataEvidenceModel.identity(orgId, 'Object', null, objectName, null);
+            Map<String,Object> summary = new Map<String,Object>{
+                'Id' => sourceId,
+                'Name' => fullName.substringAfter('.'),
+                'NamespacePrefix' => null,
+                'TableEnumOrId' => objectName,
+                'LastModifiedDate' => '2026-11-08T00:00:00.000Z'
+            };
+            Map<String,Object> definition = new Map<String,Object>{
+                'FullName' => fullName,
+                'Metadata' => new Map<String,Object>{'label' => 'Withheld preview fixture'}
+            };
+            MetadataEvidenceModel.Identity identity = MetadataEvidenceModel.normalize(
+                orgId, 'CustomField', summary, definition, owner
+            );
+            identity.key = MetadataSnapshotCodec.identityKey(identity);
+            Map<String,Object> item = new Map<String,Object>{
+                'identity' => JSON.deserializeUntyped(JSON.serialize(identity)),
+                'definitionDigest' => MetadataSnapshotCodec.digest(definition),
+                'summaryDigest' => MetadataSnapshotCodec.digest(summary),
+                'checksum' => MetadataSnapshotCodec.digest(definition),
+                'excerpt' => ''
+            };
+            item.put('entryDigest', MetadataSnapshotCodec.digest(item));
+            inventoryEntries.add(new Map<String,Object>{'kind' => 'CustomField', 'summary' => summary});
+            itemEntries.add(item);
+            revalidationEntries.add(new Map<String,Object>{
+                'sourceId' => sourceId,
+                'definitionDigest' => MetadataSnapshotCodec.digest(definition),
+                'summaryDigest' => MetadataSnapshotCodec.digest(summary)
+            });
             inventoryDigests.put(sourceId, MetadataSnapshotCodec.digest(summary));
             definitionDigests.put(sourceId, MetadataSnapshotCodec.digest(definition));
         }
@@ -1099,10 +1150,76 @@ private class AiMetadataCopilotControllerTest {
             System.assert(response.rollbackChecklist.toString().contains('DemoReleaseAudit'));
             System.assert(response.testChecklist.toString().contains('DemoReleaseGate'));
             System.assert(response.testChecklist.toString().contains('DemoReleaseAudit'));
-            System.assert(response.explanation.contains('do not prove zero uncaptured changes'));
+            System.assert(response.explanation.contains('zero uncaptured or inaccessible changes'));
+            System.assert(!response.explanation.contains('Some snapshot items were withheld by your metadata access permissions.'));
             System.assert(response.explanation.contains('Readiness remains blocked'));
             System.assertEquals(null, response.readinessScore);
             System.assertEquals(null, response.assessmentKey);
+            System.assertEquals(false, response.assessmentSaved);
+        }
+    }
+
+    @IsTest
+    static void compareSnapshotsPreviewReturnsOnlyAccessibleDiffWhenItemsAreWithheld() {
+        User viewer = MetadataCopilotTestDataFactory.evidenceViewer();
+        List<PermissionSetAssignment> setupAssignments = new List<PermissionSetAssignment>{
+            new PermissionSetAssignment(
+                AssigneeId = viewer.Id,
+                PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'AI_Metadata_Snapshot_Viewer'].Id
+            ),
+            new PermissionSetAssignment(
+                AssigneeId = viewer.Id,
+                PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'AI_Metadata_Copilot_Admin'].Id
+            )
+        };
+        insert setupAssignments;
+        String baselineKey;
+        String targetKey;
+        System.runAs(viewer) {
+            baselineKey = insertVerifiedPreviewSnapshot('Restricted baseline',
+                new Map<String,String>{'DemoReleaseGate' => 'before'}, false, 3600,
+                new List<String>{'NeverInstalledBase__c.PrivateField__c'});
+            targetKey = insertVerifiedPreviewSnapshot('Restricted target',
+                new Map<String,String>{'DemoReleaseGate' => 'after', 'DemoReleaseAudit' => 'new'}, false, 3600,
+                new List<String>{'NeverInstalledTarget__c.SecretField__c'});
+        }
+        delete setupAssignments[1];
+
+        System.runAs(viewer) {
+            Test.startTest();
+            String payload = AiMetadataCopilotController.compareSnapshotsPreview(baselineKey, targetKey);
+            System.assertEquals(0, Limits.getDmlStatements());
+            Test.stopTest();
+
+            AiMetadataCopilotModels.DeploymentCompareResponse response =
+                (AiMetadataCopilotModels.DeploymentCompareResponse)JSON.deserialize(
+                    payload, AiMetadataCopilotModels.DeploymentCompareResponse.class
+                );
+            System.assertEquals(true, response.comparisonReady);
+            System.assertEquals(false, response.coverageComplete);
+            System.assertEquals('Unknown', response.coverageStatus);
+            System.assertEquals('ReadinessBlocked', response.readinessStatus);
+            System.assert(response.blockerCodes.contains('SNAPSHOT_RESTRICTED_COVERAGE'));
+            System.assert(response.blockerCodes.contains('SNAPSHOT_ACCESS_RESTRICTED'));
+            System.assertEquals(1, response.changedCount);
+            System.assertEquals(1, response.addedCount);
+            System.assertEquals(0, response.removedCount);
+            System.assertEquals(2, response.findings.size());
+            System.assert(response.rollbackChecklist.size() > 0);
+            System.assert(response.testChecklist.size() > 0);
+            Map<String,AiMetadataCopilotModels.DeploymentFindingRow> findingsByName =
+                new Map<String,AiMetadataCopilotModels.DeploymentFindingRow>();
+            for (AiMetadataCopilotModels.DeploymentFindingRow finding : response.findings) {
+                findingsByName.put(finding.componentName, finding);
+            }
+            System.assertEquals('ChangedMetadata', findingsByName.get('DemoReleaseGate').findingType);
+            System.assertEquals('MissingInSource', findingsByName.get('DemoReleaseAudit').findingType);
+            System.assert(!payload.contains('NeverInstalledBase__c.PrivateField__c'));
+            System.assert(!payload.contains('NeverInstalledTarget__c.SecretField__c'));
+            System.assert(!response.explanation.contains('NeverInstalled'));
+            System.assert(response.explanation.contains('Some snapshot items were withheld by your metadata access permissions.'));
+            System.assert(response.explanation.contains('zero uncaptured or inaccessible changes'));
+            System.assert(!response.explanation.contains('2 withheld'));
             System.assertEquals(false, response.assessmentSaved);
         }
     }

@@ -587,8 +587,11 @@
                                         <span class="slds-assistive-text">Warning</span>
                                         <div>
                                             <strong>Observed (Partial/Unknown Coverage)</strong>
-                                            <p>Coverage warning: {deploymentCoverageWarningCode}. Only observed changes in visible verified components are shown.</p>
-                                            <p>Observed counts do not prove zero uncaptured changes or deployment safety. Readiness remains blocked.</p>
+                                            <p>Coverage warning: {deploymentCoverageWarningCode}. Only accessible observed changes are shown.</p>
+                                            <template if:true={hasAccessRestrictedDeploymentCoverage}>
+                                                <p>Some snapshot items were withheld by your metadata access permissions.</p>
+                                            </template>
+                                            <p>Observed counts do not prove zero uncaptured or inaccessible changes or deployment safety. Readiness remains blocked.</p>
                                         </div>
                                     </div>
                                 </template>

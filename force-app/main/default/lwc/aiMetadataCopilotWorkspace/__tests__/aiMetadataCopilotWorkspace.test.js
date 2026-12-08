@@ -411,7 +411,7 @@ it('renders observed component drift and advisory guidance with the restricted c
         readinessStatus: 'ReadinessBlocked',
         coverageStatus: 'Unknown',
         coverageComplete: false,
-        blockerCodes: ['SNAPSHOT_RESTRICTED_COVERAGE'],
+        blockerCodes: ['SNAPSHOT_RESTRICTED_COVERAGE', 'SNAPSHOT_ACCESS_RESTRICTED'],
         addedCount: 1,
         removedCount: 0,
         changedCount: 1,
@@ -422,7 +422,7 @@ it('renders observed component drift and advisory guidance with the restricted c
         rollbackChecklist: ['Include DemoReleaseGate in the backout deployment package.', 'Include DemoReleaseAudit in the backout deployment package.'],
         testChecklist: ['Test metadata path related to DemoReleaseGate.', 'Test metadata path related to DemoReleaseAudit.'],
         summary: '2 observed changes. Coverage remains Partial/Unknown.',
-        explanation: 'Observed counts do not prove zero uncaptured changes or deployment safety. Readiness remains blocked.'
+        explanation: 'Some snapshot items were withheld by your metadata access permissions. Observed counts do not prove zero uncaptured or inaccessible changes or deployment safety. Readiness remains blocked.'
     }));
 
     deployButton(element, '3. Compare selected').click(); await settle();
@@ -430,7 +430,10 @@ it('renders observed component drift and advisory guidance with the restricted c
     const warning = element.shadowRoot.querySelector('[role="alert"]');
     expect(warning.textContent).toContain('Observed (Partial/Unknown Coverage)');
     expect(warning.textContent).toContain('SNAPSHOT_RESTRICTED_COVERAGE');
-    expect(warning.textContent).toContain('do not prove zero uncaptured changes or deployment safety');
+    expect(warning.textContent).toContain('Some snapshot items were withheld by your metadata access permissions.');
+    expect(warning.textContent).toContain('do not prove zero uncaptured or inaccessible changes or deployment safety');
+    expect(warning.textContent).not.toContain('NeverInstalledBase__c.PrivateField__c');
+    expect(warning.textContent).not.toContain('69');
     expect(element.shadowRoot.textContent).toContain('Readiness blocked');
     expect(element.shadowRoot.textContent).toContain('Observed added: 1');
     expect(element.shadowRoot.textContent).toContain('Observed removed: 0');
