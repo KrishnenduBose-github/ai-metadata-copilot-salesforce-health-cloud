@@ -1,7 +1,7 @@
 # Demo Snapshot Deployment Receipt
 
 Date: 2026-12-07
-Follow-up verification: 2026-12-08
+Follow-up verification: 2026-12-08 and 2026-12-09
 Target org: `metadata-copilot-new` (`00Daj00001E9TBuEAN`)
 Evidence generation protected throughout: `a0Caj000039xm0IEAQ`, `Paused__c=false`, no active Evidence run
 
@@ -45,3 +45,27 @@ The archive deployment itself reported one created class (`DemoReleaseAudit`), o
 | Evidence control | `Current_Generation__c=a0Caj000039xm0IEAQ`; `Paused__c=false`; no Evidence refresh was triggered. | 0 |
 
 `sf org list limits` reported `DataStorageMB` max 5 MB, remaining 4 MB. The nine pre-existing Evidence Run records remained unchanged. No existing records were deleted. The requested `demo/` directory and `docs/project-walkthrough-for-manager.md` were left untracked.
+
+## V2 Demo Pair (2026-12-09)
+
+- Refreshed Setup reading after the baseline capture: 5.0 MB limit, 1.6 MB used (32%). The per-object table summed to 1,634 KB. A conservative 1,639 KB floor was recorded with `MetadataStorageBudget.recordMeasuredFloor(1639)`; the existing higher ledger accounting, if any, was preserved. The 1,024 KB Snapshot Control reserve remained in place.
+- Candidate package deploy job `0Afaj00000uTTfuCAG` succeeded with zero component and test errors. `DemoReleaseDemoTest` passed 1/1. Its post-deploy destructive change removed `DemoReleaseLegacyAdapter`.
+
+| Label | Run ID | Snapshot ID | Status |
+| --- | --- | --- | --- |
+| Demo Release Baseline v2 | `a0Iaj00000PfkoTEAR` | `a06aj00000iUTuTAAW` | Completed, verified |
+| Demo Release Candidate v2 | `a0Iaj00000Pft6zEAB` | `a06aj00000iUebNAAS` | Completed, verified |
+
+The viewer-safe Snapshot summary does not return part or component counts for these snapshots. Those counts were not retrieved through a path that bypasses the current metadata visibility boundary.
+
+The live `AiMetadataCopilotController.compareSnapshotsPreview` comparison used 0 DML and saved no assessment. It returned `readinessStatus=ReadinessBlocked`, `coverageComplete=false`, `coverageStatus=Unknown`, and blocker codes `SNAPSHOT_RESTRICTED_COVERAGE` and `SNAPSHOT_ACCESS_RESTRICTED`. The access warning remained neutral; the caveat stated that observed counts do not prove zero uncaptured or inaccessible changes or deployment safety.
+
+| Observed diff | Components |
+| --- | --- |
+| Added: 2 | `DemoReleaseAudit`, `DemoReleaseChecklistValidator` |
+| Changed: 3 | `DemoReleaseGate`, `DemoReleaseScoringService`, `DemoReleaseDemoTest` |
+| Removed: 1 | `DemoReleaseLegacyAdapter` |
+
+The comparison returned 6 observed findings, 10 advisory rollback checklist items, and 8 regression test recommendations. `DemoReleaseNotificationHelper` did not appear in the observed diff. The response contained no unexpected component names or withheld-count field/pattern.
+
+Final read-only checks used 0 DML: AI Insights returned `available=true` for `gemini-3.5-flash-lite`; Evidence generation remained `a0Caj000039xm0IEAQ` with `Paused__c=false`; Snapshot Control `a0Gaj00000cggxpEAA` remained enabled, unpaused, idle, with a 1,024 KB reserve. No Evidence refresh was triggered. The final native limit read reported `DataStorageMB` max 5 MB, remaining 4 MB.
